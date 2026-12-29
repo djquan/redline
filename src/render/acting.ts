@@ -54,7 +54,8 @@ import { closeUp, e, frame, reachWith, turn, type Performance, type Performer } 
 import { atPhone, yardLine } from './whitlocks';
 import { twoRivers } from './riverbank';
 import { brassCatch, lastPassengers, ritaAndYou } from './last-delivery';
-import { lesson } from './dance';
+import { vanesAccount } from './wardens';
+import { lesson, streetDrink } from './dance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
@@ -542,6 +543,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':
     case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
       return atPhone(shot, at, cast, set, hero);
+    case 'six-wardens': case 'third-track': case 'other-half': return vanesAccount(at, cast, set, hero, shot);
+    case 'roll-it-out': case 'permit-for-that': return streetDrink(at, cast, set, shot === 'permit-for-that');
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
     case 'violet-reads': case 'len-reads': case 'violet-replies': case 'late-edition': case 'whistle-home': return weatherDesk(shot, at, cast, set);

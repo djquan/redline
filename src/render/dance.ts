@@ -1,4 +1,6 @@
-import type { Vector3 } from 'three';
+import type { Object3D, Vector3 } from 'three';
+import { release } from './assets';
+import { swatch } from './wardrobe';
 import type { Actor } from './actor';
 import { closeUp, e, frame, turn, type Performer } from './performance';
 
@@ -44,5 +46,41 @@ export function lesson(at: Vector3, cast: ReadonlyMap<string, Performer>, partne
       follow.step(still ? 2.35 : Math.max(0, beat - Math.max(0, 0.55 - beat / 18)));
     },
     dispose() { lead.reset(); follow.reset(); },
+  });
+}
+
+/** Hob brings the Kettle as far as the double yellow line. */
+export function streetDrink(at: Vector3, cast: ReadonlyMap<string, Performer>, set: Object3D, reply: boolean) {
+  const hob = cast.get('extra-hob')?.actor, carol = cast.get('extra-carol')?.actor;
+  if (!hob || !carol) return;
+  const { panel, round, finish } = swatch('kettle-cask');
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    panel(i % 2 ? '#974827' : '#ad5a35', 0.24, 1.11, 0.075, 0.45 * Math.sin(a), 0.56, 0.45 * Math.cos(a)).rotation.y = a;
+  }
+  round('#ce8250', 0.45, 0.45, 0.08, 0, 1.065, 0);
+  for (const y of [0.13, 0.84, 1.04]) round('#503934', 0.53, 0.53, 0.09, 0, y, 0);
+  for (const x of [-0.21, 0, 0.21]) panel('#824423', 0.013, 0.01, x ? 0.74 : 0.86, x, 1.108, 0);
+  round('#e4a953', 0.077, 0.077, 0.34, 0, 0.48, 0.55).rotation.x = 1.57;
+  round('#ffd57e', 0.056, 0.056, 0.32, 0, 0.5, 0.68);
+  panel('#7b3023', 0.29, 0.07, 0.09, 0, 0.69, 0.68);
+  const cask = finish();
+  cask.position.set(21.15, 0, 13.95);
+  cask.rotation.y = 0.78;
+  set.add(cask);
+  const left = hob.takeMark(19.61, 14.39, 1.46, {});
+  const right = carol.takeMark(21.59, 12.41, 0.03, {});
+  const offer = turn(hob, 'head', e(0.34, -0.09), e(-0.09, 0.47));
+  const consider = turn(carol, 'head', e(0.01, -0.41), e(0.46, 0.11));
+  at.set(20.78, 1.06, 13.58);
+  let t = 0;
+  return closeUp(cast, [hob, carol], {
+    nameSide: 'above', framing: frame(5.22, 3.81),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const beat = Math.min(t / 0.84, 1);
+      offer(reply ? 1 : beat); consider(reply ? 1 - beat : beat);
+    },
+    dispose() { left(); right(); cask.removeFromParent(); release(cask); },
   });
 }

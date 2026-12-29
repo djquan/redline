@@ -351,7 +351,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       const carol = { ...CAROL, id: 'extra-carol', holding: permit, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } };
       const residents = crowd(9, [9, 1, 9, 3], { x: 9, y: 8 });
       await d.crowd([
-        hob, carol, ...(w.has('aldis') || w.has('house-path') ? [{ ...archer, id: 'extra-aldis', holding: { main: 'bow' } }] : []),
+        hob, carol, ...(w.has('aldis') || w.has('house-path') ? [{ ...archer, id: 'extra-aldis', at: { x: 10, y: 6 }, holding: { main: 'bow' } }] : []),
         ...(nettle ? [{ ...NETTLE, at: { x: 9, y: 9 }, facing: { x: 6, y: 7 } }] : []),
         ...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }),
         { ...girl, id: 'extra-rake', at: { x: 13, y: 3 }, facing: { x: 9, y: 8 } },
@@ -375,20 +375,22 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       if (nettle) await d.say(NETTLE, 'Oi! It’s you! This road’s got BEANS in it! And look, this carriage had four shiny hats on its feet, and nobody was even wearing them! Two silver each!');
       await d.meet(WARDENS.map(warden => ({ ...warden, holding: { main: 'bow' } })));
       await d.look({ x: 15.23, y: 5.18 }, 1.04);
-      const count = !w.has('own-seat') ? '' : w.full ? ' The only empty seat left is yours.'
+      const count = !w.has('own-seat') ? '' : w.full ? ' She’s going by this morning’s count. The only empty seat left is yours.'
         : w.tale.aboard ? ` She’s still using this morning’s count. ${spoken(w.seats)} seats are empty now. One of them is yours.`
         : ' One of those seats is yours.';
-      await d.say(null, 'Warden Vane has lined her people up along the curb, bows strung. You can see her lips moving as she counts the people across the street. She stops at nineteen.' + count);
+      await d.say(null, 'Warden Vane has lined her people up in the road, bows strung. She counts off the people on the sidewalk. At nineteen she stops.' + count);
       await d.look({ x: 15.23, y: 5.18 }, 0.48);
-      await d.say(VANE, w.has('vane-truth')
+      await d.say({ ...VANE, acting: 'six-wardens' }, w.has('vane-truth')
         ? 'The six I told you about. I sent them down to fill six seats. I told them it was a rescue.'
-        : 'The first night the bell rang, I sent six Wardens down to fill six seats. I told them it was a rescue. Two came back.',
+        : 'The first night the bell rang, I sent six Wardens down to fill six seats. I told them it was a rescue.',
       'Coyle asked why I’d only packed enough lamp oil for the way down. I said, “You’ll be carrying people back. You’ll need both hands.”');
-      await d.say(VANE, w.has('vane-truth') ? 'Remember the two marks I left in the ale? There should’ve been three. I hired Grukka to find the third.' : 'My watchman counted three coming up the stairs. Only two were mine. I hired Grukka to find the third.');
+      await d.say({ ...VANE, acting: 'third-track' }, (w.has('vane-truth')
+        ? 'Remember the two marks I left in the ale? My watchman saw three come up those stairs.'
+        : 'Only two of mine came back. My watchman saw three come up those stairs.') + ' I hired Grukka to track the third. You.');
       w.earn(25);
-      await d.say(VANE, 'And there you were at my table, taking a flask out of my hand. Here. The other half of your fifty. ' + (w.dead('keeper') || w.has('badge-used') ? 'You stopped the bell.' : 'You went down. That’s what I was paying for.'));
+      await d.say({ ...VANE, acting: 'other-half' }, 'I gave you that flask to see if your hand would shake. Mine did. Here’s the rest of your fifty. ' + (w.dead('keeper') || w.has('badge-used') ? 'You stopped the bell.' : 'You went down. That’s what I was paying for.'));
       await d.look({ x: 15.23, y: 5.18 }, 1.04);
-      await d.say(VANE, 'I can still get my town home if I fill that train. All I have to do is give the order. Those people across the street are somebody else’s to look after.');
+      await d.say(VANE, 'If I give the order to shoot, the dead fill the train and I get my town home. The people on that sidewalk are somebody else’s to look after.');
       await chorus(d, w, { maren: 'I know that voice. That’s what I sounded like.', brannoch: 'There’s a wee girl over there with a rake.', grukka: 'She’s hunting a pen of sheep, and she wants me to call it hunting.', pip: 'That lady’s only got a sign. She’s going up against longbows with a sign.', ilyrene: 'It’s the same sum. She’s only drawn a line around who counts.' });
       if (nettle) await d.say(NETTLE, w.has('watch-relieved')
         ? 'Oi, Warden! They let the dead go home. You’d think you could do as much for the living.'
@@ -402,10 +404,10 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         ...only(w.has('watch-whistle'), { id: 'watch', text: 'Tap twice, scrape once. “Warden Coyle, this belonged to your brother.”', why: 'The whistle from Thornwood' }),
         ...only(w.has('minute-returned'), { id: 'neighbors', text: '“Carol, start with the children. Vane, send two of yours with each family.”', why: 'Arthur’s call' }),
         { id: 'expose', text: 'Tell her Wardens what happened to the six.', check: { skill: 'intimidation', dc: w.has('vane-truth') ? 12 : 16 } },
-        { id: 'talk', text: 'You counted to nineteen. Count again, and look at them this time.', check: { skill: 'diplomacy', dc: nettle ? 14 : 16 } },
+        { id: 'talk', text: w.full && w.has('own-seat') ? '“There’s one seat left, Vane. It’s mine. Count again.”' : 'You counted to nineteen. Count again, and look at them this time.', check: { skill: 'diplomacy', dc: nettle ? 14 : 16 } },
         ...only(w.has('keys'), { id: 'keys', text: 'Hold up the Tollkeeper’s keys. “The old road’s open. Nobody has to pay for it.”', why: w.dead('keeper') ? 'You took them off him' : 'You relieved him' }),
         { id: 'stop', text: 'You’ll have to go through us.', tone: 'blood' }, { id: 'aside', text: 'Stand aside.', why: 'Let the Wardens shoot into the crowd', tone: 'blood' },
-        ...only(cause(), { id: 'help', text: 'She’s right. Help her finish it.', why: 'Fill the train', tone: 'blood' as const }),
+        ...only(cause(), { id: 'help', text: w.full ? 'Let her believe it. Fight beside her.' : 'She’s right. Help her finish it.', why: w.full ? 'Their deaths won’t fill another seat' : 'Fill the train', tone: 'blood' as const }),
       ]);
       if (c.id === 'draw-road') {
         w.flag('house-open');
@@ -453,19 +455,20 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         w.flag('street-peace'); w.judged({ maren: 2, brannoch: 2, pip: 1, fizzwick: 1, grukka: 1, ilyrene: 1 }); w.did('Nobody died on M Street.');
         await d.say(null, c.id === 'keys' ? 'The keys ring, just once, in the cold air. Every head on both sides of the street turns to look, as if they’d each heard their own front door.' : 'She takes the arrow off the string. It’s a small sound, and the whole street hears it.');
         await d.say(VANE, 'I’m so tired. Is somebody else going to do it now? Is that what’s happening?');
-        await d.say(HOB, 'I’ll tell you what’s happening. I’ve got a barrel here.');
-        await d.say(CAROL, 'Is that a home brew? Do you have a... oh, never mind. Never mind. I’ll get some glasses.');
+        await d.say({ ...HOB, to: CAROL, acting: 'roll-it-out' }, 'First thing, Warden, you sit down. I’ve rolled this barrel through two worlds and I mean to get a drink out of it.');
+        await d.say({ ...CAROL, to: HOB, acting: 'permit-for-that' }, 'Do you have a permit for that? Oh, give me a minute. I’ll get some glasses.');
       } else if (c.id === 'aside') {
         w.board(6); w.flag('street-blood'); w.flag('stood-aside'); w.judged({ maren: -4, brannoch: -3, pip: -3, fizzwick: -2, grukka: -2, ilyrene: -1 }); w.did('You stood aside on M Street.');
         await d.say(null, 'It’s quick. The first volley goes high. The second doesn’t.', 'Then somebody drives a police car into the line, and after that there’s nobody who’s only on one side of it.');
         await d.say(VANE, 'Six. That’s all that stood still for it.');
       } else if (c.id === 'help') {
+        const alreadyFull = w.full;
         await d.meet(WATCH);
         await d.say(CAROL, 'Carol Whitlock. Forty years on this block. I’ve buried a husband out of that house, and I’ve seen off two hotels, and I’m not moving for you.');
         await d.say({ name: 'Neighborhood watch captain' }, 'Ma’am, get behind the car. Ma’am. Carol. Please.');
         await d.say(VANE, 'Don’t let them talk. It’s worse if they talk.');
         await battle(d, w, WATCH, { kind: 'leader', id: 'foe-0' });
-        w.flag('street-blood'); w.did('You fought beside Vane on M Street, to fill the train.');
+        w.flag('street-blood'); w.did(alreadyFull ? 'You fought beside Vane on M Street knowing the train had no seats left for the dead.' : 'You fought beside Vane on M Street, to fill the train.');
         await d.crowd([{ ...CAROL, seated: 'curb', at: carol.at, facing: carol.facing }, archer]);
         await d.showObject('dropped-permit', true);
         await d.look({ x: 11.54, y: 4.64 }, 0.46);

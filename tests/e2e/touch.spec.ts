@@ -1976,8 +1976,29 @@ test.describe('the Night Window', () => {
     }
     await call.tap();
     await expect(talk).toContainText('O Street');
-    await reach(page, '.dialogue:has-text("get some glasses") .next');
+    await advanceTo(page, '.dialogue:has-text("this barrel") .next');
+    const sharing = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const keg = stage.world.getObjectByName('kettle-cask');
+      if (!keg?.visible) return false;
+      const points = ['extra-hob', 'extra-carol'].map(id => {
+        const actor = stage.units.get(id)!.actor;
+        return stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+      });
+      const tap = stage.project(keg.localToWorld(keg.position.clone().set(0, 0.5, 0.68)));
+      return points[0]!.x < tap.x - 20 && points[1]!.x > tap.x + 20 &&
+        [...points, tap].every(p => document.elementFromPoint(p.x, p.y) === stage.renderer.domElement);
+    });
+    await expect.poll(sharing).toBe(true);
+    await next.tap();
+    await expect(talk).toContainText('get some glasses');
+    for (const [width, height] of [[344, 540], [751, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(sharing).toBe(true);
+    }
+    await next.tap();
     await expect(talk).toContainText('LAST TRAIN');
+    expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('kettle-cask'))).toBe(false);
     const board = () => page.evaluate(() => {
       const { stage } = window.redline, sign = stage.world.getObjectByName('departures');
       if (!sign || sign.userData.lines[0] !== 'LAST TRAIN') return false;
@@ -7636,6 +7657,22 @@ test('a punched ferry pass cannot be spent again on M Street', async ({ page }) 
   await reach(page, '.dialogue:has-text("somebody else’s to look after") .next');
   await expect(page.locator('[data-choice=talk]')).toBeVisible();
   await expect(page.locator('[data-choice=town-ferry]')).toHaveCount(0);
+});
+
+test('Vane still counts nineteen on M Street when only the hero’s seat is empty', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'street', tale([], w => {
+    w.board(18);
+    for (const flag of ['seats', 'own-seat', 'cause']) w.flag(flag);
+  }), 7, { largeText: true });
+  await advanceTo(page, '.dialogue:has-text("bows strung") .next');
+  await expect(page.locator('.dialogue')).toContainText('The only empty seat left is yours');
+  await advanceTo(page, '[data-choice=talk]');
+  await expect(page.locator('[data-choice=talk]')).toContainText('one seat left');
+  await expect(page.locator('[data-choice=help]')).toContainText('won’t fill another seat');
+  await page.locator('[data-choice=aside]').tap();
+  await expect(page.locator('.dialogue')).toContainText('first volley');
+  expect((await saved(page)).tale.aboard).toBe(18);
 });
 
 // Check the brass in the actual frame. Both stamps exist in the model even
@@ -15446,6 +15483,25 @@ test('Vane comes into focus for her account of the six Wardens on M Street', asy
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Coyle asked');
   await close();
+  const next = page.locator('.dialogue .next');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('track the third. You.');
+  await close();
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('25 silver');
+  const paid = () => page.evaluate(() => {
+    const stage = window.redline.stage, purse = stage.world.getObjectByName('wardens-balance');
+    const hand = stage.units.get('you')!.actor.grip('main')!;
+    if (!purse?.visible) return false;
+    const at = purse.getWorldPosition(purse.position.clone());
+    const inHand = at.distanceTo(hand.getWorldPosition(at.clone())) < 0.05;
+    const p = stage.project(at);
+    return inHand && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  });
+  await expect.poll(paid).toBe(true);
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('order to shoot');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('wardens-balance'))).toBe(false);
 });
 
 test('import the last seat from the original game and remember who took it', async ({ page }) => {

@@ -45,7 +45,7 @@ function silverBell() {
 export function askToPlay(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D) {
   const fin = cast.get('extra-fin')?.actor, you = cast.get(hero)?.actor;
   if (!fin || !you) return;
-  return handOver(at, cast, set, fin, you, silverBell(), 18.22, 10.09, true);
+  return handOver(at, cast, set, fin, you, silverBell(), 18.22, 10.09, 'ring');
 }
 
 /** One flick, then the eel recoils. The mark on its upper lip moves with its jaw. */

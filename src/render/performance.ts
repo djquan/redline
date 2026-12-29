@@ -83,7 +83,7 @@ export function reachWith(actor: Actor, side: 'l' | 'r', pole: THREE.Vector3) {
 
 /** Both hands follow the grip through the exchange. The recipient can be much shorter. */
 export function handOver(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, from: Actor, you: Actor,
-  item: THREE.Group, x: number, z: number, shake = false) {
+  item: THREE.Group, x: number, z: number, motion?: 'ring' | 'weigh') {
   const { smoothstep } = THREE.MathUtils;
   const short = Math.max(0, 1 - you.look.scale);
   const left = you.takeMark(x - 0.69 + short * 0.53, z + 0.69 - short * 0.53, 1.81, {});
@@ -101,9 +101,10 @@ export function handOver(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>
     tick(dt, still) {
       t = still ? 2 : t + dt;
       const pass = smoothstep(t, 0, 0.66);
-      const wave = !shake ? 0 : Math.sin(14 * (t - 0.67)) * smoothstep(t, 0.67, 0.85) * (1 - smoothstep(t, 0.85, 1.39));
+      const wave = motion !== 'ring' ? 0 : Math.sin(14 * (t - 0.67)) * smoothstep(t, 0.67, 0.85) * (1 - smoothstep(t, 0.85, 1.39));
       const slide = 0.35 - 0.67 * pass + 0.088 * wave;
-      item.position.set(x + 0.33 + slide, 1.32 - short * pass + wave * 0.09, z + 0.33 - slide);
+      const weight = motion === 'weigh' ? 0.32 * smoothstep(t, 0.54, 0.98) : 0;
+      item.position.set(x + 0.33 + slide, 1.32 - short * pass + wave * 0.09 - weight, z + 0.33 - slide);
       item.rotation.set(0, Math.PI / 4, 0.52 * wave);
       give(handle.copy(item.position).addScaledVector(withdraw, 0.62 * smoothstep(pass, 0.5, 1)));
       take(handle.copy(item.position).addScaledVector(approach, 0.63 * (1 - smoothstep(pass, 0, 0.5))));
