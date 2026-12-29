@@ -354,7 +354,18 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       },
     });
   }
-  add({ id: 'take-cover', name: 'Take Cover', cost: 1, group: 'defend', desc: '+2 AC and Reflex until you move or attack. You need something to crouch behind.', blocked: c.effects.some((x) => x.id === 'cover') ? 'Already in cover' : !nearCover(e, c) && 'Nothing to crouch behind', aim: { kind: 'none' }, run: function* () { e.apply(c, { id: 'cover', name: 'Taking cover', source: c.id, good: true, mods: [{ stat: ['ac', 'ref'], type: 'circumstance', value: 2, label: 'taking cover' }] }); yield e.log(`${c.name} takes cover`, 'info'); } });
+  const cover = e.greaterCover ? '+2 AC and Reflex, or +4 across a low obstacle.' : '+2 AC and Reflex.';
+  const shelter = cover + ' Lasts until you move or take a non-defensive action.';
+  add({
+    id: 'take-cover', name: 'Take Cover', cost: 1, group: 'defend', desc: shelter,
+    blocked: c.effects.some(x => x.id === 'cover') ? 'Already in cover' : !nearCover(e, c) && 'Nothing to crouch behind',
+    aim: { kind: 'none' },
+    run: function* () {
+      e.apply(c, { id: 'cover', name: 'Taking cover', about: shelter, source: c.id, good: true,
+        mods: [{ stat: ['ac', 'ref'], type: 'circumstance', value: 2, label: 'taking cover' }] });
+      yield e.log(c.name + ' takes cover. ' + cover, 'info');
+    },
+  });
   if (condition(c, 'sickened')) add({ id: 'retch', name: 'Retch', cost: 1, group: 'defend', desc: 'Fortitude save to reduce sickened by 1, or 2 on a critical success.', aim: { kind: 'none' }, run: function* () { const d = yield* e.save(c, 'fort', 15, ['sickened']); if (d >= 2) c.effects = c.effects.flatMap((x) => (x.condition?.id !== 'sickened' ? [x] : x.condition.value > d - 1 ? [{ ...x, condition: { ...x.condition, value: x.condition.value - (d - 1) } }] : [])); } });
   if (isHero(c) && e.goal.kind === 'hold' && e.goal.stairs && e.late.length && !e.enemies(c).length) {
     add({
@@ -801,7 +812,7 @@ function* tumble(e: Encounter, c: Creature, target: Creature): Flow {
 const neighbors = (p: Pt) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => ({ x: p.x + x, y: p.y + y }))).filter((q) => q.x !== p.x || q.y !== p.y);
 const nearCover = (e: Encounter, c: Creature) => neighbors(c.pos).some((p) => { const cell = e.grid.at(p); return !!cell && (cell.cover || cell.sight); });
 function canHide(e: Encounter, c: Creature): boolean {
-  return e.enemies(c).every((x) => !e.sees(x, c) || e.cover(x, c) === 2 || (x.vision === 'normal' && !e.isLit(c.pos))) || c.effects.some((x) => x.id === 'cover');
+  return e.enemies(c).every((x) => !e.sees(x, c) || e.cover(x, c) >= 2 || (x.vision === 'normal' && !e.isLit(c.pos))) || c.effects.some((x) => x.id === 'cover');
 }
 function* hide(e: Encounter, c: Creature): Flow {
   const fooled: string[] = [];

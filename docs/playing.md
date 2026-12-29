@@ -136,6 +136,7 @@ The diamonds beside the active hero show remaining actions. A fresh turn normall
 - **Watch for reinforcements.** A badge beside the turn order shows the next round with arrivals and how many to expect. Select it to see names and portraits for every wave. This costs no actions.
 - **Move and strike.** Select an enemy beyond reach to see how your hero can close the gap. On touch, review the route, cost and odds before confirming. A Step avoids reactions but still takes you into hazards.
 - **Consider your second attack.** Repeated attacks become less accurate. Raise a shield, move into cover or help a friend instead of taking a low-odds swing.
+- **Duck behind a bench.** Keeping it between you and an archer gives +2 AC and Reflex. Stand beside it and spend one action on **Gear → Take Cover** to make that +4. The preview names the foes across the bench. If they come around the end, you still get +2 until you move or take a non-defensive action. A raised shield won’t add to that bonus.
 - **Set up Crossfire.** Under Attack, call a visible foe within 30 feet. Another hero gets +1 on their next Strike against it, or +3 from across the foe. Look for green squares. The call expires after that attempt or at the start of the caller’s next turn.
 - **Read the weapon names.** Grukka holds two matching hatchets. **Hatchet** is the melee attack and **Throw hatchet** is ranged. Identical attacks share a button. Twin Takedown still uses both weapons.
 
@@ -151,7 +152,7 @@ For specifics on reactions, hazards, difficulty and progression, see [the combat
 | Choose an action | Click it or press **1–9** in the current tab. | Tap the action. |
 | Inspect a creature | Select its portrait in the turn order. | Tap its portrait. |
 | Accept or decline a reaction | Press **Y** or **N** when asked. | Tap the response. |
-| Undo eligible movement | Press **U** while Undo is available. | Tap **Undo**. |
+| Undo movement or Take Cover | Press **U** while Undo is available. | Tap **Undo**. |
 | Cancel | Press **Esc** or right-click. | Tap **Cancel** when offered. |
 | Confirm multiple targets | Press **Enter**. | Tap the button showing the target count. |
 | End turn | Press **E**. | Tap **End turn**. |

@@ -101,3 +101,30 @@ export const toast = (() => {
   return new THREE.AnimationClip('Toast', 0.45, Object.keys(poses[0]!).map(bone =>
     new THREE.QuaternionKeyframeTrack(bone + '.quaternion', times, poses.flatMap(p => p[bone]!.toArray()))));
 })();
+
+const ducked = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
+
+/** Sit back on bent knees, keeping the weapon grip and the raised shield
+ * from the underlying idle animation. Shared clips must stay untouched. */
+export function duck(idle: THREE.AnimationClip) {
+  const known = ducked.get(idle);
+  if (known) return known;
+  const clip = idle.clone();
+  clip.name = 'Cover_' + idle.name;
+  const pose: Record<string, THREE.Quaternion> = {
+    hips: turn(0, 0, 0), spine: turn(0.37, 0, 0), head: turn(-0.11, 0, 0),
+    upperlegl: turn(1.97, 0.08, -0.24), upperlegr: turn(2.14, -0.08, 0.24),
+    lowerlegl: turn(2.06, 0, 0), lowerlegr: turn(2.04, 0, 0),
+    footl: turn(-1.94, 0, 0), footr: turn(-2.09, 0, 0),
+  };
+  for (const track of clip.tracks) {
+    if (track.name === 'hips.position') {
+      for (let i = 1; i < track.values.length; i += 3) track.values[i] = track.values[i]! - 0.158;
+    } else if (track.name.endsWith('.quaternion')) {
+      const q = pose[track.name.split('.')[0]!];
+      if (q) for (let i = 0; i < track.values.length; i += 4) q.toArray(track.values, i);
+    }
+  }
+  ducked.set(idle, clip);
+  return clip;
+}

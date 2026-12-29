@@ -459,6 +459,16 @@ export class Hud {
     });
   }
 
+  /** Only calculate the lines of fire while inspecting the action. */
+  coverLines(a: Action, c: Creature) {
+    const e = this.e;
+    if (!e?.greaterCover || a.id !== 'take-cover' || a.blocked) return [a.desc];
+    const across = e.enemies(c).filter(x => e.sees(c, x) && e.sees(x, c) && e.cover(x, c) === 2);
+    const names = across.slice(0, 2).map(x => x.name).join(', ');
+    return [a.desc, names ? '+4 now against ' + names + (across.length > 2 ? ' and ' + (across.length - 2) + ' more' : '')
+      : 'No foe across an obstacle right now.'];
+  }
+
   /** Puts a button on the docked preview that does what a second tap would. */
   offer(label: string, cost: number, now: number, go: () => void, cancel?: () => void) {
     if (this.tipBox.hidden) return;
@@ -617,7 +627,7 @@ export class Hud {
       for (let n = 1; n <= 9; n++) this.hotkeys.delete(String(n));
       const explain = (a: Action, x: number, y: number) => {
         const why = a.blocked ?? controls.idle(a);
-        this.tip({ x, y, title: a.name, lines: [a.desc, ...(a.attack && a.id.startsWith('strike:') ? traitWords(a.attack) : conditionWords(a.desc))], warn: why ? [why] : [] });
+        this.tip({ x, y, title: a.name, lines: [...this.coverLines(a, c), ...(a.attack && a.id.startsWith('strike:') ? traitWords(a.attack) : conditionWords(a.desc))], warn: why ? [why] : [] });
       };
       const use = (a: Action, ev: MouseEvent) => { if (a.blocked || controls.idle(a)) explain(a, ev.clientX, ev.clientY - 30); else pick(a); };
       const button = (a: Action, look: string, ...inside: (Node | null)[]) => {

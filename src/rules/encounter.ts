@@ -99,7 +99,7 @@ export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
 export type Goal = { kind: 'trolley'; start: Pt } | { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true; belt?: Belts; fetch?: true } | { kind: 'slay'; quarter?: true } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string; /** Wave Ray’s passengers through during a gap between waves. */ stairs?: true; /** Actions lost by machines on the track when Mila rings. */ stopBell?: 2 | 3 };
-interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
+interface Terms { greaterCover?: boolean; goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
 export interface Spill { kind: 'water' | 'oil'; cells: ReadonlySet<string>; dc: number; /** The last round it burns in, once it's alight. */ until?: number }
@@ -144,6 +144,7 @@ export class Encounter {
   pitch: Pt | null = null;
   private taken = new Set<string>();
   private delayed = new Set<string>();
+  readonly greaterCover: boolean;
   readonly goal: Goal;
   readonly relay?: Relay;
   readonly winch: readonly Pt[];
@@ -202,6 +203,7 @@ export class Encounter {
   private readonly opposition: number;
 
   constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }, terms: Terms = {}) {
+    this.greaterCover = terms.greaterCover ?? true;
     this.goal = terms.goal ?? { kind: 'slay' }; this.late = terms.late ?? [];
     if (this.goal.kind === 'signal' && this.goal.fetch) this.tickets = new TicketRoll();
     if (this.goal.kind === 'trolley') this.trolley = new Trolley(grid, this.goal.start);
@@ -357,18 +359,19 @@ export class Encounter {
     if (target.shield?.raised && target.shield.hp * 2 > target.shield.maxHp) extra.push({ stat: 'ac', type: 'circumstance', value: target.shield.ac, label: 'shield' });
     if (attacker) {
       const cover = this.cover(attacker, target);
-      if (cover) extra.push({ stat: 'ac', type: 'circumstance', value: cover, label: cover === 1 ? 'lesser cover' : 'cover' });
+      if (cover) extra.push({ stat: 'ac', type: 'circumstance', value: cover, label: cover === 1 ? 'lesser cover' : cover === 4 ? 'greater cover' : 'cover' });
       if (has(target, 'outwit') && attacker.effects.some((e) => e.id === 'prey' && e.source === target.id)) extra.push({ stat: 'ac', type: 'circumstance', value: 1, label: 'outwit' });
     }
     const m = this.mods(target, 'ac', { extra });
     return { total: target.ac + m.total, notes: m.used.map((x) => `${signed(x.value)} ${x.label}`) };
   }
 
-  /** 2 for an obstacle, 1 for a body in the way. Melee range ignores it. */
-  cover(from: Creature, to: Creature): 0 | 1 | 2 {
+  /** Recheck the angle for each attack. A body gives lesser cover and
+   * only an intervening obstacle can turn a crouch into greater cover. */
+  cover(from: Creature, to: Creature): 0 | 1 | 2 | 4 {
     if (this.gap(from, to) <= 5) return 0;
     const a = from.pos, b = to.pos;
-    if (this.grid.coverBetween(a, b)) return 2;
+    if (this.grid.coverBetween(a, b)) return this.greaterCover && to.effects.some(x => x.id === 'cover') ? 4 : 2;
     return this.grid.trace(a, b, (_, p) => { const o = this.occupant(p); return !!o && o !== from && o !== to && alive(o); }) ? 1 : 0;
   }
 
@@ -442,7 +445,10 @@ export class Encounter {
     const push = (value: number, label: string) => extra.push({ stat: save, type: 'circumstance', value, label });
     if (has(c, 'forlorn') && traits.includes('emotion')) push(1, 'forlorn');
     if (has(c, 'well-versed') && traits.some((t) => ['auditory', 'illusion', 'linguistic', 'sonic', 'visual'].includes(t))) push(1, 'well-versed');
-    if (save === 'ref' && source && this.cover(source, c) === 2) push(2, 'cover');
+    if (save === 'ref' && source) {
+      const cover = this.cover(source, c);
+      if (cover >= 2) push(cover, cover === 4 ? 'greater cover' : 'cover');
+    }
     if (save === 'ref' && traits.includes('metal-bane')) push(-1, 'metal armor');
     if (blood) push(1, 'ancient blood');
     return this.mods(c, save, { traits, extra });

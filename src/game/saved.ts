@@ -157,6 +157,7 @@ export function playable(f: SavedFight | undefined) {
       !Array.isArray(f.answers) || !f.answers.every(a => typeof a === 'boolean' || (a && typeof a.action === 'string'))) return false;
   if (!['day', 'dusk', 'night'].includes(plan.time) || (plan.twist !== undefined && !Object.hasOwn(TWISTS, plan.twist))) return false;
   if (f.replay !== undefined && (!f.replay || !strings(f.replay.steps) || f.replay.steps.length !== f.answers.length)) return false;
+  if (plan.greaterCover !== undefined && plan.greaterCover !== true) return false;
   if (plan.sets !== undefined && plan.sets !== true) return false;
   if (plan.rehearsal !== undefined && (plan.rehearsal !== true || plan.drill !== undefined || plan.storyKey !== undefined)) return false;
   if (plan.drill !== undefined && !DRILLS.some(d => d.id === plan.drill && d.scene === plan.scene)) return false;

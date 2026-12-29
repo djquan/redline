@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Maneuver } from '../rules/encounter';
 import { Lasso } from './lasso';
 import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
-import { brace, hurdle, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
+import { brace, duck, hurdle, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, driveInto, stepInto, weaponStroke } from './melee';
 import { shackles, warCrown } from './giants';
@@ -105,6 +105,7 @@ export class Actor {
   private heading = 0;
   private fallen = false;
   private guarding = false;
+  private sheltered = false;
   private link?: THREE.Group;
   private ward?: THREE.Group;
   private seated?: THREE.Group;
@@ -345,7 +346,13 @@ export class Actor {
     return clip.duration / speed;
   }
 
-  rest() { this.fallen = false; this.setMood('idle'); this.start(this.low ? 'Lie_Idle' : this.guarding ? 'Blocking' : TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle', false, 0.2); }
+  rest() {
+    this.fallen = false;
+    this.setMood('idle');
+    const name = this.low ? 'Lie_Idle' : this.guarding ? 'Blocking' : TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle';
+    const idle = this.sheltered && !this.low && this.clips?.get(name);
+    this.start(idle ? duck(idle) : name, false, 0.2);
+  }
   /** Knocked down but not out. They stay there between clips until they stand. */
   lie(low: boolean) { if (this.low === low) return; this.low = low; if (this.restAt === Infinity && !this.fallen) this.rest(); }
   /** Keep the breathing and weight shifts of a shared animation. Only
@@ -639,9 +646,10 @@ export class Actor {
   }
   /** The idle pose is derived from live defenses. Moving or striking may
    * interrupt it without spending a reaction or lowering a raised shield. */
-  defend(raised: boolean, spell: boolean, ally?: Actor) {
+  defend(raised: boolean, spell: boolean, ally?: Actor, sheltered = false) {
     const ready = raised || !!ally;
-    if (this.guarding !== ready) {
+    if (this.guarding !== ready || this.sheltered !== sheltered) {
+      this.sheltered = sheltered;
       this.guarding = ready;
       if (this.mood === 'idle' && !this.fallen && this.restAt === Infinity) this.rest();
     }

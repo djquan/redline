@@ -23309,3 +23309,51 @@ for (const [source, arrival, car, job, width, height] of [
   await expect(pack.locator('.souvenir', { hasText: 'The yellow dog' })).toContainText(job);
   await pack.getByRole('button', { name: 'Close', exact: true }).tap();
 });
+
+for (const [width, height, hero] of [[344, 671, 'maren'], [752, 392, 'pip']] as const) {
+  test('Take Cover behind the station bench · ' + hero, async ({ page }) => {
+    const plan = {
+      greaterCover: true as const, scene: 'metro', time: 'night' as const, seed: 1, challenge: 'easy' as const,
+      party: [{ build: PREMADES.find(m => m.id === hero)!, at: { x: 6, y: 8 } }],
+      foes: [{ id: 'archer-sentry', name: 'Maynard', at: { x: 11, y: 8 } }],
+    };
+    const resume = await trainingFight(page, plan, width === 752);
+    await page.setViewportSize({ width, height });
+    const read = () => page.evaluate(() => {
+      const { stage, battle } = window.redline, e = battle!.e, c = e.active!;
+      const actor = stage.units.get(c.id)!.actor;
+      const y = (id: string) => actor.root.getObjectByName(id)!.getWorldPosition(actor.root.position.clone()).y / actor.look.scale;
+      return { ac: e.ac(c, e.get('foe-0')).total - c.ac, actions: c.turn.actions, head: y('head'),
+        feet: [y('footl'), y('footr')], crouched: c.effects.some(x => x.id === 'cover') };
+    });
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    const before = await read();
+    expect(before).toMatchObject({ ac: 2, actions: 3, crouched: false });
+    const take = page.locator('[data-action=take-cover]'), tip = page.locator('.tip:visible');
+    await take.tap();
+    await expect(tip).toContainText('Maynard');
+    await expect(tip).toContainText('+4');
+    expect(await lost(page, '.commit')).toEqual([]);
+    await tip.locator('.cancel-preview').tap();
+    expect((await read()).actions).toBe(3);
+    await take.tap();
+    await tip.locator('.go').tap();
+    const check = async () => {
+      await expect.poll(read).toMatchObject({ ac: 4, actions: 2, crouched: true });
+      await expect.poll(async () => (await read()).head).toBeLessThan(before.head - 0.14);
+      const { feet } = await read();
+      expect(Math.min(...feet)).toBeGreaterThan(0);
+      expect(Math.max(...feet)).toBeLessThan(0.23);
+    };
+    await check();
+    await page.getByRole('button', { name: /^Undo/ }).tap();
+    await expect.poll(read).toMatchObject({ ac: 2, actions: 3, crouched: false });
+    await expect.poll(async () => (await read()).head).toBeGreaterThan(before.head - 0.08);
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    await take.tap();
+    await tip.locator('.go').tap();
+    await check();
+    await resume();
+    await check();
+  });
+}

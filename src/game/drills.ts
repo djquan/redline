@@ -124,7 +124,7 @@ export function drillPlan(d: Drill, party: Build[], challenge: Challenge): Fight
   // The courier needs an escort for all three rounds even when just one hero signs up.
   const cast = fit(d.cast, d.id === 'parcel' ? Math.max(3, party.length) : party.length);
   return {
-    drill: d.id, scene: d.scene, time: 'night', seed: party.length === 1 ? d.soloSeed ?? d.seed : d.seed, challenge, goal: d.goal,
+    greaterCover: true, drill: d.id, scene: d.scene, time: 'night', seed: party.length === 1 ? d.soloSeed ?? d.seed : d.seed, challenge, goal: d.goal,
     ...(d.twist && { twist: d.twist }),
     ...(d.oilTrail && { oilTrail: d.oilTrail.map(([x, y]) => ({ x, y })) }),
     party: party.map((build, i) => {

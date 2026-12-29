@@ -111,7 +111,7 @@ export class Battle {
       answer = await decide();
       if (this.abandoned) break;
       if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
-      const soft = typeof answer === 'object' && ['stride', 'step', 'out-the-back', 'hero-point'].includes(answer.action);
+      const soft = typeof answer === 'object' && ['stride', 'step', 'out-the-back', 'hero-point', 'take-cover'].includes(answer.action);
       if (!soft) this.undoTo = null; else { this.undoTo ??= line.answers.length; this.undoMark = line.mark; }
       line.answer(answer);
       this.changed();
@@ -753,7 +753,8 @@ export class Battle {
       const photo = live && c.effects.find(f => f.id === 'snapshot')?.note;
       if (photo) photographs.push(...e.cells(c, unkey(photo)));
       actor?.mark(c.dead ? [] : c.effects);
-      actor?.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard);
+      actor?.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard,
+        live && c.effects.some(x => x.id === 'cover'));
     }
     if (photographs.length || stage.photographs.root.visible) stage.photographs.show(photographs);
   }
@@ -1143,9 +1144,9 @@ export class Battle {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') {
           const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
-          if (!risks.length && !((usesTimeCard(a) || a.id === 'call-ray' || a.id === 'all-clear') && hud.touch && armed !== a.id)) { commit(a); return; }
+          if (!risks.length && !((usesTimeCard(a) || a.id === 'take-cover' || a.id === 'call-ray' || a.id === 'all-clear') && hud.touch && armed !== a.id)) { commit(a); return; }
           armed = a.id;
-          hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks });
+          hud.tip({ x: 0, y: 0, title: a.name, lines: hud.coverLines(a, c), warn: risks });
           hud.offer(a.name, a.id === 'borrow-hour' ? -1 : a.cost, c.turn.actions, () => commit(a), () => select(null));
           return;
         }

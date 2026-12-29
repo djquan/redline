@@ -502,7 +502,7 @@ export class App {
     this.figures.clear();
     for (const c of [...this.heroes, ...foes]) this.stage.showRing(c.id);
     const plan: FightPlan = {
-      sets: true, ...(storyKey ? { storyKey } : {}), scene: this.scene.id, time: this.time, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: from === 'run' ? save.run!.challenge : save.settings.challenge,
+      sets: true, greaterCover: true, ...(storyKey ? { storyKey } : {}), scene: this.scene.id, time: this.time, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: from === 'run' ? save.run!.challenge : save.settings.challenge,
       party: this.heroes.map((c) => { const r = crew.find((x) => x.build.id === c.id)!; return { ...structuredClone(r), at: { ...c.pos } }; }), foes: foes.map((c, i) => ({ ...cast[i]!, at: { ...c.pos } })), ...(goal ? { goal } : {}), ...(twist ? { twist } : {}),
     };
     await this.add(foes.filter((c, i) => !this.stage.units.has(c.id) && punctual(cast[i]!)), 'party');

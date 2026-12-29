@@ -14,7 +14,7 @@ import { type Twist, twist } from '../rules/twists';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { sets?: true; rehearsal?: true; drill?: string; oilTrail?: Pt[]; storyKey?: string; scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; single?: true; knotted?: true; state?: Partial<Carried>; boons?: string[]; stamps?: Stamps } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
+export interface FightPlan { greaterCover?: true; sets?: true; rehearsal?: true; drill?: string; oilTrail?: Pt[]; storyKey?: string; scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; single?: true; knotted?: true; state?: Partial<Carried>; boons?: string[]; stamps?: Stamps } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
 export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number; replay?: { version: number; steps: string[] } }
 
@@ -99,6 +99,8 @@ export class Timeline {
     const scene = SCENES[plan.scene]!;
     const roundOf = (i: number) => plan.foes[i]!.round ?? 1;
     this.e = new Encounter(buildGrid(scene), [...party, ...foes.filter((_, i) => roundOf(i) <= 1)], this.rng, plan.twist === 'dark' ? { dim: true, lamps: [] } : lightingFor(scene, plan.time), {
+      // Replaying a fight from before greater cover must keep its original rolls and outcomes.
+      greaterCover: !!plan.greaterCover,
       ...(plan.goal ? { goal: plan.goal } : {}), late: foes.flatMap((c, i) => (roundOf(i) > 1 ? [{ c, round: roundOf(i) }] : [])),
     });
     if (plan.twist) twist(this.e, plan.twist, plan.oilTrail);
