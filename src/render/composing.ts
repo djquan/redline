@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { release } from './assets';
+import { closeUp, frame, type Performer } from './performance';
+import { swatch } from './wardrobe';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** A flatbed press with a driven platen, ink rollers and a red stop flag. */
@@ -108,18 +111,62 @@ export function inkGate() {
   box(gate, 1.26, 0.21, 0.14, x, 1.47, 12.48, iron);
   box(gate, 1.29, 0.075, 0.26, x, 1.39, 12.53, brass);
   eyes.name = 'ink-eyes';
+  // The irises emit light. Keep their material off the dark pupils.
+  const irises = new THREE.Group();
   for (const [a, b] of [[17, 11.1], [18.9, 11.3], [17.8, 13.2], [20.44, 12.56], [19, 14.9], [20.57, 15.32]] as const) {
     for (const offset of [-0.26, 0.26]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 9, 6), blue);
       eye.position.set(a + offset, 0.08, b);
-      eyes.add(eye);
+      irises.add(eye);
       cyl(eyes, 0.08, 0.08, 0.12, a + offset - 0.054, 0.15, b + 0.03, iron, 6);
     }
   }
   gate.add(eyes);
   batchSolids(eyes, [iron]);
+  eyes.add(batchSolids(irises, [blue]));
   batchSolids(gate, [iron, brass, enamel]);
   return { gate, tick(t: number) {
     if (gate.visible) eyes.scale.y = Math.max(0.02, Math.min(1, 14 * (1 + Math.sin(t * 2.2))));
   } };
+}
+
+/** Feed the blue copy through the same slot that stood beside the chain. */
+export function returnProof(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  const gate = set.getObjectByName('ink-gate');
+  if (!gate) return;
+  const eyes = gate.getObjectByName('ink-eyes')!;
+  const wasVisible = gate.visible;
+  gate.visible = true;
+  const sheet = swatch('returned-proof');
+  sheet.panel('#96c5ec', 1, 0.035, 0.64, 0, 0, 0.32);
+  for (let i = 0; i < 4; i++) sheet.panel('#263c69', i === 1 ? 0.52 : 0.81, 0.018, 0.035, -0.014, 0.02, 0.12 + i * 0.13);
+  const paper = sheet.finish(), pulp = swatch('wet-paper');
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4;
+    pulp.panel(i % 3 ? '#8bc4e9' : '#446497', 0.26, 0.177, 0.235, Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07, a).rotation.x = i * 0.7;
+  }
+  const ball = pulp.finish();
+  gate.add(paper, ball);
+  at.set(15.56, 1.5, 12.68);
+  paper.position.set(15.56, 1.57, 12.52);
+  let elapsed = 0;
+  return closeUp(cast, [], {
+    framing: frame(3.27, 2.7),
+    tick(dt, still) {
+      elapsed = still ? 2 : elapsed + dt;
+      const feed = THREE.MathUtils.smoothstep(elapsed, 0.1, 0.63);
+      paper.scale.z = 1 - feed;
+      paper.visible = feed < 1;
+      ball.visible = elapsed >= 0.74;
+      const spit = THREE.MathUtils.smoothstep(elapsed, 0.74, 1.06);
+      ball.position.set(15.56 + 0.27 * spit, 1.57 + 0.13 * spit + 0.2 * Math.sin(Math.PI * spit), 12.37 + 0.28 * spit);
+      ball.rotation.x = 3.9 * spit;
+      eyes.visible = spit < 1;
+    },
+    dispose() {
+      for (const part of [paper, ball]) { part.removeFromParent(); release(part); }
+      eyes.visible = true;
+      gate.visible = wasVisible;
+    },
+  });
 }

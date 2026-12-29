@@ -117,7 +117,7 @@ export function alarmBell() {
   box(g, 1.5, 5, 0.33, 0, 0, -0.48, rim);
   cyl(g, 0.86, 0.94, 0.45, 0, 3.9, -0.17, red, 22).rotation.x = Math.PI / 2;
   cyl(g, 0.17, 0.17, 0.27, 0, 4, 0.11, gold).rotation.x = Math.PI / 2;
-  cyl(g, 0.05, 0.05, 1.1, 0, 2.69, 0.23, cord);
+  cyl(g, 0.05, 0.05, 1.44, 0, 2.69, 0.23, cord);
   cyl(g, 0.13, 0.11, 0.23, 0, 2.56, 0.23, gold);
   const extension = new THREE.Group();
   extension.name = 'bell-extension';

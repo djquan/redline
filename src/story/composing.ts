@@ -16,33 +16,34 @@ const byPress = [here(SUTTER, 'sutter', 11, 3, 10, 4), here(SYLVIE, 'sylvie', 10
 async function bay(d: Director, w: World) {
   await d.showObject('ink-gate', true);
   await d.crowd(atBay);
-  await d.look({ x: 6.7, y: 5 }, 0.98);
-  await d.say(null, 'The loading bay smells like Nico’s sleeve. A chain stretches across the floor at knee height. In the spill beyond it a dozen blue eyes blink.');
-  await d.say(NICO, 'Don’t let the ink see you without a pass. It gets in your eyes and then the little devils go through your pockets.');
+  await d.look({ x: 7.8, y: 6.5 }, 0.68);
+  await d.say(null, 'The loading bay smells like Nico’s sleeve. Beyond the chain, a dozen blue eyes blink in a pool of ink.');
+  await d.say({ ...NICO, acting: 'ink-warning' }, 'Don’t let the ink see you without a pass. It blinds you while the little devils pick your pockets.');
   if (w.has('paper-hurts')) {
     await d.look({ x: 6.7, y: 5 }, 0.98, { acting: { proof: 'front' } });
-    await d.say(GIRL, 'See, there’s no handprint. This one’s just to check the spelling. You could tear it up and Ada wouldn’t feel a thing.');
+    await d.say(GIRL, 'Look, no handprint. This one’s just to check the spelling. You could tear it up and Ada wouldn’t feel a thing.');
   }
-  const way = await d.choose(SYLVIE, 'There’s a slot for returning stolen work. We could feed it the proof.', [
-    ...only(w.has('nico-star'), { id: 'pass', text: 'Show the driver’s pin to the ink.', why: 'Nico’s shortcut' }),
-    ...only(w.has('window-key'), { id: 'ledge', text: 'Get the spare key from the ledge. Use the side door.' }),
-    ...only(w.has('delivered-maren'), { id: 'fire', text: 'Ask Birdie to have someone ring the school alarm.', why: 'Maren’s bell rope' }),
-    { id: 'pay-paper', text: 'Return the proof.', why: 'Safe passage. Give up the only print of the forgery.' },
-    { id: 'copy-pass', text: 'Fold a scrap into a driver’s pass.', check: { skill: 'crafting', dc: 23 }, why: 'Fight if the ink spots the fake' },
-    { id: 'spill', text: 'Step over the chain. Keep the proof.', why: 'Fight the ink and the printer’s devils' },
+  const way = await d.choose({ ...SYLVIE, acting: 'ink-warning' }, 'That red box takes stolen papers. Do we give up Nico’s proof?', [
+    ...only(w.has('nico-star'), { id: 'pass', text: 'Show the Hopscotch Pin.', why: 'Nico’s shortcut' }),
+    ...only(w.has('window-key'), { id: 'ledge', text: 'Use the spare key on the ledge.' }),
+    ...only(w.has('delivered-maren'), { id: 'fire', text: 'Have Mila ring the alarm.', why: 'Maren’s bell rope' }),
+    { id: 'pay-paper', text: 'Return the proof.', why: 'Safe passage. Lose the print.' },
+    { id: 'copy-pass', text: 'Forge a driver’s pass.', check: { skill: 'crafting', dc: 23 }, why: 'Fight on failure' },
+    { id: 'spill', text: 'Step over the chain.', why: 'Fight the ink and the devils' },
   ]);
   await d.showObject('ink-gate', false);
   if (way.id === 'pay-paper') {
     w.flag('proof-returned');
-    await d.say(null, 'The paper disappears into the slot. A moment later it comes back out as a neat, wet ball. The ink rolls aside.');
+    await d.look({ x: 7, y: 6 }, 0.64, { acting: 'return-proof' });
+    await d.say(null, 'The slot swallows the proof and spits it out in a neat, wet ball. All twelve eyes shut.');
     if (w.has('nico-teacher')) {
       await d.look({ x: 6.7, y: 5 }, 0.98, { acting: { proof: 'rubbing' } });
       await d.say(NICO, 'I made two rubbings. One for Miss Keene and one for you. Just the signature and the glasses. I left her nose out of it.');
       w.flag('rubbing');
-    } else await d.say(NICO, 'I’ll draw it again. I’m very good at his B now.');
+    } else await d.say({ ...NICO, acting: 'ink-warning' }, 'I’ll draw it again. I’m very good at his B now.');
   } else if (way.id === 'spill' || way.passed === false) {
     if (way.passed === false) await d.say(NICO, 'You got it exactly right. It’s just that it’s Thursday on this side of the fence.');
-    await d.say(GIRL, 'Get behind the type cases. The ink can go fast in the puddles. We can’t.');
+    await d.say({ ...GIRL, acting: 'ink-warning' }, 'Get behind the type cases. The ink can go fast in the puddles. We can’t.');
     await d.crowd([]);
     const foes: Cast[] = [
       { id: 'printers-ink', name: 'Indigo', hpByParty: [19, 29, 34, 38] },
@@ -56,20 +57,21 @@ async function bay(d: Director, w: World) {
     await d.say(NICO, 'Stand still a second. You’ve got a little bit of Wednesday on your collar.');
   } else {
     if (way.id === 'fire') {
-      await d.say(GIRL, 'Mila! Pull the rope. If anyone asks, you smelled toast.');
+      await d.say({ ...GIRL, acting: 'ink-warning' }, 'Mila! Pull the rope. If anyone asks, you smelled toast.');
       await roomNine(d, w, 'none');
       await d.crowd([{ ...here(MILA, 'mila', 5, 1, 5, 0), gesture: 'track' }]);
       await d.look({ x: 5, y: 0.7 }, 0.56);
-      await d.say(MILA, 'Toast! I can smell toast!');
+      await d.say({ ...MILA, acting: 'bell-ready' }, 'Toast! I can smell toast!');
       await d.cue('bell');
-      await d.say(null, 'Mila puts both hands in Maren’s loop and takes her feet off the floor. The bell can be heard in every office in the building.');
+      await d.look({ x: 5, y: 0.7 }, 0.56, { acting: 'bell-pull' });
+      await d.say(null, 'Mila hangs from Maren’s loop. Both red sneakers clear the floor. The windows rattle.');
       await d.scene('composing', 'night');
       await d.crowd(atBay);
       await d.look({ x: 6.7, y: 5 }, 0.98);
-      await d.say(null, 'Two little devils run past with tin buckets. The ink gets in. You slip under the chain while Sutter is outside counting heads.');
+      await d.say(null, 'From the yard comes the clatter of tin buckets. The chain is down. Not an eye in the ink. Sutter’s outside counting heads.');
     } else if (way.id === 'ledge') {
-      await d.look({ x: 2.6, y: 0.8 }, 0.56);
-      await d.say(null, 'Birdie stands on your shoulders and fishes a small steel key off the ledge. The door opens behind the chain.');
+      await d.look({ x: 2.6, y: 0.8 }, 0.56, { acting: 'spare-key' });
+      await d.say(null, 'You lift Birdie to the ledge. Her dead bee turns out to be a steel key on a striped ribbon. It fits the side door.');
     } else if (way.id === 'pass') {
       await d.look({ x: 7, y: 6 }, 0.67, { acting: 'tram-pass' });
       await d.say(null, 'Nico angles the little tram toward the light. The eyes close one by one. The chain sinks into the floor.');
@@ -235,7 +237,7 @@ async function stop(d: Director, w: World) {
 
 export const COMPOSING: Chapter = {
   id: 'composing', title: 'The Back of the Form', place: FOURTH_ACT,
-  lead: w => w.has('press-stopped') ? 'Take the brass key down to the file room.' : w.has('behind-chain') ? 'Find a way to stop the press before it prints Ada’s class.' : 'Get past the ink without losing Nico’s evidence.',
+  lead: w => w.has('press-stopped') ? 'Take the brass key down to the file room.' : w.has('behind-chain') ? 'Find a way to stop the press before it prints Ada’s class.' : 'Get past the ink. Keep Nico’s proof if you can.',
   async play(d, w) {
     await d.scene('composing', 'night');
     await bay(d, w);

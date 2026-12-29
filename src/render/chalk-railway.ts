@@ -6,21 +6,22 @@ import { closeUp, e, frame, turn, type Performer } from './performance';
 import { looseFind } from './worn';
 import { swatch } from './wardrobe';
 
-/** Two conductors, then the grown-up who remembers how the song goes. */
-export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'chalk-pair' | 'chalk-song' | 'chalk-gap') {
-  const fence = shot === 'chalk-gap', singing = shot === 'chalk-song';
-  const child = cast.get(fence ? 'extra-nico' : 'extra-mila')?.actor;
+/** Carry the three figures from the gap to the far side of the fence. */
+export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'chalk-pair' | 'chalk-song' | 'chalk-gap' | 'ink-warning') {
+  const bay = shot === 'ink-warning', nico = bay || shot === 'chalk-gap', singing = shot === 'chalk-song';
+  const child = cast.get(nico ? 'extra-nico' : 'extra-mila')?.actor;
   const girl = cast.get('extra-driver')?.actor;
   const mother = shot === 'chalk-pair' ? undefined : cast.get('extra-sylvie')?.actor;
   if (!child || !girl) return;
-  const x = fence ? 26.4 : 21, z = fence ? 5.3 : 17, gap = mother ? 1.28 : 0.67;
+  const [x, z] = bay ? [12.3, 14.89] : nico ? [26.4, 5.3] : [21, 17];
+  const gap = mother ? 1.28 : 0.67;
   const left = mother?.takeMark(x - gap, z + gap, 1.54, { 'head.quaternion': e(-0.17, 0.025) });
   const middle = girl.takeMark(x + (mother ? 0.31 : -gap), z + (mother ? 0.31 : gap), 1.35, {
     'head.quaternion': e(-0.38, 0.07),
   });
   const right = child.takeMark(x + gap, z - gap, 0.21, { 'head.quaternion': e(-0.3, -0.09) });
   const wardrobe: THREE.Group[] = [];
-  if (fence) {
+  if (nico) {
     const shoe = sneaker('nico-left', '#cd5328');
     shoe.rotation.x = -2.374;
     child.root.getObjectByName('footl')!.add(shoe);
@@ -33,10 +34,10 @@ export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
   }
   const glance = turn(girl, 'head', e(-0.38, 0.07), e(-0.57, -1.21));
   const reply = turn(child, 'head', e(-0.3, -0.09), e(-0.51, -0.37));
-  at.set(x, mother ? 1.07 : 0.88, z);
+  at.set(x + (bay ? 0.57 : 0), mother ? 1.07 : 0.88, z);
   let elapsed = 0;
   return closeUp(cast, mother ? [mother, girl, child] : [girl, child], {
-    nameSide: 'above', framing: frame(mother ? 6.2 : 4, mother ? 3.9 : 3.25),
+    nameSide: 'above', framing: bay ? frame(7.4, 4.5) : frame(mother ? 6.2 : 4, mother ? 3.9 : 3.25),
     tick(dt, still) {
       if (!singing) return;
       elapsed += dt;

@@ -16105,7 +16105,11 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   expect(await shown('ink-gate')).toBe(true);
   const first = await wheel();
   await expect.poll(wheel).toBeGreaterThan(first);
-  await reach(page, '[data-choice=pass]');
+  await advanceTo(page, '[data-choice=pass]');
+  await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'nico'])).toBe(true);
+  await expect(page.locator('[data-choice=pass]')).toContainText('Hopscotch Pin');
+  await expect(page.locator('[data-choice=pay-paper]')).toContainText('Lose the print');
+  await page.locator('[data-choice=pass]').tap();
   await expect(page.locator('.dialogue')).toContainText('little tram');
   await expect.poll(() => tramVisible(page)).toBe(true);
   expect(await shown('ink-gate')).toBe(false);
@@ -16150,16 +16154,57 @@ test('Mila can reach the alarm and bring the press crew outside', async ({ page 
   await expect(page.locator('.dialogue')).toContainText('Maren’s loop');
   const present = () => page.evaluate(() => {
     const s = window.redline.stage;
-    return s.units.get('extra-mila')?.actor.root.visible && s.world.getObjectByName('bell-extension')?.visible;
+    const girl = s.units.get('extra-mila')?.actor.root, rope = s.world.getObjectByName('bell-extension');
+    if (!girl?.visible || !rope?.visible || girl.position.y < 0.1) return false;
+    return ['l', 'r'].every(side => {
+      const hand = girl.getObjectByName('handslot' + side)!.getWorldPosition(girl.position.clone());
+      const p = s.project(hand.clone()), local = rope.worldToLocal(hand);
+      const radius = Math.hypot(local.x, (local.y - 0.73) / 1.38);
+      return Math.abs(radius - 0.36) < 0.09 && Math.abs(local.z - 0.23) < 0.09
+        && document.elementFromPoint(p.x, p.y) === s.renderer.domElement;
+    });
   });
-  expect(await present()).toBe(true);
+  await expect.poll(present).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Maren’s loop');
-  expect(await present()).toBe(true);
+  await expect.poll(present).toBe(true);
   await reach(page, '.dialogue:has-text("counting heads") .next');
   await expect(page.locator('.dialogue')).toContainText('scorch marks');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('ink-gate')?.visible)).toBe(false);
+});
+
+test('Birdie passes down the spare key and the party keeps the proof', async ({ page }) => {
+  await page.setViewportSize({ width: 354, height: 656 });
+  await openStory(page, 'composing', tale(['maren'], w => {
+    w.end('forward');
+    w.tale.level = 8;
+    w.flag('window-key');
+    w.flag('paper-hurts');
+  }), 117, { reduceMotion: true, largeText: true });
+  await advanceTo(page, '.dialogue:has-text("no handprint") .next');
+  await expect.poll(() => readableInsert(page, 'proof-front')).toBe(true);
+  await reach(page, '[data-choice=ledge]');
+  const inHand = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const key = stage.world.getObjectByName('side-door-key');
+    const hero = stage.units.get('you')?.actor, child = stage.units.get('extra-driver')?.actor;
+    if (!key || !hero?.root.visible || !child?.root.visible) return false;
+    const hand = hero.grip('main')!.getWorldPosition(key.position.clone());
+    const p = stage.project(hand.clone());
+    return key.getWorldPosition(key.position.clone()).distanceTo(hand) < 0.02
+      && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  });
+  await expect(page.locator('.dialogue')).toContainText('dead bee');
+  await expect.poll(inHand).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(inHand).toBe(true);
+  await reach(page, '.dialogue:has-text("dead bee") .next');
+  await reach(page, '.marker:has-text("Confront Sutter")');
+  expect(await inHand()).toBe(false);
+  await advanceTo(page, '[data-choice=proof]');
+  await expect(page.locator('[data-choice=proof]')).toContainText('Nico’s proof');
 });
 
 test('open a case from the first ending, compare real parcels, resume on the torn rule and reach level nine', async ({ page }) => {
@@ -23405,7 +23450,17 @@ test('Nico copies the signature before returning the proof and keeps the drawing
   await expect(proof.locator('canvas')).toHaveAttribute('data-side', 'front');
   await page.getByRole('button', { name: 'Close', exact: true }).tap();
   await reach(page, '[data-choice=pay-paper]');
-  await reach(page, '.dialogue:has-text("neat, wet ball") .next');
+  await advanceTo(page, '.dialogue:has-text("neat, wet ball") .next');
+  const pulp = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const ball = stage.world.getObjectByName('wet-paper');
+    if (!ball?.visible || !ball.parent?.visible || stage.world.getObjectByName('ink-eyes')?.visible) return false;
+    const p = stage.project(ball.getWorldPosition(ball.position.clone()));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  });
+  await expect.poll(pulp).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(pulp).toBe(false);
   await expect(talk).toContainText('Just the signature and the glasses');
   await expect.poll(() => readableInsert(page, 'proof-rubbing')).toBe(true);
   await reach(page, '.marker:has-text("Confront Sutter")');

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { release } from './assets';
 import { CAMERA_OFFSET } from './projection';
 import { swatch } from './wardrobe';
-import { closeUp, e, frame, turn, type Performer } from './performance';
+import { closeUp, e, frame, handOver, reachWith, turn, type Performance, type Performer } from './performance';
 
 /** Keep the two Sylvies on the same sides of the frame as their teacher joins them. */
 export function atTheBoard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'class-pair' | 'class-three' | 'recognition') {
@@ -74,4 +74,58 @@ export function keyInGlass(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
       for (const prop of [key, glass]) { prop.removeFromParent(); release(prop); }
     },
   });
+}
+
+/** Maren tied the rope low enough for a child to put her weight on it. */
+export function ringAlarm(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, pull: boolean) {
+  const girl = cast.get('extra-mila')?.actor, rope = set.getObjectByName('bell-extension');
+  if (!girl || !rope?.visible) return;
+  const knot = rope.localToWorld(new THREE.Vector3(0, 2.56, 0.23));
+  const stand = girl.takeMark(knot.x - 0.127, knot.z + 0.337, 2.81, {
+    'head.quaternion': e(-0.38, -0.7),
+  });
+  const left = reachWith(girl, 'l', new THREE.Vector3(-1, -1, -0.5));
+  const right = reachWith(girl, 'r', new THREE.Vector3(1, -1, 0.5));
+  const tuck = turn(girl, 'lowerlegl', e(0.12), e(1.14));
+  const kick = turn(girl, 'lowerlegr', e(0.06), e(0.72));
+  const position = rope.position.clone(), hand = new THREE.Vector3();
+  let elapsed = 0;
+  at.set(knot.x - 0.13, 2.42, knot.z + 0.32);
+  return closeUp(cast, [girl], {
+    nameSide: 'left', framing: frame(4.32, 5.88),
+    tick(dt, still) {
+      elapsed += dt;
+      const lift = !pull ? 0 : still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.05, 0.47);
+      const bounce = still ? 0 : lift * Math.sin(14 * elapsed) * Math.exp(-2.5 * elapsed);
+      tuck(lift); kick(lift);
+      girl.root.position.y = 0.23 * lift + 0.09 * bounce;
+      rope.position.y = position.y - 0.091 * lift + 0.065 * bounce;
+      left(rope.localToWorld(hand.set(-0.23, 1.11, 0.23)));
+      right(rope.localToWorld(hand.set(0.21, 1.12, 0.23)));
+    },
+    dispose() { rope.position.copy(position); stand(); },
+  });
+}
+
+/** The speck Birdie mistook for a dead bee through the school window. */
+export function spareKey(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Performer): Performance | undefined {
+  const child = cast.get('extra-driver');
+  if (!child) return;
+  const { panel, cord, finish } = swatch('side-door-key');
+  const steel = '#d9f6ff';
+  cord(steel, 0.042, [[0, -0.19, 0], [-0.14, -0.04, 0], [0, 0.09, 0], [0.14, -0.04, 0], [0, -0.19, 0]]);
+  panel(steel, 0.082, 0.48, 0.07, 0, -0.407, 0);
+  for (const y of [-0.61, -0.47]) panel(steel, 0.18, 0.064, 0.07, 0.068, y, 0);
+  for (let i = 0; i < 6; i++) panel(i % 2 ? '#ffce31' : '#302230', 0.163, 0.077, 0.04, 0.072 + 0.045 * i, 0.053 + i * 0.056, 0, -0.667);
+  const pass = handOver(at, cast, set, child.actor, hero.actor, finish(), 6.27, 3.47);
+  const lookUp = turn(child.actor, 'head', e(-0.26, 0.18), e(-0.51, 0.31));
+  let elapsed = 0;
+  return {
+    ...pass,
+    tick(dt, still) {
+      pass.tick(dt, still);
+      elapsed += dt;
+      lookUp(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.3, 0.74));
+    },
+  };
 }
