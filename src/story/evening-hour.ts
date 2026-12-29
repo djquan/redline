@@ -2,6 +2,7 @@ import { SERVICES, type Service } from './services';
 import type { Chapter, Director, Speaker } from './director';
 import { sprouts } from './porchlight';
 import { reflection } from './long-distance';
+import { announcement } from './receiver';
 import { JOE } from './long-table';
 import { KAVI, LUZ } from './market';
 import { ALBA, here } from './number-six';
@@ -28,6 +29,11 @@ async function shelter(d: Director, w: World) {
   await d.crowd(market(em));
   await d.look({ x: 3.3, y: 5 }, 0.91);
   await d.say(null, 'Friday evening. On the way back to Union Market, Em stops at every shop window. Sometimes there’s a face in the glass. Sometimes there are two.');
+  const recording = announcement(w);
+  if (recording) {
+    await d.say(null, `A loudspeaker crackles overhead. “${recording}” A little snort. A woman at the fruit stall snorts back.`);
+    await d.say(em, 'Oh, they got it.');
+  }
   await d.say(em, 'Do people always stare like this?');
   await d.say(ESTHER, 'They’re trying to work out who’s going to tell you about your shoes.');
   await d.say(null, 'Em looks down at two left boots.');

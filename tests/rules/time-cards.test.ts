@@ -73,6 +73,7 @@ test.each(['cover-shift', 'leave-shift'])('the borrowed hour survives a fight re
   const priority = ['pipe-orange', 'firebox', choice, 'pipe-silver', 'cross-orange', 'valve'];
   const { tale, problems, lines } = await read(83, {
     fullCampaign: true, through: 'birthday', quit: 0.13,
+    visit: ids => ['inspect-orange', 'inspect-silver'].find(id => ids.includes(id)),
     lean: (cs, w) => w.has('esther-called') ? priority.find(id => cs.some(c => c.id === id)) : undefined,
     play: (f, w) => {
       if (f.foes[0]?.id !== 'night-shift') return;

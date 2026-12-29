@@ -105,15 +105,46 @@ async function call(d: Director, w: World, em: Required<Speaker>) {
   return true;
 }
 
+const announcements = {
+  'pa-doors': 'Please look back before the doors close. Somebody might be trying to catch your eye.',
+  'pa-seat': 'Please check under your seat. Things roll.',
+};
+
+export function announcement(w: World) {
+  if (w.has('pa-seat')) return announcements['pa-seat'];
+  if (w.has('pa-doors')) return announcements['pa-doors'];
+}
+
+async function record(d: Director, w: World, em: Required<Speaker>, cast: Cast[]) {
+  await d.meet(cast.slice(0, 1));
+  await d.look({ x: 9, y: 2.3 }, 0.74);
+  await d.say(null, 'The two ends of the tape knit themselves together. Through the glass you see Em waving both arms.');
+  await d.say(em, 'Wait! You want a voice for the trains? You can have mine. One announcement. In return we both walk out of here.');
+  await d.say(operator, 'Selected recordings may be played at all stations. Indefinitely.');
+  await d.say(em, 'Indefinitely. Right. Better give me something we can stand to hear every morning.');
+  const line = await d.choose(null, 'A small silver microphone comes out of the counter.', [
+    { id: 'pa-doors', text: '“Tell them to look back.”' },
+    { id: 'pa-seat', text: '“People are always losing things.”' },
+  ]);
+  w.flag(line.id);
+  await d.cue('ringback');
+  await d.say(em, line.id === 'pa-doors' ? announcements['pa-doors'] : announcements['pa-seat']);
+  await d.say(null, 'Em lets out a little snort of laughter. The red light goes out.');
+  await d.say(em, 'Did it get that last bit?');
+  await d.say(operator, 'Your message has been saved.');
+  await d.meet([]);
+}
+
 async function fight(d: Director, w: World, em: Required<Speaker>, cast: Cast[]) {
   await d.say(null, 'The tape parts. The two ends whip into the air, spraying sparks. The Receiver wheels round.');
   await d.say(em, 'Use the white wire! You can send one shock back up it every round. Keep clear of the other red circles. I’m pulling down the blind.');
   if (w.has('heard-red')) await d.say(headset, 'There’s a gap on the reel where the little girl’s message was. Your first Return call is free if you use it this round.');
   await d.crowd([]);
-  const result = await d.fight(cast, { kind: 'leader', id: 'foe-0' });
+  const result = await d.fight(cast, { kind: 'leader', id: 'foe-0' }, undefined, 'microphone');
   w.afterFight(result);
-  w.flag('cut-tape');
   await d.crowd(windowSeat(em));
+  if (result.yielded) return record(d, w, em, cast);
+  w.flag('cut-tape');
   await d.say(null, 'The blind rolls up. Two hands come under the glass and feel along the ledge until they find the white wire.');
   await d.say(em, 'Still got all my teeth.');
 }
@@ -136,12 +167,13 @@ async function numbers(d: Director, w: World, em: Required<Speaker>) {
   w.flag('em-out');
   w.did(w.has('proved-two') ? 'The Receiver heard two voices. You and Em have separate numbers.'
     : w.has('em-dialled') ? 'Em called and you answered. The Receiver had no message to collect.'
+    : announcement(w) ? 'Em recorded a station announcement in exchange for two numbers and a way out.'
     : 'You cut the tape and defeated the Receiver. Em opened the door from the inside.');
 }
 
 export const RECEIVER: Chapter = {
   id: 'receiver', title: 'Please Hold', place: FOURTH_ACT,
-  lead: w => w.has('cut-tape') ? 'Help Em out of the booth.' : 'Answer Em’s call or defeat the Receiver before it records them.',
+  lead: w => w.has('cut-tape') || announcement(w) ? 'Help Em out of the booth.' : 'Answer Em’s call or defeat the Receiver before it records them.',
   async play(d, w) {
     const em = reflection(w), cast = arrivals(w);
     if (await collect(d, w, em, cast) && await call(d, w, em)) w.flag('quiet-line');

@@ -19845,13 +19845,7 @@ test('the relief shift · take over from the stove and use the heel vent under t
   await expect(page.locator('.story-items')).toContainText('lift');
 });
 
-test('Denise holds the platform · stand down, leave the passengers free and face the driver', async ({ page }) => {
-  await page.setViewportSize({ width: 412, height: 570 });
-  const start = tale([], w => { w.tale.level = 4; w.flag('cause'); w.flag('denise-trusts'); });
-  await openStory(page, 'last-train', start, 11, { challenge: 'hard' });
-  await reach(page, '[data-choice=nice]');
-  await reach(page, '[data-choice=do]');
-  await reach(page, '.dialogue:has-text("nineteen years") .next');
+async function passUntilDefeat(page: Page) {
   const end = page.locator('.end:visible'), loss = page.locator('.modal:visible');
   for (let i = 0; i < 20; i++) {
     await end.or(loss).first().waitFor();
@@ -19859,6 +19853,17 @@ test('Denise holds the platform · stand down, leave the passengers free and fac
     await end.tap();
     await page.waitForTimeout(300);
   }
+  return loss;
+}
+
+test('Denise holds the platform · stand down, leave the passengers free and face the driver', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  const start = tale([], w => { w.tale.level = 4; w.flag('cause'); w.flag('denise-trusts'); });
+  await openStory(page, 'last-train', start, 11, { challenge: 'hard' });
+  await reach(page, '[data-choice=nice]');
+  await reach(page, '[data-choice=do]');
+  await reach(page, '.dialogue:has-text("nineteen years") .next');
+  const loss = await passUntilDefeat(page);
   await expect(loss).toContainText('Denise');
   await page.getByRole('button', { name: 'Leave the passengers alone' }).tap();
   const talk = page.locator('.dialogue');
@@ -20177,13 +20182,7 @@ test('Mrs. Glass still takes an hour after losing to Grandfather', async ({ page
   await reach(page, '[data-choice=pipe-silver]');
   await reach(page, '[data-choice=wind-back]');
   await reach(page, '.dialogue:has-text("between the teeth") .next');
-  const end = page.locator('.end:visible'), loss = page.locator('.modal:visible');
-  for (let i = 0; i < 20; i++) {
-    await end.or(loss).first().waitFor();
-    if (await loss.count()) break;
-    await end.tap();
-    await page.waitForTimeout(300);
-  }
+  const loss = await passUntilDefeat(page);
   await expect(loss).toContainText('Mrs. Glass');
   await page.getByRole('button', { name: 'Pay the hour' }).tap();
   await expect(page.locator('.dialogue')).toContainText('as agreed');
@@ -20235,4 +20234,49 @@ test('the defeat report counts damage Grandfather rewound and tells you how to s
   const report = page.locator('.modal:visible');
   await expect(report).toContainText('wound back 10 HP', { timeout: 15_000 });
   await expect(report).toContainText('Gear → Jam clock');
+});
+
+for (const doors of [true, false]) test('Please Hold · Em saves the party with a recording about ' + (doors ? 'doors' : 'seats'), async ({ page }) => {
+  await page.setViewportSize(doors ? { width: 360, height: 620 } : { width: 740, height: 570 });
+  await openStory(page, 'receiver', tale([], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const flag of ['saw-em', 'em-cut', 'called-zero']) w.flag(flag);
+  }), 84, { challenge: 'hard', reduceMotion: true });
+  await reach(page, '[data-choice=cut-first]');
+  await reach(page, '.dialogue:has-text("Use the white wire") .next');
+  const loss = await passUntilDefeat(page);
+  await expect(loss).toContainText('Gear → Return call');
+  expect(await lost(page, '.modal .panel')).toEqual([]);
+  await page.getByRole('button', { name: 'Give Em the microphone' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('knit themselves together');
+  const id = doors ? 'pa-doors' : 'pa-seat', words = doors ? 'look back before the doors close' : 'Things roll.';
+  await reach(page, '[data-choice=' + id + ']');
+  await expect(page.locator('.dialogue')).toContainText(words);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText(words);
+  expect(await page.evaluate(() => {
+    const { stage } = window.redline;
+    return [stage.units.has('extra-em'), stage.units.has('foe-0'), stage.world.getObjectByName('telephone-blind')?.visible];
+  })).toEqual([true, true, false]);
+  await reach(page, '.dialogue:has-text("It ends in three") .next');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
+  await reach(page, '.dialogue:has-text("how to get home") .next');
+  await reach(page, '.dialogue:has-text("Friday evening") .next');
+  await expect(page.locator('.dialogue')).toContainText(words);
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toEqual(expect.arrayContaining([id, 'em-out']));
+  expect(flags).not.toContain('cut-tape');
+});
+
+for (const stove of [true, false]) test('a lost fight teaches ' + (stove ? 'how to use the loose card' : 'how to jam the chain'), async ({ page }) => {
+  await trainingFight(page, {
+    scene: stove ? 'kiln' : 'saucer', time: 'night', seed: 1, challenge: 'normal', goal: { kind: 'leader', id: 'foe-0' },
+    party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 10, y: 6 } }],
+    foes: [stove ? { id: 'night-shift', feats: ['time-cards'], at: { x: 12, y: 6 } } : { id: 'mudhook', at: { x: 12, y: 4 } }],
+  });
+  if (stove) await page.setViewportSize({ width: 695, height: 630 });
+  const loss = await passUntilDefeat(page);
+  await expect(loss).toContainText(stove ? 'Gear → Clock Rosa out' : 'jam the chain');
+  expect(await lost(page, '.modal .panel')).toEqual([]);
 });

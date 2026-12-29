@@ -121,6 +121,10 @@ export const DEFEAT_CHOICES = {
     text: 'Time slips back to the first blow. You can let your companions walk away alive and continue without them.',
     button: 'Let them go alive',
   },
+  microphone: {
+    text: 'Time slips back. Em has an offer for the Receiver. One recorded announcement in exchange for your freedom.',
+    button: 'Give Em the microphone',
+  },
   'pay-hour': {
     text: 'Mrs. Glass offers you the original bargain. Give up an hour on your next day off and the river will fit.',
     button: 'Pay the hour',

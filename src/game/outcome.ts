@@ -66,15 +66,36 @@ function turningPoint(e: Encounter) {
   return when + `${name} fell after taking ${damage} damage${limit}.`;
 }
 
-export function lost(e: Encounter) {
+function advice(e: Encounter) {
+  const { goal, lastFall } = e;
+  if (goal.kind === 'leader') {
+    const leader = e.creatures.find(c => c.id === goal.id);
+    if (leader && alive(leader)) {
+      switch (leader.look.body) {
+        case 'grandfather':
+          if (e.winding.recovered) return `Grandfather wound back ${e.winding.recovered} HP. Each round, have one hero within 30 feet use Gear → Jam clock to stop him healing.`;
+          break;
+        case 'receiver':
+          if (!e.playback.calls) return 'Once a round, one hero on red can use Gear → Return call. It clears their square and shocks the Receiver.';
+          if (lastFall?.cause === 'playback') return;
+          return 'At half health the Receiver marks a cross around each hero. Get off red before the round ends.';
+        case 'night-shift': {
+          const sheet = e.timeCards.report();
+          const worker = sheet?.borrowed[0] ?? e.timeCards.waiting;
+          if (worker && !sheet?.clocked.length) return `When ${worker}’s card comes loose, any hero can use Gear → Clock ${worker} out. It chills the stove and costs it an action.`;
+          break;
+        }
+        case 'mudhook':
+          return 'Keep a friend or a crate between you and the Mudhook to jam the chain. The kick hurts it. Electricity does too.';
+      }
+    }
+  }
+  if (goal.kind === 'relay' || goal.kind === 'signal' || goal.kind === 'winch') return;
+  if (lastFall && (lastFall.cause || lastFall.damage >= e.get(lastFall.id).maxHp)) return;
   const bottles = e.creatures.filter(isHero).reduce((n, c) => n + (c.items['healing-potion'] ?? 0), 0);
-  const fall = e.lastFall;
-  const { goal } = e;
-  const clock = goal.kind === 'leader' && e.creatures.find(c => c.id === goal.id)?.look.body === 'grandfather';
-  const hint = clock && e.winding.recovered
-    ? `Grandfather wound back ${e.winding.recovered} HP. Each round, have one hero within 30 feet use Gear → Jam clock to stop him healing.`
-    : bottles && goal.kind !== 'relay' && goal.kind !== 'signal' && goal.kind !== 'winch' && (!fall || (!fall.cause && fall.damage < e.get(fall.id).maxHp))
-    ? `You had ${bottles} healing potion${bottles === 1 ? '' : 's'} left. Under Gear, spend one action to heal yourself or an adjacent friend.`
-    : '';
-  return [defeat(e), turningPoint(e), hint].filter(Boolean).join(' ');
+  if (bottles) return `You had ${bottles} healing potion${bottles === 1 ? '' : 's'} left. Under Gear, spend one action to heal yourself or an adjacent friend.`;
+}
+
+export function lost(e: Encounter) {
+  return [defeat(e), turningPoint(e), advice(e)].filter(Boolean).join(' ');
 }

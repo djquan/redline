@@ -37,3 +37,23 @@ test.each([
     expect(boss?.foes[0]?.feats?.includes('slow-reel')).toBe(calls.includes('call-red'));
   }
 });
+
+test.each([
+  ['pa-doors', 'look back before the doors close'],
+  ['pa-seat', 'Things roll.'],
+])('Em takes the microphone after a defeat · %s', async (announcement, words) => {
+  const run = (quit: number) => read(83, {
+    fullCampaign: true, through: 'evening-hour', quit,
+    visit: ids => ids.includes('talk-em') ? 'talk-em' : undefined,
+    lean: (cs, w) => w.has('saw-em') ? ['em-cut', 'cut-first', announcement].find(id => cs.some(c => c.id === id)) : undefined,
+    play: (_, __, ___, defeat) => defeat === 'microphone' ? { falls: 1, yielded: true, fallen: [], living: 0 } : undefined,
+  });
+  const a = await run(0), b = await run(0.16);
+  expect(a.problems).toEqual([]);
+  expect(b.problems).toEqual([]);
+  expect(a.tale).toEqual(b.tale);
+  expect(a.tale.flags).toEqual(expect.arrayContaining([announcement, 'em-out']));
+  expect(a.tale.flags).not.toContain('cut-tape');
+  expect(a.tale.flags).not.toContain('quiet-line');
+  expect(a.lines.filter(line => line.includes(words))).toHaveLength(2);
+});

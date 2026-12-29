@@ -14,6 +14,7 @@ export class Playback {
   private source?: Creature;
   private wide = false;
   private returned = false;
+  calls = 0;
 
   get recorder() { return this.marks.length ? this.source : undefined; }
   get expanded() { return this.wide; }
@@ -61,6 +62,7 @@ export class Playback {
 
   private *send(e: Encounter, c: Creature, source: Creature, bonus: number): Flow {
     this.returned = true;
+    this.calls++;
     this.squares.delete(key(c.pos));
     this.cells = this.cells.filter(p => this.squares.has(key(p)));
     yield { event: { t: 'return-call', id: c.id, target: source.id } };

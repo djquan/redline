@@ -153,3 +153,29 @@ test('a rewind loss explains the health the clock actually got back across round
   expect(lost(e)).toContain('Gear → Jam clock');
   expect(lost(e)).not.toContain('potion');
 });
+
+test('the Receiver suggests returning a shock until you do, then helps with the other marks', () => {
+  const maren = hero('maren'), receiver = foe('receiver');
+  maren.pos = { x: 1, y: 1 };
+  const e = new Encounter(new Grid(8, 8), [maren, receiver], new SeededRng(1), undefined,
+    { goal: { kind: 'leader', id: receiver.id } });
+  drive(e.playback.record(e));
+  expect(lost(e)).toContain('Gear → Return call');
+  drive(e.playback.action(e, maren)!.run({}));
+  e.round++;
+  drive(e.playback.record(e));
+  expect(lost(e)).not.toContain('Gear → Return call');
+  expect(lost(e)).toContain('off red');
+});
+
+test('the stove points you to a real card, and the Mudhook to a way to jam the chain', () => {
+  const maren = hero('maren'), stove = foe('night-shift'), anchor = foe('mudhook');
+  const battle = (boss: typeof stove) => new Encounter(new Grid(8, 8), [maren, boss], new SeededRng(1), undefined,
+    { goal: { kind: 'leader', id: boss.id } });
+  const e = battle(stove);
+  expect(lost(e)).not.toContain('Clock Rosa out');
+  drive(e.timeCards.catch(e, stove, maren));
+  expect(lost(e)).toContain('Gear → Clock Rosa out');
+  expect(lost(e)).not.toContain('healing potion');
+  expect(lost(battle(anchor))).toContain('jam the chain');
+});
