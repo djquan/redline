@@ -1,3 +1,4 @@
+import { permission, paperAnswer } from './permission';
 import { byReturn } from './paper-birds';
 import { schoolBack } from './photograph';
 import { welcome } from './welcome';
@@ -341,12 +342,20 @@ async function candles(d: Director, w: World, em: Required<Speaker>) {
   await d.say(SYLVIE, 'I can too.');
   await d.say(null, w.has('city-roof') ? 'A carriage goes rattling overhead on the new rail. Out of a cab window comes the spout of a watering can.'
     : 'It’s a long way off. A whistle. The slow, heavy sound of wheels coming to a stop.');
+  const paper = permission(w.tale);
   const hold = await d.choose(null, 'Ten past ten. Ada takes Birdie’s hand.', [
     { id: 'cake-stay', text: w.has('sit-ten') ? 'Stand behind her, where she asked.' : 'Stay beside her. Hold out a hand.' },
     { id: 'cake-sound', text: 'Listen with her until you hear where it’s going.' },
+    ...only(!!paper, { id: 'cake-paper', text: paper?.kind === 'cancel' ? 'Give Ada the cancellation with her name on it.'
+      : paper?.kind === 'nico' ? 'Give Ada the note from Nico.' : 'Show Ada what Birdie drew for her.', why: 'From Room Nine' }),
     ...only(w.has('ada-pear'), { id: 'cake-stem', text: '“Remember your pear? Look what I’ve got on my ticket.”', why: 'The key to Number Six' }),
   ]);
   w.flag(hold.id);
+  if (hold.id === 'cake-paper' && paper) {
+    await d.look({ x: 10, y: 5 }, 0.65, { acting: { permission: paper } });
+    await d.say(ADA, paper.kind === 'cancel' ? 'It says the driver’s got to have instructions. You’ve left that bit blank.'
+      : paper.kind === 'nico' ? 'Cabbage again. Can I write back?' : 'Birdie, leave room for mine. I can do the little bends that go round the ears.');
+  }
   if (hold.id === 'cake-stem') await d.say(ADA, 'Your own key! Turn it over. Look. It’s got a leaf.');
   if (hold.id === 'cake-stay') await d.say(null, 'A small, sticky hand finds yours. The fingers squeeze once.');
   await d.say(null, 'Over the park fence, a voice you know very well. “This is May Flowers. Next stop, Low Fell.”');
@@ -362,6 +371,11 @@ async function candles(d: Director, w: World, em: Required<Speaker>) {
   await d.showObject('birthday-one', false);
   await d.say(null, 'Birdie blows out the last one. At eleven past ten on Saturday morning, Ada Bell is nine. So is her aunt.');
   w.flag('nine-today');
+  if (hold.id === 'cake-paper' && paper) {
+    await d.look({ x: 10, y: 5 }, 0.65, { acting: { permission: { ...paper, answered: true } } });
+    await d.say(null, paperAnswer(paper));
+    w.did('Ada gave the paper back with a message of her own.');
+  }
   await d.say(em, 'Can I ask when my birthday is?');
   await d.say(ADA, 'When do you want it?');
   await d.say(em, 'I’ll have yesterday. There’s enough happened today.');

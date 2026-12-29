@@ -50,6 +50,7 @@ test.each([
   const papers = cityPapers(trip.tale).map(i => i.name);
   expect(papers.includes('Nico’s proof')).toBe(fought);
   expect(papers.includes('Nico’s rubbing')).toBe(!fought);
+  expect(trip.lines.some(l => l.includes('Just the signature and the glasses'))).toBe(!fought);
   expect(papers.includes('Thirty nameplates')).toBe(stop === 'lift-type');
 });
 

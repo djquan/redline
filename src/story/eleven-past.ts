@@ -1,3 +1,4 @@
+import { permission, paperText } from './permission';
 import { SUTTER } from './composing';
 import type { Chapter, Director, Speaker } from './director';
 import { THIRD, byCarOne, student, teachers } from './driving';
@@ -87,6 +88,27 @@ const classList = (w: World) => [
   ...(w.has('sutter-with') ? [here(SUTTER, 'sutter', 7, 2, 9, 3)] : []),
 ];
 
+async function nextClass(d: Director, w: World) {
+  const amos = w.has('sutter-heard');
+  const pick = await d.choose(null, amos ? 'Thirty children are expecting a train. Nobody’s told them they can stay home.' : 'Miss Keene has a second register on her desk. Thirty new children, starting with Ada Bell.', [
+    { id: 'slip-cancel', text: amos ? '“Will you cancel the pickups in writing, Mr. Sutter?”' : 'Ask Miss Keene to send each family a cancellation.' },
+    { id: 'slip-nico', text: '“Nico, what would you have liked somebody to tell you?”' },
+    ...only(w.has('kept-proof') || w.has('rubbing'), {
+      id: 'slip-glasses', text: '“Birdie, could you tell Ada whose trip he signed for?”', why: w.has('kept-proof') ? 'Nico’s proof' : 'Nico’s rubbing',
+    }),
+  ]);
+  w.flag(pick.id);
+  const paper = permission(w.tale)!;
+  await d.look({ x: 9, y: 3 }, 0.68, { acting: { permission: paper } });
+  await d.say(null, paperText(paper));
+  if (paper.kind === 'cancel') await d.say(amos ? SUTTER : MISS_KEENE, amos
+    ? 'Thirty signatures, all my own. I’ll take them round myself. Will you take Ada’s?'
+    : 'Twenty-nine for the post. You’ll see Ada before the first delivery. Will you take hers?');
+  else if (paper.kind === 'nico') await d.say(NICO, 'Give her that. She can turn it over and see what she’s missing. Mostly cabbage.');
+  else await d.say(GIRL, 'I was on his knee. I couldn’t reach the bottom of the page. You can tell her that too.');
+  w.did('You kept a paper for Ada. Bring it out at ten past ten on her birthday.');
+}
+
 async function register(d: Director, w: World) {
   await roomNine(d, w);
   const room = classList(w);
@@ -110,6 +132,7 @@ async function register(d: Director, w: World) {
     await d.say(null, 'He waits a long time for the next question.');
     w.flag('sutter-heard');
   }
+  await nextClass(d, w);
   if (w.has('parks-dog')) {
     await d.crowd([...room, here(SHOE, 'shoe', 8, 3, 8, 4)]);
     await d.look({ x: 8, y: 3.6 }, 0.66);

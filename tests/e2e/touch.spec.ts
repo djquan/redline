@@ -16203,6 +16203,7 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   await reach(page, '.dialogue:has-text("Train’s still here") .next');
   await expect.poll(() => platformTeachers(page)).toEqual([0, 0, 0]);
   await reach(page, '.dialogue:has-text("You can speak now") .next');
+  await reach(page, '[data-choice=slip-nico]');
   await reach(page, '.dialogue:has-text("got a name") .next');
   const clock = () => page.evaluate(() => {
     const stage = window.redline.stage;
@@ -22014,3 +22015,70 @@ for (const [sign, memory, answer, result, width, height] of [
     await expect.poll(() => readableInsert(page, note ? 'birthday-post' : sign === 'engine' ? 'home-clock' : 'home-ink')).toBe(true);
   });
 }
+
+for (const [paper, source, reply, width, height] of [
+  ['cancel', 'sutter-with', 'STAY FOR CAKE', 360, 655],
+  ['nico', 'proof-returned', 'save you a piece', 740, 390],
+  ['glasses', 'rubbing', 'a pair of her own', 691, 600],
+] as const) {
+  test('The next thirty · ' + paper, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const opts = { reduceMotion: true, largeText: true };
+    await openStory(page, 'eleven-past', tale([], w => {
+      w.end('open'); w.tale.level = 9;
+      for (const id of ['ada-enrolled', 'driver-lesson', 'pupil-mother', 'press-stopped', source]) w.flag(id);
+    }), 8, opts);
+    await reach(page, '[data-choice=out-wait]');
+    const option = page.locator('[data-choice=slip-' + paper + ']');
+    const talk = page.locator('.dialogue');
+    await reach(page, '.dialogue:has-text("' + (paper === 'cancel' ? 'next question' : 'lunches ready') + '") .next');
+    await expect(option).toBeVisible();
+    await expect(page.locator('[data-choice=slip-glasses]')).toHaveCount(source === 'rubbing' ? 1 : 0);
+    await option.tap();
+    await expect.poll(() => readableInsert(page, 'slip-' + paper)).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'slip-' + paper)).toBe(true);
+    await reach(page, '.dialogue:has-text("Eleven minutes") .next');
+    await reach(page, '[data-grow=you] [data-talent=through-service]');
+    await page.locator('.growth .primary').tap();
+    await expect.poll(async () => (await saved(page)).tale.level).toBe(10);
+    const trip = (await saved(page)).tale;
+    expect(trip.flags).toContain('slip-' + paper);
+    await openStory(page, 'birthday', trip, 8, opts);
+    await reach(page, '[data-choice=show-date]');
+    await reach(page, '.marker:has-text("Blow out the candles")');
+    await reach(page, '[data-choice=cake-paper]');
+    await expect.poll(() => readableInsert(page, 'slip-' + paper)).toBe(true);
+    await reach(page, '.dialogue:has-text("So is her aunt") .next');
+    await expect(talk).toContainText(reply);
+    await expect.poll(() => readableInsert(page, 'answered-' + paper)).toBe(true);
+    await page.locator('.open-pack').tap();
+    const copy = page.locator('.souvenir').filter({ hasText: 'Ada’s copy' });
+    await expect(copy).toContainText(reply);
+    await copy.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(copy.locator('canvas')).toBeInViewport();
+  });
+}
+
+test('Nico copies the signature before returning the proof and keeps the drawing of his teacher private', async ({ page }) => {
+  await page.setViewportSize({ width: 725, height: 390 });
+  await openStory(page, 'recess', tale([], w => {
+    w.end('open'); w.tale.level = 8;
+    w.flag('ada-enrolled'); w.flag('find-nico');
+  }), 9, { reduceMotion: true });
+  const talk = page.locator('.dialogue');
+  await reach(page, '.marker:has-text("Look over the fence")');
+  await reach(page, '[data-choice=teacher]');
+  await expect(talk).toContainText('I’ll copy the bit she needs');
+  await reach(page, '.dialogue:has-text("in a sack") .next');
+  await reach(page, '[data-choice=pay-paper]');
+  await reach(page, '.dialogue:has-text("neat, wet ball") .next');
+  await expect(talk).toContainText('Just the signature and the glasses');
+  await reach(page, '.marker:has-text("Confront Sutter")');
+  await reach(page, '[data-choice=rubbing]');
+  await expect(talk).toContainText('Niles Bell');
+  const state = (await saved(page)).tale.flags;
+  expect(state).toEqual(expect.arrayContaining(['proof-returned', 'rubbing']));
+  expect(state).not.toContain('kept-proof');
+});

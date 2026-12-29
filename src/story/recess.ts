@@ -91,7 +91,7 @@ async function over(d: Director, w: World) {
   ]);
   if (talk.id === 'teacher') {
     w.flag('nico-teacher');
-    await d.say(NICO, 'She can have the front. I made a picture of her on the back and I’ve got the nose wrong.');
+    await d.say(NICO, 'I’ll copy the bit she needs. I made a picture of her on the back and I’ve got the nose wrong.');
   } else if (talk.id === 'show-pin') {
     w.flag('nico-star');
     await d.say(NICO, 'Keep that on. If you go in through the loading bay they’ll think you’re a driver.');

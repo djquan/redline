@@ -1,3 +1,4 @@
+import { permission, paperText, paperAnswer } from './permission';
 import { windowSign } from './window-sign';
 import { markedLoad } from './hill-map';
 import { welcomeNote } from './welcome';
@@ -97,7 +98,7 @@ const crossing: Record<Line, string> = {
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
-  const items: { icon: string; name: string; text: string; picture?: 'charcoal' | 'pica' | 'postage' }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  const items: { icon: string; name: string; text: string; picture?: 'charcoal' | 'pica' | 'postage' | 'permission' }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
   if (has('found-mail')) items.push({ icon: 'note', name: 'A letter for Mum', picture: 'postage',
     text: has('letter-mum') ? 'Mila asked for a jar of her mother’s laughter. She got to hear it in person.'
@@ -212,6 +213,9 @@ export function cityPapers(t: Tale) {
     const terms = has('terms-pairs') ? 'Each pupil will ask a friend to learn next.' : has('terms-open-book') ? 'The relief book is open at the market.' : 'The volunteers asked for a public vote before each trip.';
     items.push({ icon: 'register', name: 'Thirty volunteers', text: crew + ' ' + terms });
   }
+  const paper = permission(t);
+  if (paper) items.push({ icon: 'note', name: 'Ada’s copy', picture: 'permission', text: paperText(paper) + ' ' +
+    (paper.answered ? paperAnswer(paper) : has('nine-today') ? 'The train went past without her.' : 'Give it to her at ten past ten on her birthday.') });
   if (has('ada-enrolled')) items.push({ icon: 'route', name: 'Roll of Room Nine',
     text: has('eleven-past') ? 'Eleven minutes past ten. Tomorrow, Miss Keene has asked everyone to bring a clean shirt for pictures.'
       : has('class-off') ? 'All thirty drivers stepped down after teaching their pupils. The class is due back at school.'

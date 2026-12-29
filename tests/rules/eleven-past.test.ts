@@ -34,3 +34,27 @@ for (const [pupil, line] of [['student', 'Car One is yours'], ['mother', 'I’ll
     expect(notes.find(i => i.name === 'Thirty volunteers')?.text).toContain('free to go');
   });
 }
+
+for (const [paper, sutter, reply] of [
+  ['cancel', true, 'STAY FOR CAKE'], ['cancel', false, 'STAY FOR CAKE'],
+  ['nico', false, 'save you a piece'], ['glasses', true, 'a pair of her own'],
+] as const) test('the next thirty · ' + paper + (sutter ? ' with Amos' : ' without Amos'), async () => {
+  const journey = (quit: number) => read(281, {
+    fullCampaign: true, through: 'birthday', quit,
+    visit: ids => ['machine', 'tray', 'party-cake'].find(id => ids.includes(id)),
+    lean: (cs, w) => (w.has('found-clause')
+      ? ['out-wait', 'slip-' + paper, 'cake-paper']
+      : ['spill', 'proof', sutter ? 'help-stop' : 'spoil']).find(id => cs.some(c => c.id === id)),
+  });
+  const a = await journey(0), b = await journey(0.15);
+  expect(a.problems).toEqual([]);
+  expect(b.problems).toEqual([]);
+  expect(a.tale).toEqual(b.tale);
+  expect(a.tale.flags.includes('sutter-heard')).toBe(sutter);
+  expect(a.tale.flags).toEqual(expect.arrayContaining(['slip-' + paper, 'cake-paper', 'nine-today']));
+  const card = cityPapers(a.tale).find(item => item.name === 'Ada’s copy')!;
+  expect(card.text).toContain(reply);
+  expect(card.picture).toBe('permission');
+  expect(a.lines.some(s => s.includes(reply))).toBe(true);
+  if (paper === 'cancel') expect(card.text).toContain(sutter ? 'Sutter' : 'Miss Keene');
+});

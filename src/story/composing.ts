@@ -32,7 +32,7 @@ async function bay(d: Director, w: World) {
     w.flag('proof-returned');
     await d.say(null, 'The paper disappears into the slot. A moment later it comes back out as a neat, wet ball. The ink rolls aside.');
     if (w.has('nico-teacher')) {
-      await d.say(NICO, 'That’s all right. I did a rubbing of the front for Miss Keene. She’s got the bit with the name.');
+      await d.say(NICO, 'That’s all right. I did a rubbing for Miss Keene. Just the signature and the glasses. I left her nose out of it.');
       w.flag('rubbing');
     } else await d.say(NICO, 'I’ll draw it again. I’m very good at his B now.');
   } else if (way.id === 'spill' || way.passed === false) {

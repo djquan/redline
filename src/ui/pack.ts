@@ -1,3 +1,5 @@
+import { permissionSlip } from '../render/permission';
+import { permission } from '../story/permission';
 import { windowSign } from '../story/window-sign';
 import { envelope } from '../render/postage';
 import { drawerLabel } from '../render/pica';
@@ -76,6 +78,11 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
+    } else if (item.picture === 'permission') {
+      const slip = papers.get('permission') ?? permissionSlip(permission(tale)!);
+      papers.set('permission', slip);
+      slip.setAttribute('aria-hidden', 'true');
+      entry.append(slip);
     } else if (item.picture === 'postage' || item.picture === 'charcoal' || item.picture === 'pica') {
       const print = papers.get(item.picture) ?? (item.picture === 'postage'
         ? envelope(w.has('letter-mum') ? 'open' : w.has('post-tear') ? 'torn' : 'free')
