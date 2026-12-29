@@ -381,7 +381,20 @@ export class Battle {
         this.refresh(ev.id);
         return stage.wait(0.42);
       }
-      case 'healed': this.shift(); sound.play('heal'); stage.effects.heal(stage.middle(ev.id)); stage.float(ev.id, `+${ev.amount}`, 'heal'); this.refresh(ev.id); return stage.wait(0.45);
+      case 'healed': {
+        this.shift();
+        sound.play('heal');
+        const at = stage.middle(ev.id);
+        if (ev.remedy === 'rescue-lamp' && ev.source) {
+          const from = stage.middle(ev.source);
+          actor(ev.source)?.root.getObjectByName('worn-rescue-lamp')?.getWorldPosition(from);
+          stage.effects.rescueLight(from, at, ev.source === ev.id);
+        }
+        stage.effects.heal(at);
+        stage.float(ev.id, `+${ev.amount}`, 'heal');
+        this.refresh(ev.id);
+        return stage.wait(0.45);
+      }
       case 'cast': {
         const a = actor(ev.id), spell = SPELLS[ev.spell]!, from = stage.middle(ev.id), targets = ev.targets.map((t) => stage.middle(t)), point = ev.point && ev.cells.length ? cellCenter(ev.point, 0.4) : undefined;
         const look = point ?? targets.find((t) => t.distanceTo(from) > 0.5);

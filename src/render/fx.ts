@@ -148,6 +148,21 @@ export class Effects {
     this.add(sprite, 0.83, tick, delay);
   }
 
+  rescueLight(from: THREE.Vector3, at: THREE.Vector3, self: boolean) {
+    const color = '#ffbd41';
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDot(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    glow.name = 'rescue-light';
+    glow.position.copy(from);
+    glow.scale.setScalar(2.1);
+    this.add(glow, 0.64, k => {
+      glow.material.opacity = (this.reduced() ? 0.6 : 1) * (1 - THREE.MathUtils.smoothstep(k, 0.2, 1));
+    });
+    if (!self) this.beam(from, at, color, true);
+    this.ring(at, color, 1.08);
+  }
+
   heal(at: THREE.Vector3) {
     this.sign(at, 'sprig');
     this.sparks(at.clone().setY(0.4), '#a8f0b8', 20, 1.8, 0.3, 1, -2.5);

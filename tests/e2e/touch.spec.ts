@@ -18889,6 +18889,10 @@ test('take the North Wind out of the bag and see who the Rescue Lamp will heal b
   await expect(tip).toContainText('Grukka Two-Rivers +15 HP');
   expect(await lost(page, '.tip')).toEqual([]);
   await tip.locator('.go').tap();
+  await page.waitForFunction(() => {
+    const { root } = window.redline.stage.effects;
+    return root.getObjectByName('rescue-light')?.visible && !root.getObjectByName('healing-thread');
+  }, null, { timeout: 4000 });
   const health = () => page.evaluate(() => window.redline.battle!.e.get('grukka').hp);
   await expect.poll(health).toBe(46);
   await page.setViewportSize({ width: 742, height: 361 });
@@ -20902,15 +20906,19 @@ test('a spill can stop North Wind short of the rail and save the target from the
   expect(await state()).toEqual([13, 90, true, 2]);
 });
 
-test('Maren’s portrait can guide the Rescue Lamp to her, with a chance to cancel before the Stride', async ({ page }) => {
-  const resume = await trainingFight(page, {
+function lampRescue(page: Page, reduced: boolean) {
+  return trainingFight(page, {
     scene: 'metro', time: 'night', seed: 7,
     party: [
       { build: { ...PREMADES[4]!, level: 9 }, boons: ['rescue-lamp'], at: { x: 4, y: 8 } },
       { build: PREMADES[0]!, at: { x: 10, y: 8 }, state: { hp: 1, heroPoints: 0 } },
     ],
     foes: [{ id: 'orc-scrapper', at: { x: 11, y: 8 } }],
-  }, true, 'always', 8);
+  }, reduced, 'always', reduced ? 8 : 2);
+}
+
+test('Maren’s portrait can guide the Rescue Lamp to her, with a chance to cancel before the Stride', async ({ page }) => {
+  const resume = await lampRescue(page, true);
   const patient = page.locator('.party-rail .hero', { hasText: 'Maren' });
   const move = page.getByRole('tab', { name: 'Move' });
   const preview = page.getByRole('button', { name: /Preview Rescue Lamp/ });
@@ -21061,4 +21069,20 @@ test('the watch after the pool has its own answer, with no promise of a debt', a
   await talk.locator('.next').tap();
   await expect(page.locator('.marker:has-text("Back to the lift")')).toBeVisible();
   expect((await saved(page)).tale.deeds.join(' ')).not.toContain('every minute');
+});
+
+test('follow the light from Grukka’s Rescue Lamp to Maren as she gets back up', async ({ page }) => {
+  await lampRescue(page, false);
+  await page.locator('.party-rail .hero', { hasText: 'Maren' }).tap();
+  await page.getByRole('button', { name: /Preview Rescue Lamp/ }).tap();
+  await page.getByRole('button', { name: 'Stride to wake Maren' }).tap();
+  await page.waitForFunction(() => {
+    const { stage } = window.redline;
+    const thread = stage.effects.root.getObjectByName('healing-thread');
+    const lamp = stage.units.get('grukka')!.actor.root.getObjectByName('worn-rescue-lamp')!;
+    const light = stage.effects.root.getObjectByName('rescue-light');
+    return thread?.visible && light?.visible && lamp.getWorldPosition(light.position.clone()).distanceTo(light.position) < 0.6;
+  }, null, { timeout: 4000 });
+  await expect.poll(() => page.evaluate(() => !window.redline.stage.effects.root.getObjectByName('rescue-light'))).toBe(true);
+  expect(await page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBe(15);
 });
