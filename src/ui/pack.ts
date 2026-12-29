@@ -14,7 +14,8 @@ import { face, h } from './dom';
 import { wardrobeOf } from '../render/actor';
 import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
-import { compare, stampLine } from './replacements';
+import { setMatch, type SetMatch } from '../story/outfit';
+import { alternatives, compare, replaceText, stampLine } from './replacements';
 import { requestedStop } from '../story/request-stop';
 import { registerPaper } from '../render/street-register';
 import { streetNames } from '../story/street-names';
@@ -36,6 +37,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   const status = h('p', { class: 'pack-status', role: 'status' });
   const views = ['All', 'Equipped', 'Story', 'Gear'] as const;
   let view: typeof views[number] = 'All';
+  let matchesOnly = false;
   const info = (title: string, text: string) => h('div', { class: 'pack-info' }, h('b', {}, title), h('p', {}, text));
   const papers = new Map<string, HTMLCanvasElement>();
   const photos = new Map<string, Promise<HTMLCanvasElement>>();
@@ -103,12 +105,26 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   }
   let reading: ReturnType<typeof inspectFind> | undefined;
   let selected = builds[0]!, inventory = true, back = false;
+  function showMatches() {
+    draw();
+    body.scrollTop = 0;
+    body.querySelector<HTMLElement>('.match-filter')?.focus({ preventScroll: true });
+  }
   function draw(keepPosition = false) {
     const prior = keepPosition && body.querySelector('.pack-items');
     const scroll = prior ? prior.scrollTop : 0;
     const outerScroll = keepPosition ? body.scrollTop : 0;
     const loadouts = builds.map(hero => ({ hero, ...gear(tale, hero) }));
-    const b = selected, { c, worn, fixed, sets, stamps } = loadouts.find(x => x.hero === b)!;
+    const b = selected, load = loadouts.find(x => x.hero === b)!;
+    const { c, worn, fixed, sets, stamps } = load;
+    const matches = new Map<string, SetMatch & { cost: number }>();
+    if (view === 'All') for (const { id } of tale.pack ?? []) {
+      const giver = loadouts.find(x => x.hero.id === tale.equipped?.[id]);
+      const match = setMatch(tale, b, id, giver?.hero, load);
+      if (!match) continue;
+      const cost = match.trade ? -1 : Number(!!match.losses) + Number(!!giver && !!lostSet(giver, id));
+      matches.set(id, { ...match, cost });
+    }
     const assigned = (tale.pack ?? []).filter(item => tale.equipped?.[item.id] === b.id).length;
     const short = b.name.split(' ')[0]!;
     roster.replaceChildren(...builds.map(hero => h('button', {
@@ -120,18 +136,21 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     tabs.replaceChildren(...['Inventory', 'Character sheet'].map((text, i) => h('button', {
       'aria-pressed': inventory === !i, onclick: () => { inventory = i === 0; draw(); body.scrollTop = 0; },
     }, text)));
-    const pieces = [...(tale.pack ?? [])].reverse()
-      .filter(({ id }) => view === 'All' || (view === 'Equipped' && tale.equipped?.[id] === b.id))
+    const visible = [...(tale.pack ?? [])].reverse()
+      .filter(({ id }) => view === 'All' ? !matchesOnly || matches.has(id) : view === 'Equipped' && tale.equipped?.[id] === b.id);
+    if (matchesOnly) visible.sort((a, b) => matches.get(a.id)!.cost - matches.get(b.id)!.cost);
+    const pieces = visible
       .map(find => {
         const { id, source, scene, stamp } = find;
-        const set = setOf(id), partner = set && [...worn, ...fixed].find(key => key !== id && set.pieces.includes(key));
+        const set = setOf(id), match = matches.get(id);
+        const partner = match?.partner ?? (worn.includes(id) && set && [...fixed, ...worn].find(key => key !== id && set.pieces.includes(key)));
         const item = BOONS[id]!, owner = tale.equipped?.[id], mine = owner === b.id;
         const giver = loadouts.find(x => x.hero.id === owner);
         const holder = giver?.hero;
         const reason = mine ? '' : fixed.includes(id) || !item.fits(c) ? 'Can’t use' : assigned >= SLOTS ? 'Slots full' : '';
         const eligible = reason === 'Can’t use' ? loadouts.filter(x => !x.fixed.includes(id) && item.fits(x.c)).map(x => x.hero.name.split(' ')[0]) : [];
         const full = reason === 'Slots full';
-        const breaksSet = !reason && giver && lostSet(giver, id);
+        const breaksSet = (!reason || match) && giver && lostSet(giver, id);
         const action = mine ? 'Stow' : full ? 'Compare' : reason || (holder ? 'Transfer' : 'Equip');
         return h('article', { class: 'pack-item', 'data-find': id, 'data-tier': quality(id) },
           h('button', { 'data-inspect': id, 'aria-label': 'Inspect ' + item.name, title: 'Inspect ' + item.name, onclick: () => {
@@ -142,7 +161,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
               const wearer = builds.find(hero => hero.id === showHero);
               if (wearer) {
                 selected = wearer;
-                view = 'All';
+                view = 'All'; matchesOnly = false;
                 status.textContent = '';
                 draw();
                 roster.querySelector<HTMLElement>('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -161,10 +180,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
           } }, findArt(id)),
           h('div', {}, h('small', {}, `${quality(id)} · ${scene ? SCENES[scene]!.name : source}`), h('h3', {}, item.name),
             breaksSet && h('p', { class: 'set-loss' }, giver.hero.name, ' loses ', breaksSet.name, mine ? ' if stowed.' : ' on transfer.'),
+            match?.losses && h('p', { class: 'set-loss' }, short, ' loses ', alternatives.format(match.losses), ' with this set.'),
             h('p', {}, item.text),
             stamp && stampLine(stamp),
-            set && h('p', { class: partner && !reason ? 'set-effect' : 'set-name' },
-              set.name, partner && !reason && (mine ? worn.includes(id) : !sets.includes(set)) ? ' + ' + BOONS[partner]!.name : ' · 2 pieces', ' · ', set.text),
+            set && h('p', { class: partner ? 'set-effect' : 'set-name' },
+              set.name, partner ? ' + ' + BOONS[partner]!.name : ' · 2 pieces', ' · ', set.text),
+            match?.replace && h('p', { class: 'match-plan' }, match.trade && holder
+              ? 'Trade ' + BOONS[match.trade]!.name + ' with ' + holder.name + ' to complete two sets.'
+              : replaceText(match.replace) + '.'),
             reason === 'Can’t use' && h('p', { class: 'note' }, eligible.length ? `Can use this · ${eligible.join(', ')}` : 'Nobody in the party can use this yet.'),
             h('b', {}, mine && !worn.includes(id) ? 'Inactive · already learned' : holder ? `Equipped · ${holder.name}` : 'In the pack')),
           save && h('button', { disabled: reason === 'Can’t use', 'aria-label': action + ' ' + item.name, onclick: () => {
@@ -183,7 +206,8 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
                 const result = holder && wear[stowed] === holder.id
                   ? `${holder.name.split(' ')[0]} equipped ${other}.` : `${other} returned to the pack.`;
                 status.textContent = `${short} equipped ${item.name}. ${result}`;
-                restore();
+                if (matchesOnly) showMatches();
+                else restore();
               }, restore);
               status.textContent = '';
               items.replaceChildren(panel);
@@ -194,6 +218,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
             if (!equip(tale, b, id)) return;
             save();
             status.textContent = mine ? `${item.name} returned to the pack.` : `${short} equipped ${item.name}.`;
+            if (matchesOnly) return showMatches();
             draw(true);
             const focus = body.querySelector<HTMLElement>(`[data-find="${id}"] button:not([data-inspect]):not(:disabled)`) ?? body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]');
             focus?.focus({ preventScroll: true });
@@ -225,16 +250,22 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     }));
     const viewsBar = h('div', { class: 'pack-views', role: 'group', 'aria-label': 'Show inventory' },
       views.map(v => h('button', { 'aria-pressed': v === view, onclick: () => {
-        view = v; status.textContent = ''; draw();
+        view = v; matchesOnly = false; status.textContent = ''; draw(); body.scrollTop = 0;
         body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]')?.focus({ preventScroll: true });
       } }, v)));
     const items = h('section', { class: 'pack-items' }, viewsBar);
     if (view === 'All' || view === 'Equipped') {
-      items.append(h('h3', {}, `${short} · ${assigned}/${SLOTS} shared slots used`));
+      const slots = h('h3', {}, `${short} · ${assigned}/${SLOTS} `, matches.size || matchesOnly ? 'slots' : 'shared slots used');
+      if (matches.size || matchesOnly) {
+        const filter = h('button', { class: 'match-filter', 'aria-pressed': matchesOnly, onclick: () => {
+          matchesOnly = !matchesOnly; status.textContent = ''; showMatches();
+        } }, matchesOnly ? 'Show all finds' : 'Set matches · ' + matches.size);
+        items.append(h('div', { class: 'pack-slots' }, slots, filter));
+      } else items.append(slots);
       const travelling = new Set<string>([w.you.id, ...w.beside]);
       const assignedTo = Object.values(tale.equipped ?? {});
       const ready = loadouts.filter(x => travelling.has(x.hero.id) && assignedTo.filter(id => id === x.hero.id).length < SLOTS);
-      if (save && view === 'All' && tale.pack?.some(f => !tale.equipped?.[f.id] &&
+      if (save && view === 'All' && !matchesOnly && tale.pack?.some(f => !tale.equipped?.[f.id] &&
           ready.some(x => !x.fixed.includes(f.id) && BOONS[f.id]!.fits(x.c)))) {
         const review = h('button', { class: 'share-finds', onclick: () => {
           const closeReview = () => {
@@ -257,20 +288,21 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         items.append(review);
       }
       if (sets.length) items.append(...bonuses());
-      else if (pieces.length) items.append(h('p', { class: 'note' }, 'Wear two pieces from a set on one hero to earn its bonus. Keepsakes count.'));
+      else if (pieces.length && !matchesOnly && !matches.size) items.append(h('p', { class: 'note' }, 'Wear two pieces from a set on one hero to earn its bonus. Keepsakes count.'));
       if (!save) items.append(h('p', { class: 'note' }, 'The host assigns party finds.'));
-      else if (assigned >= SLOTS && view === 'All') items.append(h('p', { class: 'note' }, 'Choose Compare to replace a find or trade with a friend.'));
+      else if (assigned >= SLOTS && view === 'All' && !matchesOnly && !matches.size) items.append(h('p', { class: 'note' }, 'Compare to replace a find or trade with a friend.'));
       if (pieces.length) items.append(...pieces);
+      else if (matchesOnly) items.append(h('p', {}, 'No set matches for ' + short + '. Choose another hero or show all finds.'));
       else if (!fixed.length) items.append(h('p', {}, view === 'Equipped' ? `${short} has no finds equipped. Choose All to see the party’s finds.` : 'Finds go here automatically after a victory or when you open a chest.'));
     }
-    if (view !== 'Story' && keepsakes.length) {
+    if (!matchesOnly && view !== 'Story' && keepsakes.length) {
       items.append(h('h3', {}, 'Keepsakes'), h('p', { class: 'note' }, 'Always active · No shared slots needed'), ...keepsakes);
     }
-    if (view === 'Story' || (view === 'All' && clues.length)) {
+    if (view === 'Story' || (view === 'All' && !matchesOnly && clues.length)) {
       items.append(h('section', { class: 'story-items' }, h('h3', {}, 'Story items'),
         clues.length ? clues.map(souvenir) : h('p', {}, 'Letters, clues and other mementos will appear here.')));
     }
-    if (view === 'All' || view === 'Gear') items.append(fieldKit(b, c, supplies(tale, c)));
+    if (!matchesOnly && (view === 'All' || view === 'Gear')) items.append(fieldKit(b, c, supplies(tale, c)));
     body.classList.toggle('show-sheet', !inventory);
     body.replaceChildren(items, profile);
     items.scrollTop = scroll;
@@ -285,12 +317,16 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   return { root, refresh() {
     reading?.refresh();
     const tab = body.querySelector('.pack-views :focus');
+    const filter = body.querySelector('.match-filter:focus');
     const portrait = roster.contains(document.activeElement);
     const turning = body.querySelector('.turn-outfit:focus');
     const sheetScroll = body.querySelector('.pack-profile')?.scrollTop ?? 0;
     draw(true);
     body.querySelector<HTMLElement>('.pack-profile')!.scrollTop = sheetScroll;
-    if (tab) body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]')?.focus({ preventScroll: true });
+    if (tab || filter) {
+      const target = filter && body.querySelector<HTMLElement>('.match-filter');
+      (target ?? body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]'))?.focus({ preventScroll: true });
+    }
     if (turning) body.querySelector<HTMLElement>('.turn-outfit')?.focus({ preventScroll: true });
     if (portrait) roster.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
     status.textContent = 'The host updated the party’s gear.';

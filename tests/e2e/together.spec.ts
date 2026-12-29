@@ -59,6 +59,10 @@ test('one host trade updates both sets on a friend’s open inspection card and 
       await page.locator('.open-pack').click();
     }));
     const pack = friend.locator('.pack');
+    const matches = pack.locator('.match-filter');
+    await matches.click();
+    await expect(pack.locator('[data-find=lantern]')).toContainText('Trade Lucky Token with Maren Holt to complete two sets.');
+    await expect(pack.getByRole('button', { name: /^Compare / })).toHaveCount(0);
     await pack.getByRole('button', { name: 'Inspect Track Lantern' }).click();
     await expect(pack.locator('.find-match')).toContainText('Complete two sets');
     await host.getByRole('button', { name: 'Compare Track Lantern' }).click();
@@ -67,6 +71,8 @@ test('one host trade updates both sets on a friend’s open inspection card and 
     await expect(pack.locator('.find-match')).not.toContainText('Complete two sets');
     await pack.getByRole('button', { name: 'Put back', exact: true }).click();
     await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+    await expect(pack.locator('.pack-items')).toContainText('No set matches');
+    await matches.click();
     await expect(pack.locator('[data-find=token]')).toContainText('Equipped · Maren Holt');
     await expect(pack.getByRole('button', { name: /^Compare / })).toHaveCount(0);
     await friend.reload();

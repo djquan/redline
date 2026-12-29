@@ -20741,3 +20741,82 @@ test('Linnet’s ruler finds a way to reach all twelve cars without the professo
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('twelve cars at once');
 });
+
+test('level ten set matches find a replacement in a full pack without stowing the partner', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  const initial = { badge: 'you', vest: 'you', lantern: 'maren', sneer: 'maren' };
+  await openStory(page, 'first-station', tale(['maren', 'pip'], w => {
+    w.end('open'); w.tale.level = 10;
+    w.tale.pack = ['vest', 'badge', 'lantern', 'sneer', 'spark', 'punch', 'transfer', 'token'].map(id => ({ id, source: 'Battle' }));
+    w.tale.equipped = initial;
+  }), 7, { largeText: true });
+  const pack = page.locator('.pack');
+  const button = (name: string) => pack.getByRole('button', { name, exact: true });
+  await page.locator('.open-pack').tap();
+  const filter = pack.locator('.match-filter');
+  await expect(filter).toContainText('Set matches');
+  await filter.tap();
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  await expect(pack.locator('[data-find=token]')).toHaveCount(0);
+  const item = pack.locator('[data-find=lantern]');
+  await expect(item).toContainText('Transit Authority Badge');
+  await expect(item).toContainText('Safety Vest');
+  await expect(item).toContainText('Maren Holt loses Night Watch');
+  for (const [width, height] of [[320, 480], [568, 320], [740, 660]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await pack.locator('.pack-items').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await button('Compare Track Lantern').tap();
+  await expect(pack.locator('[data-stow=vest]')).toContainText('Gain Night Watch');
+  await button('Keep current gear').tap();
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  expect((await saved(page)).tale.equipped).toEqual(initial);
+  await button('Inspect Track Lantern').tap();
+  const suggestion = button('View gear for Tam Ashby');
+  await expect(suggestion).toContainText('Safety Vest');
+  await expect(suggestion).toContainText('Transit Authority Badge');
+  await suggestion.tap();
+  await expect(button('Compare Track Lantern')).toBeInViewport();
+  await filter.tap();
+  await button('Pip Underlark').tap();
+  await expect(pack.locator('.pack-items')).toContainText('No set matches');
+  await button('Tam Ashby').tap();
+  await button('Compare Track Lantern').tap();
+  await button('Replace Safety Vest').tap();
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+  await expect(filter).toBeFocused();
+  await filter.tap();
+  await expect(pack.locator('[data-find=token]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.open-pack').tap();
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+  expect((await saved(page)).tale.equipped).toEqual({ badge: 'you', lantern: 'you', sneer: 'maren' });
+});
+
+test('set matches put the safe swap first and warn when another bonus must go', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 540 });
+  await openStory(page, 'first-station', tale(['maren'], w => {
+    w.end('open'); w.tale.level = 10;
+    w.tale.finds.you = ['deadman', 'thermos'];
+    w.tale.pack = ['token', 'vest', 'badge', 'lantern'].map(id => ({ id, source: 'Battle' }));
+    w.tale.equipped = { badge: 'you', vest: 'you' };
+  }), 7, { largeText: true });
+  const pack = page.locator('.pack');
+  const button = (name: string) => pack.getByRole('button', { name, exact: true });
+  await page.locator('.open-pack').tap();
+  await pack.locator('.match-filter').tap();
+  const first = pack.locator('.pack-item').first();
+  await expect(first).toHaveAttribute('data-find', 'token');
+  await expect(first.locator('.match-plan')).toHaveText('Replace Transit Authority Badge.');
+  await expect(pack.locator('[data-find=lantern] .set-loss')).toContainText('Tam loses House Call');
+  await button('Inspect Track Lantern').tap();
+  await expect(button('View gear for Tam Ashby')).toContainText('Lose House Call');
+  await button('Put back').tap();
+  await button('Compare Lucky Token').tap();
+  await expect(pack.locator('[data-stow=badge]')).not.toContainText('Lose House Call');
+  await expect(pack.locator('[data-stow=vest]')).toContainText('Lose House Call');
+  await button('Replace Transit Authority Badge').tap();
+  await expect(pack.locator('.pack-items > .set-effect')).toHaveCount(2);
+  expect((await saved(page)).tale.equipped).toEqual({ token: 'you', vest: 'you' });
+});

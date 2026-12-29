@@ -40,6 +40,11 @@ export function piece(item: Find) {
     item.stamp && stampLine(item.stamp)));
 }
 
+export const alternatives = new Intl.ListFormat('en', { type: 'disjunction' });
+export function replaceText(ids: string[]) {
+  return 'Replace ' + alternatives.format(ids.map(id => BOONS[id]!.name));
+}
+
 export function compare(t: Tale, hero: Build, item: Find, holder: Build | undefined, commit: (wear: Record<string, string>, stowed: string) => void, cancel: () => void) {
   const name = BOONS[item.id]!.name;
   const choices = replacements(t, hero, item.id, holder);

@@ -1,7 +1,7 @@
 import { BOONS } from '../rules/boons';
 import { setOf } from '../rules/sets';
 import type { Build } from '../rules/character';
-import { type Find, equip, gear, quality, SLOTS } from './pack';
+import { type Find, equip, gear, lostSet, quality, replacements, SLOTS } from './pack';
 import type { Tale } from './world';
 
 const rank = { Uncommon: 0, Rare: 1, Masterwork: 2 };
@@ -50,18 +50,36 @@ export function suggest(tale: Tale, party: Build[]): Suggestion[] {
   return open.filter(s => s.items.length).map(({ hero, items }) => ({ hero, items }));
 }
 
-/** One move, no stowing. Include personal keepsakes, which never appear in the shared pack. */
-export function pairings(tale: Tale, party: Build[], id: string) {
+export interface SetMatch {
+  partner: string;
+  replace?: string[];
+  losses?: string[];
+  trade?: string;
+}
+
+/** Name only replacements that actually activate this set. A keepsake can
+ * leave both shared slots free to swap, a worn partner needs to stay put. */
+export function setMatch(tale: Tale, hero: Build, id: string, holder?: Build, load = gear(tale, hero)): SetMatch | undefined {
   const set = setOf(id);
-  if (!set) return [];
+  if (!set || tale.equipped?.[id] === hero.id || load.sets.includes(set) || load.fixed.includes(id)) return;
+  const partner = [...load.fixed, ...load.worn].find(key => set.pieces.includes(key));
+  if (!partner || !BOONS[id]!.fits(load.c)) return;
+  const trial = { ...tale, equipped: { ...tale.equipped } };
+  if (equip(trial, hero, id) && gear(trial, hero).sets.includes(set)) return { partner };
+  const choices = replacements(tale, hero, id, holder).filter(({ out, equipped }) =>
+    out.id !== partner && gear({ ...tale, equipped }, hero).sets.includes(set));
+  if (!choices.length) return;
+  const safe = choices.filter(choice => !lostSet(load, choice.out.id));
+  const trade = safe.find(choice => choice.trade?.both)?.out.id;
+  if (safe.length) return { partner, replace: safe.map(choice => choice.out.id), ...(trade && { trade }) };
+  const losses = new Set(choices.map(choice => lostSet(load, choice.out.id)!.name));
+  return { partner, replace: choices.map(choice => choice.out.id), losses: [...losses] };
+}
+
+export function pairings(tale: Tale, party: Build[], id: string) {
+  const holder = party.find(b => b.id === tale.equipped?.[id]);
   return party.flatMap(hero => {
-    if (tale.equipped?.[id] === hero.id) return [];
-    const { fixed, worn, sets } = gear(tale, hero);
-    if (sets.includes(set)) return [];
-    const partner = [...fixed, ...worn].find(key => key !== id && set.pieces.includes(key));
-    if (!partner) return [];
-    const trial = { ...tale, equipped: { ...tale.equipped } };
-    if (!equip(trial, hero, id) || !gear(trial, hero).sets.includes(set)) return [];
-    return [{ hero, partner }];
+    const match = setMatch(tale, hero, id, holder);
+    return match ? [{ hero, ...match }] : [];
   });
 }

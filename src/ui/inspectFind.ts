@@ -2,12 +2,12 @@ import { findPortrait } from '../render/portrait';
 import { BOONS } from '../rules/boons';
 import { setOf } from '../rules/sets';
 import { pairings } from '../story/outfit';
-import { gear, lostSet, quality, replacements, returnValue, type Find } from '../story/pack';
+import { gear, lostSet, quality, returnValue, type Find } from '../story/pack';
 import { TRACES } from '../story/receipts';
 import { buildOf, type World } from '../story/world';
 import { SCENES } from '../world/scenes';
 import { h } from './dom';
-import { stampLine } from './replacements';
+import { alternatives, replaceText, stampLine } from './replacements';
 
 /** Handle a shared find without taking it off its wearer. */
 export function inspectFind(w: World, find: Find, done: (showHero?: string) => void) {
@@ -44,11 +44,9 @@ export function inspectFind(w: World, find: Find, done: (showHero?: string) => v
     const other = set.pieces.filter(key => key !== id && tale.pack?.some(item => item.id === key));
     const outfit = hero && gear(tale, hero);
     const active = hero && outfit?.worn.includes(id) && outfit.sets.includes(set);
-    const pairs = pairings(tale, party, id);
-    const trades = hero ? party.flatMap(wearer => {
-      const pair = replacements(tale, wearer, id, hero).find(c => c.trade?.both);
-      return pair ? [{ wearer, out: pair.out }] : [];
-    }) : [];
+    const matches = pairings(tale, party, id);
+    const pairs = matches.filter(match => !match.trade);
+    const trades = matches.flatMap(match => match.trade ? [{ wearer: match.hero, out: match.trade }] : []);
     const loss = outfit && lostSet(outfit, id);
     const focused = matching.contains(document.activeElement);
     matching.replaceChildren();
@@ -58,7 +56,7 @@ export function inspectFind(w: World, find: Find, done: (showHero?: string) => v
       matching.append(h('p', {}, 'Complete two sets in one trade'));
       for (const { wearer, out } of trades) {
         const receive = wearer.name + camp(wearer.id) + ' · ' + set.name;
-        const give = BOONS[out.id]!.name + ' to ' + hero.name + camp(hero.id) + ' · ' + setOf(out.id)!.name;
+        const give = BOONS[out]!.name + ' to ' + hero.name + camp(hero.id) + ' · ' + setOf(out)!.name;
         matching.append(h('button', {
           'aria-label': 'View gear for ' + wearer.name, 'aria-description': receive + '. ' + give, onclick: () => done(wearer.id),
         }, h('span', {}, receive, h('small', {}, give)), h('strong', {}, 'View')));
@@ -67,13 +65,15 @@ export function inspectFind(w: World, find: Find, done: (showHero?: string) => v
     if (pairs.length) {
       if (loss && hero) matching.append(h('p', { class: 'set-loss' }, hero.name, ' loses ', loss.name, ' on transfer.'));
       matching.append(h('p', {}, 'Complete the set with'));
-      for (const { hero: wearer, partner } of pairs) {
+      for (const { hero: wearer, partner, replace, losses } of pairs) {
+        const detail = BOONS[partner]!.name + (replace ? ' · ' + replaceText(replace) : '');
+        const cost = losses ? 'Lose ' + alternatives.format(losses) : '';
         matching.append(h('button', {
-          'aria-label': 'View gear for ' + wearer.name, onclick: () => done(wearer.id),
-        }, h('span', {}, wearer.name, camp(wearer.id), h('small', {}, BOONS[partner]!.name)), h('strong', {}, 'View')));
+          'aria-label': 'View gear for ' + wearer.name, 'aria-description': [detail, cost].filter(Boolean).join('. '), onclick: () => done(wearer.id),
+        }, h('span', {}, wearer.name, camp(wearer.id), h('small', {}, detail), cost && h('small', { class: 'set-loss' }, cost)), h('strong', {}, 'View')));
       }
     } else if (!active && !trades.length) {
-      matching.textContent = other.length ? 'Pairs with ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(other.map(key => BOONS[key]!.name)) : 'Wear two different pieces together.';
+      matching.textContent = other.length ? 'Pairs with ' + alternatives.format(other.map(key => BOONS[key]!.name)) : 'Wear two different pieces together.';
     }
     if (focused) turn.focus({ preventScroll: true });
   }
