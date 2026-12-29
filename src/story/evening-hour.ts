@@ -1,5 +1,5 @@
 import { SERVICES, type Service } from './services';
-import type { Chapter, Director, Speaker } from './director';
+import type { BootShot, Chapter, Director, Speaker } from './director';
 import { sprouts } from './porchlight';
 import { reflection } from './long-distance';
 import { announcement } from './receiver';
@@ -36,7 +36,9 @@ async function shelter(d: Director, w: World) {
   }
   await d.say(em, 'Do people always stare like this?');
   await d.say(ESTHER, 'They’re trying to work out who’s going to tell you about your shoes.');
-  await d.say(null, 'Em looks down at two left boots.');
+  const show = (shoes: BootShot) => d.look({ x: 3.3, y: 5 }, 0.78, { acting: { shoes } });
+  await show('lefts');
+  await d.say(null, 'Em looks down at two left boots. Inside each heel the cobbler has stamped a little L.');
   const shoes = await d.choose(null, 'They’re both very good boots.', [
     ...only(w.has('tonic'), { id: 'tonic-boot', text: 'Tap a spoon on a cup. See what Tonic brings.', why: 'The clinic’s orange cat' }),
     { id: 'swap-boot', text: 'Trade your right boot for one of theirs.' },
@@ -50,14 +52,18 @@ async function shelter(d: Director, w: World) {
     await d.say(em, 'Look at the heel. I wore it down waiting for you. Just like the other one.');
     w.did('Tonic found Em’s missing boot under Joe’s stall.');
   } else if (shoes.id === 'swap-boot') {
+    await show('swap');
     await d.say(em, 'Now you’ve got two left ones. It’s a start.');
-    await d.say(null, 'You take turns limping until a cobbler takes pity on you.');
+    await show('mended');
+    await d.say(null, 'You take turns limping until a cobbler takes pity on you. He turns the spare left into a right. There’s a little square of new leather where your big toe goes.');
   } else if (shoes.id === 'find-boot') {
+    await show('spare');
     await d.say(null, 'There’s a whole box of them. Em chooses one and puts a left in the box for the next person.');
     await d.say(em, 'It’s warm. Someone’s only just been here.');
   } else {
     w.earn(-5);
     await d.crowd(market(reflection(w)));
+    await show('green');
     await d.say(em, 'The green ones. Please. I’ve wanted the green ones every time you walked past.');
   }
   await d.say(ESTHER, w.has('clinic-rooms') ? 'Your bed went to the night nurse. I got you two more at the far end. You can put your things down.'

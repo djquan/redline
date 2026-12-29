@@ -22772,3 +22772,39 @@ for (const [width, height, nurse] of [[358, 687, true], [721, 498, false]] as co
     expect((await saved(page)).tale.flags).toContain('tonic-boot');
   });
 }
+
+for (const [width, height, choice] of [
+  [348, 665, 'swap-boot'], [747, 431, 'find-boot'], [356, 677, 'new-boots'],
+] as const) test(`Two left boots · ${choice}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const start = tale(['maren', 'grukka'], w => { w.end('open'); w.tale.level = 10; w.earn(9); w.flag('em-out'); });
+  await openStory(page, 'evening-hour', start, 52, { largeText: true, pace: 1, reduceMotion: choice === 'find-boot' });
+  const boots = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const shot = stage.world.getObjectByName('market-shoes');
+    return shot?.children.map(shoe => {
+      const p = stage.project(shoe.getWorldPosition(shoe.position.clone()));
+      return { x: p.x, name: document.elementFromPoint(p.x, p.y) === stage.renderer.domElement ? shoe.name : 'hidden' };
+    }).sort((a, b) => a.x - b.x).map(s => s.name);
+  });
+  await reach(page, '.dialogue:has-text("about your shoes") .next');
+  await expect(page.locator('.dialogue')).toContainText('two left boots');
+  await expect.poll(boots).toEqual(['em-left', 'em-left']);
+  await reach(page, '[data-choice=' + choice + ']');
+  if (choice === 'swap-boot') {
+    await expect.poll(boots).toEqual(['hero-left', 'em-left', 'em-left', 'hero-right']);
+    await reach(page, '.dialogue:has-text("It’s a start") .next');
+    await expect(page.locator('.dialogue')).toContainText('cobbler');
+  }
+  const pair = choice === 'swap-boot' ? ['hero-left', 'mended-right', 'em-left', 'hero-right']
+    : choice === 'find-boot' ? ['em-left', 'spare-right'] : ['green-left', 'green-right'];
+  await expect.poll(boots).toEqual(pair);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(boots).toEqual(pair);
+  await reach(page, '.dialogue:has-text("by the lamp") .next');
+  expect(await boots()).toBeUndefined();
+  const t = (await saved(page)).tale;
+  expect(t.flags).toContain(choice);
+  expect(t.silver).toBe(start.silver - (choice === 'new-boots' ? 5 : 0));
+});

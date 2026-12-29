@@ -42,7 +42,8 @@ async function lastCall(d: Director, w: World) {
     await d.say(em, w.has('em-family') ? 'Goodbye, then. I’ve always wanted to be the one who says, “Take a coat.”'
       : w.has('em-local') ? 'Goodbye. If you ever need me, ask for Luz. She can wake me up with that pillowcase.'
       : 'Goodbye, old friend. When I used to say it with you, I never knew who we were saying it to.');
-    await d.say(null, 'You both put out the same hand. One of you has to change. You do.');
+    await d.say(null, w.has('swap-boot') ? 'You both put out the same hand. Em changes hands first. “You gave up your right boot,” they say. “My turn.”'
+      : 'You both put out the same hand. One of you has to change. You do.');
   } else await d.say(em, 'I’ll be looking. If there’s somebody else in the way, get them to pass it on.');
   await d.walk('extra-em', [{ x: 5, y: 3 }, { x: 6, y: 2 }]);
   await d.crowd([desk, here(late, 'traveller', 12, 4, 13, 4)]);

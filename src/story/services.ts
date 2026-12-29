@@ -16,7 +16,7 @@ export const GIFTS = {
   },
   quilt: {
     name: 'A bed for the night', offer: 'Leave a quilt for the next arrival.', use: 'Make a bed after the shelter shuts',
-    reply: 'I’ll keep it here on the shelf. The floor’s warm just over the bakery. That’s where I slept last night.',
+    reply: 'The floor’s warm just over the bakery. I’ll leave a lamp on. I woke up six times last night to make sure mine was still there.',
     home: 'There’s a warm place over the bakery where you can sleep till morning.',
   },
   directory: {

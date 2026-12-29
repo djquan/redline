@@ -34,3 +34,13 @@ test.each(['flats', 'roof', 'divide', 'brake'])('what became of the street after
     expect(cityPapers(t)).toContainEqual({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
   }
 });
+
+test.each(['swap-boot', 'find-boot', 'new-boots'])('Em remembers who changed first · %s', async choice => {
+  const trip = await read(52, { fullCampaign: true, through: 'home-service', quit: 0.18,
+    lean: (cs, w) => w.has('em-out') ? [choice, 'quilt', 'stay-minute'].find(id => cs.some(c => c.id === id)) : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining([choice, 'loft-quilt', 'stay-minute']));
+  expect(trip.lines.some(line => line.includes('leave a lamp on'))).toBe(true);
+  expect(trip.lines.some(line => line.includes('gave up your right boot'))).toBe(choice === 'swap-boot');
+  expect(trip.lines.some(line => line.includes('two left boots'))).toBe(true);
+});
