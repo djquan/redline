@@ -5963,9 +5963,34 @@ test('Ilyrene catches the rider’s sleeve before the Conductor calls the stops,
   await page.locator('.dialogue .next').tap();
   const stops = () => page.evaluate(() => window.redline.stage.world.getObjectByName('stops-called')?.children.filter(c => c.visible).length ?? 0);
   await expect.poll(stops).toBe(3);
+  await expect(page.locator('.dialogue')).toContainText('Tomas, Ede, Lisbet');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Ilyrene Vash');
   expect(await stops()).toBe(0);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Tomas dies and takes a seat');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('[data-choice=fight]')).toContainText('before he calls Tomas');
+  await page.locator('[data-choice=ask]').tap();
+  await expect(page.locator('.dialogue')).toContainText('strap just above your head');
+  const demonstration = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const root = stage.units.get('foe-0')!.actor.root;
+    const frames = root.getObjectByName('spectacles')!;
+    const eyes = stage.project(frames.localToWorld(frames.position.clone().set(0, 0.43, 0.54)));
+    const hand = stage.project(root.getObjectByName('handslotl')!.getWorldPosition(root.position.clone()));
+    return {
+      visible: [eyes, hand].every(p => document.elementFromPoint(p.x, p.y) === stage.renderer.domElement),
+      raised: hand.y < eyes.y && hand.x > eyes.x + 30,
+    };
+  });
+  await expect.poll(demonstration).toEqual({ visible: true, raised: true });
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(demonstration).toEqual({ visible: true, raised: false });
+  await advanceTo(page, '.dialogue:has-text("reserved for new arrivals") .next');
+  await expect(page.locator('.dialogue')).toContainText('Nineteen');
+  await advanceTo(page, '.dialogue:has-text("Hessa Emberhand") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Brannoch Emberhand');
 });
 
 for (const [seed, decoded] of [[1, true], [7, false]] as const) test(`reading Vell’s sheet reveals ${decoded ? 'the route' : 'his hesitation'} even after Continue`, async ({ page }) => {

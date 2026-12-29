@@ -94,7 +94,7 @@ export type ActingShot = { porter: PorterBeat } | 'supper-list' | 'round-window'
   | 'sit-close' | 'three-cups'
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
-  | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'hand-crank' | 'gate-up' | 'listening' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'verses' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
+  | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'hand-crank' | 'gate-up' | 'listening' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'verses' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'strap' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
 export type NewspaperShot = { thursday: string; publicCall: boolean } | 'window-note' | { latePaper: [string, string] };
 export type RollBook = 'faces' | 'maps' | 'sums' | 'pupil' | 'tutor';
 export type SeedPrint = 'coffee' | 'bag' | 'seed' | 'bread' | 'flower';

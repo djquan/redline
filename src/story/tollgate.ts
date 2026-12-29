@@ -513,31 +513,34 @@ export const TOLLGATE: Chapter[] = [
       await d.look({ x: 11, y: 3.5 }, 0.85, { acting: 'chant' });
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Again, from the top. We must bring the train right up to the wall.');
       await d.look({ x: 10.25, y: -0.25 }, 0.4, { acting: 'register' });
-      await d.say(null, 'Each name sets the bell swinging. The elf points to the facing page. There, in fresh ink, a list of people.');
+      await d.say(null, 'Each name sets the bell swinging. Three stops light up on the left. On the facing page, in fresh ink, you read Tomas, Ede, Lisbet.');
       await d.look({ x: 10.5, y: 10.5 }, 0.85, { acting: 'warning' });
-      await d.say(ily, 'It’s WHEE-ton, Osric. Nine languages he taught me. Can’t get him to listen about one vowel.', 'Those are stops. They bring the train here. Once he starts reading people’s names, they die. He means to fill every empty seat so the dead can finally get off.');
+      await d.say(ily, 'It’s WHEE-ton, Osric. Nine languages he taught me. Can’t get him to listen about one vowel.', 'Those are stops. They bring the train here. If he calls Tomas next, Tomas dies and takes a seat. When the train’s full, the dead can finally get off.');
       const interruption = breakChant(w.beside.length + 1);
       let heard = false;
       let sheet: keyof typeof VELL_PAGE = 'unread';
       for (;;) {
         const { greeting, question, appeal } = VELL_PAGE[sheet];
         const inspected = sheet !== 'unread';
+        await d.look({ x: 11, y: 3.5 }, 0.55);
         const c = await d.choose(VELL, heard ? question : greeting, [
           ...only(!heard, { id: 'ask', text: 'Why are you trying to fill this train?',
             ...(w.tale.letter?.id === 'dean' ? { why: 'Ask first to show him your letter' } : {}) }),
-          ...only(!inspected, { id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }),
+          ...only(!inspected, { id: 'what', text: 'Study the markings beside the names.', check: { skill: 'occultism', dc: 15 } }),
           ...only(heard && w.tale.letter?.id === 'dean', { id: 'night-class', text: '“Professor, you got one of them home.” Show him his own letter.', why: 'Sela of Low Fell · No fight' }),
           ...only(heard, { id: 'help', text: `${spoken(w.seats)} lives to free forty-one thousand. I’ll help you fill the train.`, why: 'Join Vell · Decide about the names next' }),
           ...only(heard, { id: 'stop', text: appeal, why: 'Fight Vell if he refuses', check: { skill: 'diplomacy', dc: inspected ? 13 : 16 } }),
           ...only(w.has('vane-truth') || w.has('tern-knock'), { id: 'doors', text: 'Break the chant. “Doors closing.”', why: `${w.has('vane-truth') ? 'Vane' : 'Tern'}’s words · ${interruption.effect}`, tone: 'blood' }),
-          { id: 'fight', text: heard ? 'You don’t get to choose who dies for it.' : 'Attack the Conductor before he can read another name.', tone: 'blood' },
+          { id: 'fight', text: heard ? 'Attack Vell. “You don’t get to choose who dies.”' : 'Attack the Conductor before he calls Tomas.', tone: 'blood' },
         ]);
         if (c.id === 'ask') {
           heard = true; w.flag('seats');
-          await d.say(VELL, 'Let me put a question to you. How long could you stand on a moving train, if I gave you a strap to hold?', 'We built a road for our dead to cross over. In another world, some very able engineers dug a tunnel through the same spot.');
-          await d.say(VELL, 'Forty-one thousand dead from both worlds are riding in circles. The first passengers have been standing for ninety years. They’re awake.', `The train only goes through to the end of the line when it’s full. Then they can all get off. ${w.tale.aboard ? `This morning there were nineteen empty seats. Now there are ${spoken(w.seats).toLowerCase()}.` : 'There are nineteen empty seats.'} A death near the line fills a seat.`);
+          await d.look({ x: 11, y: 3.5 }, 0.32);
+          await d.say({ ...VELL, acting: 'strap' }, 'Hold your arm up like this. Imagine a strap just above your head. How long could you stand like that on a moving train?', 'We built a road for our dead to cross over. In another world, some very able engineers dug a railway tunnel through it.');
+          await d.say(VELL, 'Forty-one thousand dead from both worlds are riding in circles. The first passengers have been standing for ninety years. They’re awake.', `The empty seats are reserved for new arrivals. ${w.tale.aboard ? `Nineteen this morning. ${spoken(w.seats)} now.` : 'Nineteen of them.'} Each death near the line fills one. Only a full train goes through to the last stop.`);
+          await d.look(stairs.at, 0.49);
           await d.say(ily, 'I’ve checked his figures. I was rather counting on a misplaced decimal.');
-          await chorus(d, w, { brannoch: 'Awake? All that time? Is everyone who... is it everybody who died near here?', maren: `${spoken(w.seats)} people. Say people, when you say it.`, grukka: `Depends which ${spoken(w.seats).toLowerCase()}.`, pip: 'I don’t like that it makes sense. Can somebody make it stop making sense?' }, 3);
+          await chorus(d, w, { brannoch: 'There’d be a woman in a red scarf. Hessa Emberhand. Is there a way to ask if she’s on board?', maren: `${spoken(w.seats)} people. Say people, when you say it.`, grukka: `Depends which ${spoken(w.seats).toLowerCase()}.`, pip: 'I don’t like that it makes sense. Can somebody make it stop making sense?' }, 3);
           continue;
         }
         if (c.id === 'what') {
@@ -620,7 +623,7 @@ export const TOLLGATE: Chapter[] = [
         }
         if (c.passed === false) await d.say(VELL, sheet === 'ink' ? 'Since yesterday. That’s a whole day I’ve made him wait. I gave him my word.' : 'I looked for one for nine years. I’m so tired of people having just thought of it.');
         await d.say(VELL, 'Stand clear, please.');
-        await d.say(null, 'Vell turns the page over to the list of people. “The red hood!” the elf calls. “The spell breaks when he falls. Mind the lamp oil!”');
+        await d.say(null, 'Vell draws breath to call the first name. “The red hood!” the elf calls. “The spell breaks when he falls. Mind the lamp oil!”');
         await battle(d, w, guards, { kind: 'leader', id: 'foe-0' }, 'oil');
         await byStairs();
         w.bury('vell'); w.did('You killed the Conductor under Thornwood.');

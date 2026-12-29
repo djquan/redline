@@ -50,7 +50,7 @@ import type { Actor } from './actor';
 import { release } from './assets';
 import { CALLED_STOPS, SHADY_GROVE, markRegister } from './crypt';
 import { cyl, mat } from './solids';
-import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
+import { closeUp, e, frame, reachWith, turn, type Performance, type Performer } from './performance';
 import { atPhone, yardLine } from './whitlocks';
 import { twoRivers } from './riverbank';
 import { brassCatch, lastPassengers, ritaAndYou } from './last-delivery';
@@ -135,6 +135,30 @@ function chant(dean: Actor): Performance {
       const up = phrase >= 3 ? 0.55 : smoothstep(t, 0, 0.46) - smoothstep(t, 0.46, 0.73);
       beat(up);
       nod(1 - up);
+    },
+    dispose: reset,
+  };
+}
+
+function strap(dean: Actor): Performance {
+  const { x, z } = dean.root.position;
+  const reset = dean.takeMark(x, z, 0.51, {});
+  const raise = reachWith(dean, 'l', new THREE.Vector3(1, -1, -1));
+  const glance = turn(dean, 'head', e(0, 0.11), e(-0.38, 0.42));
+  const lean = turn(dean, 'spine', e(0), e(0, 0, 0.34));
+  const grip = new THREE.Vector3();
+  let line = 1, t = 0, lift = 0;
+  return {
+    framing: frame(4.1, 4.05),
+    page(n) { line = n; },
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      // Advancing mid-gesture should lower the arm from its current height.
+      lift = THREE.MathUtils.clamp(lift + (line === 1 ? 1 : -1) * (still ? 1 : dt / 0.75), 0, 1);
+      const up = smoothstep(lift, 0, 1);
+      lean(up);
+      glance(up * (1 - smoothstep(t, 0.98, 1.48)));
+      raise(grip.set(x + 0.69 + 0.55 * up + Math.sin(up * Math.PI) * 0.23, 0.79 + up * 1.47, z - 0.23 - 0.59 * up));
     },
     dispose: reset,
   };
@@ -591,6 +615,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'first-class': case 'map-lesson': case 'sum-lesson': return schoolDesk(shot, at, cast, set);
     case 'sleeve': return player && elf && sleeve(at, player, elf);
     case 'chant': return dean && chant(dean);
+    case 'strap': return dean && strap(dean);
     case 'erased':
     case 'ink-blot':
     case 'route-end':
