@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { PREMADES } from '../../src/rules/premades';
 import { World, newTale } from '../../src/story/world';
-import { doorNotes, willing } from '../../src/story/doors';
+import { doorNotes, doorShots, willing } from '../../src/story/doors';
 import { hands } from '../../src/story/finale';
 
 function train() {
@@ -65,4 +65,21 @@ test('Jules is the fourth person on the door only if she offered and the platfor
   expect(doorNotes(w).join(' ')).toContain('Jules');
   w.flag('platform-blood');
   expect(hands(w)).toBe(3);
+});
+
+test('the camera follows every helping hand, including Carol, without a wall of names', () => {
+  const w = train();
+  for (const m of ['maren', 'pip', 'fizzwick'] as const) { w.join(m); w.regard(m, 3); }
+  const flags = ['denise-trusts', 'riders-saved', 'jules-door', 'violet-door', 'street-peace', 'alighted', 'radio-air'];
+  for (let mask = 0; mask < 128; mask++) {
+    flags.forEach((f, i) => mask & (1 << i) ? w.flag(f) : w.unflag(f));
+    const pages = doorShots(w);
+    const ids = pages.flatMap(p => p.ids);
+    expect(ids.filter(id => id !== 'extra-carol')).toEqual([w.you.id, ...willing(w).map(p => p.id)]);
+    expect(pages.some(p => p.ids.includes('extra-carol') && p.line.includes('Hob Arden'))).toBe(w.has('street-peace'));
+    for (const page of pages) {
+      expect(page.line.length).toBeLessThanOrEqual(128);
+      expect(page.line).not.toMatch(/Then (An|The) /);
+    }
+  }
 });

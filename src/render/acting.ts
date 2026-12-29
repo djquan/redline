@@ -5,6 +5,7 @@ import { anOnBoard } from './barley';
 import { schoolDesk } from './night-class';
 import { foundFriend } from './fox-drawer';
 import { weatherDesk } from './thursday';
+import { takeHold } from './passengers';
 import { elevenOff } from './eleven';
 import { rememberYou } from './phone';
 import { receivePhoto } from './second-print';
@@ -352,6 +353,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('pulling' in shot) return takeHold(at, cast, shot.pulling);
     if ('eleven' in shot) return elevenOff(at, cast, [hero, ...shot.eleven], set);
     if ('farewell' in shot) return farewell(shot.farewell, at, cast);
     if ('watch' in shot) return watchReunited(shot.watch === 'lit', at, cast);

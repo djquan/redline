@@ -1161,6 +1161,7 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (typeof shot === 'object' && 'pulling' in shot) return this.bounceLight(act, new THREE.Vector3(0.45, 3.15, 0.4));
     if (shot === 'still-hot') return this.bounceLight(act, new THREE.Vector3(1.7, 1.4, 2.25));
     if (shot === 'twelve-lines' || shot === 'read-back') return this.bounceLight(act, new THREE.Vector3(0.5, 1.3, 2.4));
     if (shot === 'violet-reads') return this.bounceLight(act, new THREE.Vector3(1.35, 1.6, 3.3));

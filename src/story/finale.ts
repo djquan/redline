@@ -17,7 +17,7 @@ import type { Chapter, Director, Speaker } from './director';
 import { carriesBadge, whistleForMilo } from './pack';
 import { RITA } from './yard';
 import { ARTHUR } from './window';
-import { HEAVY, canForward, hands, julesHelps, violetHelps, willing } from './doors';
+import { HEAVY, canForward, doorShots, hands, julesHelps, violetHelps, willing } from './doors';
 import { mutiny } from './city';
 import { ABERNATHY, ALDIS, CAROL, MOTHER, DENISE, DREG, EDE, HESSA, HOB, JULES, JUNE, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName, namesOf } from './world';
@@ -517,7 +517,7 @@ export const DOORS: Chapter = {
       const help = willing(w);
       await d.look({ x: 4, y: 3.5 }, 0.54, { acting: { eleven: help.map(person => person.id) } });
       const names = help.map(person => person.name);
-      const backup = held === 3 ? `${names[1]} and ${names[2]} pull from behind. ` : held === 2 ? `${names[1]} pulls from behind. ` : '';
+      const backup = held === 3 ? `${names[1]} and ${names[2]!.replace(/^The /, 'the ')} pull from behind. ` : held === 2 ? `${names[1]} pulls from behind. ` : '';
       await d.say(null, `You get your wrist in. ${names[0]} grabs the other door. ${backup}There’s a gap just wide enough for a child.`,
         'Nine. Ten. The eleventh won’t move. “Where’s my sister?” A yellow mitten reaches back through the gap. “Right here, Mouse.”',
         '“Don’t let go again.” They slip through holding hands. You get your fingers clear just as the doors slam shut.');
@@ -574,11 +574,13 @@ async function lastDelivery(d: Director, w: World): Promise<'forward' | 'open'> 
 }
 
 async function holdTogether(d: Director, w: World) {
-  const all = willing(w).map(person => person.arrival ?? person.name);
   await d.showObject('hold-doors', true);
-  await d.look({ x: 3.55, y: 3.37 }, 0.53);
-  await d.say(null, `The doors close on your wrist, and stop. You feel another hand beside yours. ${all[0]}.`);
-  await d.say(null, `${all.slice(1).map(n => `Then ${n}.`).join(' ')} Somebody’s swearing. Somebody’s singing. There are more hands on that door than there’s door.`);
+  for (const page of doorShots(w)) {
+    await d.look({ x: 3.7, y: 4.45 }, 0.73, { acting: { pulling: page.ids } });
+    await d.say(null, page.line);
+  }
+  await d.look({ x: 3.7, y: 4.45 }, 0.73);
+  await d.say(null, 'Somebody’s swearing. Somebody’s singing. There are more hands on that door than there’s door.');
   if (!w.dead('denise')) await d.say(DENISE, 'Nineteen years! Nineteen YEARS I’ve been telling people not to do this! PULL!');
   await d.say(VOICE, 'Please do not... Please...', 'Oh.');
   await d.look({ x: 3.64, y: 3.45 }, 0.66);

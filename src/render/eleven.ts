@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Actor } from './actor';
 import { closeUp, e, frame, turn, type Performer } from './performance';
 
-function littleSteps(actor: Actor) {
+export function littleSteps(actor: Actor) {
   const foot = (side: string) => {
     const leg = turn(actor, 'upperleg' + side, e(3.09), e(2.31));
     const knee = turn(actor, 'lowerleg' + side, e(0.09), e(0.94));

@@ -18,10 +18,31 @@ export function willing(w: World): { id: string; name: string; arrival?: string;
     ...(julesHelps(w) ? [{ id: 'extra-jules', name: 'Jules Porter', arrival: 'Jules Porter, digging two red heels into the floor' }] : []),
     ...(violetHelps(w) ? [{ id: 'extra-violet', name: 'Violet Reed', arrival: 'Violet Reed, with newspaper ink on her fingers' }] : []),
     ...(w.has('street-peace') ? [{ id: 'extra-hob', name: 'Hob Arden', arrival: 'Hob Arden, with Carol Whitlock hanging on to his belt' }] : []),
-    ...(w.has('alighted') ? [{ id: 'wet-hat', name: 'The man in the wet hat', arrival: 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' }] : []),
+    ...(w.has('alighted') ? [{ id: 'wet-hat', name: 'The man in the wet hat', arrival: 'The man in the wet hat. He got off eleven years ago. He came back to help' }] : []),
     ...(w.has('radio-air') ? [{ id: 'extra-lou', name: 'Lou Finch', arrival: 'Lou Finch, with one hand still on the fader' }] : []),
     ...(w.has('night-mail') ? [{ id: 'extra-rita', name: 'Rita Bell', arrival: 'Rita Bell, who used to do pianos' }] : []),
   ];
+}
+
+export function doorShots(w: World) {
+  const help = willing(w);
+  const pages: { line: string; ids: string[] }[] = [];
+  for (const [i, person] of help.entries()) {
+    const ids = person.id === 'extra-hob' ? [person.id, 'extra-carol'] : [person.id];
+    const name = person.arrival ?? person.name;
+    if (!i) {
+      pages.push({ line: `The doors close on your wrist, and stop. You feel another hand beside yours. ${name}.`, ids: [w.you.id, ...ids] });
+      continue;
+    }
+    const line = `Then ${name.replace(/^The /, 'the ')}.`;
+    const last = pages.at(-1)!;
+    if (i === 1 || last.ids.length + ids.length > 4 || last.line.length + line.length >= 120) pages.push({ line, ids });
+    else {
+      last.line += ' ' + line;
+      last.ids.push(...ids);
+    }
+  }
+  return pages;
 }
 
 export const hands = (w: World) => willing(w).length;

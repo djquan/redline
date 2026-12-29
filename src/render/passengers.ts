@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { frame, type Performance } from './performance';
+import { littleSteps } from './eleven';
 import type { Actor } from './actor';
 import { batchSolids, cyl, mat } from './solids';
 
@@ -125,7 +127,9 @@ export function braceDoors(company: Company, ids: string[]) {
     const { actor, ring } = company.get(id)!;
     ring.visible = false;
     actor.gesture('reach');
-    return { actor, side: i % 2 ? 1 : -1, row: Math.floor(i / 2) };
+    // If Hob was last, splice appended Carol only one slot later.
+    const slot = id === 'extra-carol' ? hob + 2 : i;
+    return { actor, side: slot % 2 ? 1 : -1, row: Math.floor(slot / 2) };
   });
   return (t: number) => {
     for (const { actor, side, row } of cast) {
@@ -134,5 +138,39 @@ export function braceDoors(company: Company, ids: string[]) {
       actor.root.position.set(x, 0, z);
       actor.face(8 + side * 1.6 * t, 6, true);
     }
+  };
+}
+
+/** Frame the actual hands at the door. Each new helper plants a foot
+ * before the pressure reaches the next person in line. */
+export function takeHold(at: THREE.Vector3, cast: Company, ids: string[]): Performance | undefined {
+  const bounds = new THREE.Box3();
+  const people = ids.flatMap(id => {
+    const actor = cast.get(id)?.actor;
+    if (!actor) return [];
+    const mark = actor.root.position.clone();
+    bounds.expandByPoint(mark);
+    return [{ actor, mark, step: littleSteps(actor) }];
+  });
+  if (!people.length) return;
+  bounds.getCenter(at).y = 1.02;
+  const size = bounds.getSize(new THREE.Vector3()), span = (size.x + size.z) * Math.SQRT1_2;
+  let time = 0;
+  return {
+    framing: frame(3.6 + span, 4.2 + span * 0.62),
+    tick(dt, still) {
+      time += dt;
+      people.forEach(({ actor, mark, step }, i) => {
+        const t = still ? 1 : THREE.MathUtils.smoothstep(time, i * 0.14, i * 0.14 + 0.38);
+        actor.root.position.z = mark.z + 0.4 * (1 - t);
+        step(0.6 * Math.sin(Math.PI * t));
+      });
+    },
+    dispose() {
+      for (const { actor, mark, step } of people) {
+        actor.root.position.copy(mark);
+        step(0);
+      }
+    },
   };
 }

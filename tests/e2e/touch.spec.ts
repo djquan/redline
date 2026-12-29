@@ -10345,10 +10345,10 @@ test('Ilyrene gives different advice for the last seat and a door that can be he
   }
 });
 
-test('Carol is beside Hob when the two streets hold the door together', async ({ page }) => {
+for (const last of [false, true]) test('Carol is beside Hob when the two streets hold the door together · ' + (last ? 'last in line' : 'in the middle'), async ({ page }) => {
   await page.setViewportSize({ width: 933, height: 610 });
   await openStory(page, 'doors', tale([], w => {
-    for (const key of ['street-peace', 'radio-air', 'night-mail', 'riders-saved', 'denise-trusts']) w.flag(key);
+    for (const key of ['street-peace', 'riders-saved', 'denise-trusts', ...(last ? ['jules-door'] : ['radio-air', 'night-mail'])]) w.flag(key);
   }));
   await reach(page, '[data-choice=hold]');
   for (const reload of [false, true]) {
@@ -10360,11 +10360,10 @@ test('Carol is beside Hob when the two streets hold the door together', async ({
     expect(await page.evaluate(() => {
       const { units } = window.redline.stage;
       const hob = units.get('extra-hob')?.actor.root, carol = units.get('extra-carol')?.actor.root;
-      return hob?.visible && carol?.visible && hob.position.distanceTo(carol.position) < 2.1;
+      return hob?.visible && carol?.visible && hob.position.distanceTo(carol.position) < 2.1 && carol.position.z > hob.position.z;
     })).toBe(true);
   }
-  await page.locator('.dialogue .next').tap();
-  await expect(page.locator('.dialogue')).toContainText('Carol Whitlock hanging on');
+  await reach(page, '.dialogue:has-text("Carol Whitlock hanging on") .next');
   await reach(page, '.dialogue:has-text("Doors opening") .next');
   await expect(page.locator('.dialogue')).toContainText('Your left glove is caught in the door');
 });
@@ -22160,4 +22159,40 @@ for (const [car, line, width, height] of [
   await expect(page.locator('.dialogue')).toContainText('Grown-ups');
   expect(await page.evaluate(key => window.redline.stage.world.getObjectByName('work-car-' + key)?.parent?.name, car)).toBe('motor-2');
   expect((await saved(page)).tale.flags).toContain('car-' + car);
+});
+
+for (const [width, height] of [[350, 598], [730, 380], [704, 850]] as const) test('Everybody off · follow the hands down the aisle at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'doors', tale(['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'], w => {
+    for (const m of w.mates) w.regard(m, 3);
+    w.muster(['pip', 'fizzwick']);
+    for (const key of ['street-peace', 'radio-air', 'night-mail', 'riders-saved', 'denise-trusts', 'jules-door', 'violet-door', 'alighted']) w.flag(key);
+  }), 7, { reduceMotion: width !== 704, largeText: true });
+  await reach(page, '[data-choice=hold]');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('doors close on your wrist');
+  const cast = { Maren: 'maren', Brannoch: 'brannoch', Grukka: 'grukka', Pip: 'pip', Fizzwick: 'fizzwick', Ilyrene: 'ilyrene',
+    Denise: 'extra-denise', Ray: 'extra-ray', Jules: 'extra-jules', Violet: 'extra-violet', Hob: 'extra-hob', Carol: 'extra-carol',
+    'wet hat': 'wet-hat', Lou: 'extra-lou', Rita: 'extra-rita' };
+  const seen = new Set<string>();
+  for (let i = 0; i < 10; i++) {
+    const words = await talk.innerText();
+    if (words.includes('Somebody’s swearing')) break;
+    const ids = Object.entries(cast).filter(([name]) => words.includes(name)).map(([, id]) => id);
+    expect(ids.length, words).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(group => {
+      const stage = window.redline.stage;
+      return group.filter(id => {
+        const root = stage.units.get(id)?.actor.root;
+        if (!root?.visible) return true;
+        const p = stage.project(root.getObjectByName('head')!.getWorldPosition(root.position.clone()));
+        return document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement;
+      });
+    }, ids), { message: words }).toEqual([]);
+    ids.forEach(id => seen.add(id));
+    await talk.locator('.next').tap();
+  }
+  expect([...seen].sort()).toEqual(Object.values(cast).sort());
+  await reach(page, '.dialogue:has-text("Doors opening") .next');
+  await expect(talk).toContainText('Your left glove is caught in the door');
 });
