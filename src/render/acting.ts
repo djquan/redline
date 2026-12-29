@@ -58,7 +58,7 @@ import { lesson } from './dance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
-import { atThePool, checkRoute, offDuty, onTheStep } from './relief';
+import { atThePool, checkRoute, offDuty, onTheStep, readFare, takePulse } from './relief';
 import { kitchenClue } from './kitchen-clue';
 import { atWindow, emberhands, farewell, homecoming, okafors, reeds } from './reunion';
 import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
@@ -410,6 +410,10 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('atPool' in shot) {
+      const friend = cast.get(shot.atPool);
+      return player && friend && takePulse(at, cast, player.actor, friend.actor, false);
+    }
     if ('porter' in shot) return porter(at, cast, set, shot.porter);
     if ('birthday' in shot) return nineToday(at, cast, set, shot.birthday);
     if ('concourse' in shot) return families(at, cast, shot.concourse);
@@ -559,6 +563,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       const pip = cast.get('pip')?.actor;
       return player && pip && coldPocket(shot === 'pips-badge', at, cast, pip, player.actor);
     }
+    case 'paid-already': return dean && readFare(at, cast, dean);
+    case 'no-pulse': return player && dean && takePulse(at, cast, player.actor, dean, true);
     case 'check-route': return dean && checkRoute(at, cast, dean);
     case 'on-a-nail': case 'between-bones': case 'nobody-came': case 'ring-of-keys': {
       const rider = shot === 'ring-of-keys' ? player : cast.get('pip');

@@ -33,6 +33,14 @@ function answering(short = false): Cast[] {
   return [{ id: 'wight', ...KEEPER, hp: 35, hpByParty: [short ? 10 : 12], easeBy: [1, 1],
     at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, ...guards];
 }
+const reactions: [Mate, string][] = [
+  ['brannoch', 'Oh, my friend. Give me your hand. No, give it here.'],
+  ['maren', 'Spell your name for him. Slowly. He’s got the wrong person.'],
+  ['pip', 'I was going to tell you. I was. I had it all worked out how I’d say it.'],
+  ['grukka', 'Clean boots. All that mud on the hill and yours were clean.'],
+  ['ilyrene', 'That’s consistent. I’m so sorry. That’s consistent with everything.'],
+  ['fizzwick', 'I put “doomed” in the song because it rhymed. I was going to change it.'],
+];
 const permit = { off: 'permit-sign' };
 const WARDENS: Cast[] = [{ id: 'archer-sentry', ...VANE, hp: 19 }, { id: 'cultist', ...COYLE, hp: 16 }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#ae5e30' } }];
 const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
@@ -232,16 +240,18 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.say(KEEPER, 'Bridge, road, or rail, it’s one toll. Fifty silver. Each.');
       const acolyte = w.worships('tollkeeper');
       if (acolyte) await d.say(KEEPER, `One of mine, I see, ${acolyte}. Then you know I can’t make exceptions.`);
-      await d.say(null, 'He goes along the line of you, counting with one finger. When he gets to you, he doesn’t count. He looks in the book.');
+      await d.say(null, 'He counts heads. When he gets to you, he starts over. This time he leaves you out.');
       w.flag('know-dead');
-      await d.say(KEEPER, `${w.you.name}. The 8:47. Boarded asleep, boarded alone. You’ve paid. You paid when you got on.`, 'You’re not supposed to have got off.');
-      await chorus(d, w, { brannoch: 'Oh, my friend. Give me your hand. No, give it here.', maren: 'Say that again. Slowly. Who’s dead?', pip: 'I was going to say. I was. I had it all worked out how I’d say it.', grukka: 'Clean boots.', ilyrene: 'That’s consistent. I’m so sorry. That’s consistent with everything.', fizzwick: 'I had “doomed” as a PLACEHOLDER.' }, 1);
+      await d.say({ ...KEEPER, acting: 'paid-already' }, `${w.you.name}. The 8:47. Boarded asleep, boarded alone. Fare paid in full.`, 'See that red line under your name? It means you’re dead. You weren’t supposed to get off.');
+      const witness = reactions.find(([id]) => w.along(id));
+      if (witness) await d.say({ ...as(witness[0]), acting: { atPool: witness[0] } }, witness[1]);
       if (w.tale.falls) await d.say(KEEPER, w.tale.falls === 1 ? 'It says here that you’ve died once since, and been put back. That’s untidy.' : `It says here that you’ve died ${w.tale.falls} times since, and been put back. That’s very untidy.`);
-      const feel = await d.choose(null, 'You put two fingers to your neck. Nothing. You try the other side.', [{ id: 'joke', text: w.has('hob') ? 'That explains the ale.' : 'I’d like to file a complaint.' }, { id: 'no', text: 'I remember my mother’s kitchen. I remember all of it.' }, { id: 'so', text: 'And yet here I am. What’s the fare?' }]);
+      const feel = await d.choose({ ...KEEPER, acting: 'no-pulse' }, 'Two fingers under your jaw. No pulse? Try the other side. I’ll wait.', [{ id: 'joke', text: w.has('hob') ? 'That explains the ale.' : 'I’d like to file a complaint.' }, { id: 'no', text: 'I remember my mother’s kitchen. I remember all of it.' }, { id: 'so', text: 'And yet here I am. What’s the fare?' }]);
       const passengers = w.beside.length;
       const count = passengers > 1 ? ` ${spoken(passengers)} passengers at fifty each.` : passengers ? ' One passenger. Fifty silver.' : '';
-      await d.say(KEEPER, feel.id === 'no' ? 'She had a kitchen. You had a life. I keep a record of the fare, not what you left behind.' : feel.id === 'joke'
-        ? 'They usually ask me whether it hurt.' : 'For you, nothing. The woman’s on duty.' + count);
+      const joke = w.has('hob') ? 'The Copper Kettle? No, that’s the ale. He waters it.' : 'I filed one myself. I keep my copy in the lining of this hat.';
+      await d.say(KEEPER, feel.id === 'no' ? 'I believe you. I can still tell you which drawer my mother kept the good knives in.'
+        : feel.id === 'joke' ? joke : 'For you, nothing. The woman’s on duty.' + count);
       const pip = w.along('pip') && w.bond('pip').regard >= 1 && !w.has('badge-used');
       const { fare, crew } = tollFare(w), rescue = rescueCrew(w);
       const guard = fit(answering(), passengers + 1).slice(1).at(-1);
@@ -327,7 +337,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       const operator = w.has('delay-used') && w.tale.letter?.enclosure;
       const signal = operator ? `Another voice cuts in on the channel ${operator} used.` : 'The radio on her vest clears its throat.';
       await d.say(null, `${signal} “Anybody. This is Georgetown. There’s a door open on M Street, and there’s a whole TOWN coming out of it.”`);
-      await d.say(DENISE, 'I’ll get my people under cover. You look like you need to sit down. Do you people have somewhere you sit down?');
+      await d.say(DENISE, 'Georgetown? We don’t have a stop there. I’ll get my people under cover. You look like you need to sit down. Do you people have somewhere you sit down?');
     },
   },
   street: {

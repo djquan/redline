@@ -438,7 +438,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
       await d.showObject('siding-dawn', true);
       await d.departures('GEORGETOWN');
       await d.look({ x: 19.31, y: 10.31 }, 0.52);
-      await d.say(null, 'In the morning the pylon has a name on it. GEORGETOWN. Denise’s map says there isn’t a station at Georgetown.');
+      await d.say(null, 'In the morning the pylon has a name on it. GEORGETOWN. You remember what Denise said. “We don’t have a stop there.”');
     },
   },
   third: {

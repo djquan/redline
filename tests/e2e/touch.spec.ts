@@ -9919,6 +9919,7 @@ test('Georgetown appears in morning light after the second watch and remains rea
   await reach(page, '.growth .primary');
   const check = async () => {
     await expect(page.locator('.dialogue')).toContainText('In the morning');
+    await expect(page.locator('.dialogue')).toContainText('We don’t have a stop there');
     await expect.poll(() => morningLight(page)).toEqual(daylight);
     await expect.poll(() => page.evaluate(() => {
       const { stage } = window.redline, board = stage.world.getObjectByName('departures')!;
@@ -12123,6 +12124,73 @@ test('the Mall reveals the bell after Denise points it out, then opens the door 
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await threshold();
+  const next = line.locator('.next');
+  await reach(page, '.dialogue:has-text("Fare paid in full") .next');
+  const openBook = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const keeper = stage.units.get('foe-0')!.actor.root;
+    const book = keeper.getObjectByName('open-fare-book');
+    if (!book?.visible || keeper.getObjectByName('toll-book')!.visible) return false;
+    return book.rotation.x > -0.6 && [book, keeper.getObjectByName('head')!].every(part => {
+      const p = stage.project(part.getWorldPosition(part.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  });
+  await expect(line).toContainText('red line under your name');
+  await expect.poll(openBook).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  // Continue restarts the current speech with the ledger facing the clerk.
+  await expect(line).toContainText('Fare paid in full');
+  await next.tap();
+  await expect(line).toContainText('you’re dead');
+  await expect.poll(openBook).toBe(true);
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  const pair = (id: string) => expect.poll(() => page.evaluate(id => {
+    const { stage } = window.redline;
+    if (stage.world.getObjectByName('open-fare-book')) return false;
+    const hero = stage.units.get('you')!.actor;
+    if (id === 'foe-0' && hero.grip('main')!.getWorldPosition(hero.root.position.clone()).y < 1.1 * hero.look.scale) return false;
+    return [...stage.units].filter(([, u]) => u.actor.root.visible).length === 2 && ['you', id].every(key => {
+      const root = stage.units.get(key)!.actor.root;
+      const p = stage.project(root.getObjectByName('head')!.getWorldPosition(root.position.clone()));
+      return root.visible && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  }, id)).toBe(true);
+  await pair('maren');
+  await next.tap();
+  await expect(line).toContainText('No pulse?');
+  await pair('foe-0');
+  await page.setViewportSize({ width: 344, height: 585 });
+  await pair('foe-0');
+  await page.locator('[data-choice=no]').tap();
+  await expect(line).toContainText('the good knives');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const keeper = stage.units.get('foe-0')!.actor.root;
+    return keeper.getObjectByName('toll-book')!.visible && stage.units.get('maren')!.actor.root.visible;
+  })).toBe(true);
+});
+
+for (const hob of [false, true]) test('the Tollkeeper answers the joke you made · ' + (hob ? 'ale' : 'complaint'), async ({ page }) => {
+  await page.setViewportSize(hob ? { width: 344, height: 585 } : { width: 751, height: 390 });
+  await openStory(page, 'mall', tale(['grukka'], w => { if (hob) w.flag('hob'); }), 7, { largeText: true });
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '.dialogue:has-text("Clean boots") .next');
+  const joke = page.locator('[data-choice=joke]');
+  await expect(joke).toContainText(hob ? 'ale' : 'complaint');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const keeper = stage.units.get('foe-0')!.actor.root;
+    const keys = keeper.getObjectByName('toll-keys')!;
+    const hero = stage.units.get('you')!.actor;
+    const p = stage.project(hero.root.getObjectByName('head')!.getWorldPosition(hero.root.position.clone()));
+    return keys.parent === keeper && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await joke.tap();
+  await expect(page.locator('.dialogue')).toContainText(hob ? 'He waters it' : 'lining of this hat');
 });
 
 const clasped = (page: Page) => page.evaluate(() => {
@@ -12416,6 +12484,8 @@ test('a lone rider walks past the Tollkeeper on their original ticket', async ({
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('channel Robin used');
   await expect(page.locator('.dialogue')).toContainText('M Street');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Georgetown? We don’t have a stop there');
 });
 
 for (const [width, height] of [[360, 640], [568, 320], [751, 390]] as const) {

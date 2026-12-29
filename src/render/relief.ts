@@ -2,9 +2,107 @@ import * as THREE from 'three';
 import type { Actor } from './actor';
 import { release } from './assets';
 import { foldedRoute } from './crypt';
-import { closeUp, e, frame, turn, type Performer } from './performance';
+import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import { swatch } from './wardrobe';
 import { pinRelief, tinRelief } from './uniform';
+
+/** Warm paper, brass corners and one red entry among the black ones. */
+function fareBook() {
+  const { panel, finish } = swatch('open-fare-book');
+  for (const side of [-1, 1]) {
+    const x = side * 0.263;
+    panel('#552b21', 0.53, 0.82, 0.052, x, 0, 0);
+    panel('#ffdfa3', 0.49, 0.765, 0.074, x, 0, 0.057);
+    for (const end of [-1, 1]) panel('#e5b855', 0.093, 0.085, 0.062, side * 0.48, 0.369 * end, 0);
+    for (let i = 0; i < 7; i++) {
+      const y = 0.283 - i * 0.089;
+      panel('#664235', 0.125 + ((i * 7) % 4) * 0.035, 0.023, 0.006, x - 0.084, y, 0.097);
+      panel('#815339', 0.079, 0.024, 0.006, x + 0.133, y, 0.097);
+    }
+  }
+  panel('#81162b', 0.046, 0.91, 0.025, 0, -0.07, 0.085);
+  panel('#df1024', 0.431, 0.047, 0.009, 0.263, -0.031, 0.099);
+  return finish();
+}
+
+/** The clerk turns the ledger over so the passenger can see the mark. */
+export function readFare(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, keeper: Actor) {
+  const reset = keeper.takeMark(21.38, 16.64, 0.66, {});
+  const book = fareBook();
+  keeper.root.add(book);
+  const left = reachWith(keeper, 'l', new THREE.Vector3(1, -1, -0.5));
+  const right = reachWith(keeper, 'r', new THREE.Vector3(-0.5, -1, 1));
+  const glance = turn(keeper, 'head', e(0.28, 0.08), e(-0.18, -0.12));
+  at.set(21.6, 1.2, 16.98);
+  const grip = new THREE.Vector3();
+  let t = 0, show = false;
+  return closeUp(cast, [keeper], {
+    nameSide: 'above', framing: frame(3.36, 3.04),
+    page(n) { show = n > 1; t = 0; },
+    tick(dt, still) {
+      t += dt;
+      const angle = show ? (still ? 1 : THREE.MathUtils.smoothstep(t, 0, 0.76)) : 0;
+      glance(angle);
+      book.position.set(0.39, 1.03 + 0.11 * angle, 0.46);
+      book.rotation.set(-1.84 + angle * 1.44, 0.78, 0.04, 'YXZ');
+      left(book.localToWorld(grip.set(0.46, -0.15, 0.01)));
+      right(book.localToWorld(grip.set(-0.45, -0.15, 0.01)));
+    },
+    dispose() { book.removeFromParent(); release(book); reset(); },
+  });
+}
+
+/** The keys hang below the fist even when it turns to offer the badge. */
+function carryKeys(keeper: Actor, owner = keeper) {
+  const ring = keeper.root.getObjectByName('toll-keys')!;
+  const old = ring.parent!, position = ring.position.clone(), rotation = ring.quaternion.clone();
+  const size = ring.scale.clone(), wrist = owner.root.getObjectByName('handr')!;
+  owner.root.add(ring);
+  ring.scale.setScalar(owner === keeper ? 0.92 : 0.86 * owner.look.scale);
+  ring.rotation.set(-0.16, 0.82, Math.PI, 'YXZ');
+  return {
+    hang(swing = 0) {
+      wrist.getWorldPosition(ring.position).sub(owner.root.position);
+      ring.rotation.z = Math.PI + swing;
+    },
+    restore() {
+      old.add(ring);
+      ring.position.copy(position);
+      ring.quaternion.copy(rotation);
+      ring.scale.copy(size);
+    },
+  };
+}
+
+export function takePulse(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, rider: Actor, other: Actor, check: boolean) {
+  const left = rider.takeMark(20.26, 17.76, 1.22, {});
+  const right = other.takeMark(21.52, 16.5, 0.04, {});
+  const look = turn(other, 'head', e(0.11, -0.19), e(-0.07, -0.55, -0.11));
+  const down = turn(rider, 'head', e(-0.12, 0.59), e(0.29, 0.18));
+  const keys = check && carryKeys(other);
+  const hand = check && reachWith(rider, 'r', new THREE.Vector3(-0.2, -1, 1));
+  const target = new THREE.Vector3();
+  let t = 0;
+  at.set(20.95, 1.16, 17.07);
+  return closeUp(cast, [rider, other], {
+    nameSide: 'above', framing: frame(4.28, check ? 3.17 : 3.55),
+    tick(dt, still) {
+      t += dt;
+      const lift = still ? 1 : THREE.MathUtils.smoothstep(t, 0.08, 0.85);
+      look(lift); down(check ? lift : 0.24 * lift);
+      if (hand && keys) {
+        keys.hang();
+        const across = still ? 0 : THREE.MathUtils.smoothstep(t, 1.85, 2.46);
+        target.set(0.33, 0.82 + 0.39 * lift, 0.27 - 0.23 * across).multiplyScalar(rider.look.scale).add(rider.root.position);
+        hand(target);
+      }
+    },
+    dispose() {
+      if (keys) keys.restore();
+      left(); right();
+    },
+  }, check ? other : undefined);
+}
 
 export function checkRoute(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, keeper: Actor) {
   const { x, z } = keeper.root.position;
@@ -75,9 +173,6 @@ export function atThePool(shot: 'on-a-nail' | 'between-bones' | 'nobody-came' | 
   const left = rider.takeMark(20.26, 17.76, pinned ? 1.21 : 1.52, {});
   const right = keeper.takeMark(21.52, 16.5, 0.04, {});
   const hat = keeper.root.getObjectByName('toll-cap')!;
-  const ring = keeper.root.getObjectByName('toll-keys')!;
-  const old = ring.parent!, position = ring.position.clone(), rotation = ring.quaternion.clone();
-  const size = ring.scale.clone();
   const pin = pinned ? pinRelief(rider.root.getObjectByName('chest')!) : tinRelief();
   const holder = first ? rider : keeper;
   const hand = holder.root.getObjectByName(first ? 'handl' : 'handr')!;
@@ -86,11 +181,7 @@ export function atThePool(shot: 'on-a-nail' | 'between-bones' | 'nobody-came' | 
     holder.root.add(pin);
     pin.rotation.set(-0.43, Math.PI / 4, 0, 'YXZ');
   }
-  // The keys hang under the fist, even while the badge is held up.
-  const owner = pinned ? rider : keeper;
-  owner.root.add(ring);
-  ring.scale.setScalar(pinned ? 0.86 * rider.look.scale : 0.92);
-  ring.rotation.set(-0.16, 0.82, Math.PI, 'YXZ');
+  const keys = carryKeys(keeper, pinned ? rider : keeper);
   const head = hat.parent!, brim = hat.position.clone(), pitch = hat.quaternion.clone();
   const fingers = keeper.root.getObjectByName('handr')!;
   if (pinned) {
@@ -106,7 +197,6 @@ export function atThePool(shot: 'on-a-nail' | 'between-bones' | 'nobody-came' | 
   const elbow = turn(keeper, 'lowerarmr', e(0.09, 0, -0.28), e(-0.19, 0, -0.41));
   const down = turn(keeper, 'head', e(-0.16, -0.54), e(0.04, -0.17));
   const up = turn(rider, 'head', e(0.12, 0.09), e(-0.36, 0.46));
-  const wrist = owner.root.getObjectByName('handr')!;
   at.set(20.95, 1.18, 17.07);
   let t = 0;
   return closeUp(cast, [rider, keeper], {
@@ -120,9 +210,7 @@ export function atThePool(shot: 'on-a-nail' | 'between-bones' | 'nobody-came' | 
       take(reach); elbow(reach);
       down(shot === 'nobody-came' ? 1 - beat : beat);
       up(first ? 1 - beat : beat);
-      wrist.getWorldPosition(point);
-      ring.position.copy(point).sub(owner.root.position);
-      ring.rotation.z = Math.PI + (still || pinned ? 0 : Math.sin(t * 23) * 0.095 * Math.exp(-t));
+      keys.hang(still || pinned ? 0 : Math.sin(t * 23) * 0.095 * Math.exp(-t));
       if (pinned) {
         fingers.getWorldPosition(hat.position).sub(keeper.root.position);
         hat.position.y -= 1.02;
@@ -136,9 +224,7 @@ export function atThePool(shot: 'on-a-nail' | 'between-bones' | 'nobody-came' | 
       }
     },
     dispose() {
-      old.add(ring);
-      ring.position.copy(position);
-      ring.quaternion.copy(rotation); ring.scale.copy(size);
+      keys.restore();
       if (pinned) {
         head.add(hat);
         hat.position.copy(brim); hat.quaternion.copy(pitch);
