@@ -79,6 +79,7 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
     const remaining = unpunched(w.tale);
     w.tell(`${route.line} ticket punched · ${4 - remaining.length} of 4`);
     w.earn(6);
+    await d.look(atClock[0]!, 0.72, { acting: { paidFare: route.id } });
     switch (remaining.length) {
       case 3:
         await d.say(null, 'The punch drops six silver into the tray. Each coin has an address stamped round the rim. 6 Plover Street.');

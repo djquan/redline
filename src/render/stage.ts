@@ -135,7 +135,7 @@ import type { Performance } from './performance';
 import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
 import { purchaseOrder } from './half-house';
-import { adasLunch, fourFares, streetMap } from './fares';
+import { adasLunch, fourFares, paidFare, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { marketBoard } from './market-board';
 import { notifyCars } from './stop-order';
@@ -1188,6 +1188,7 @@ export class Stage {
       return rider && this.insert(firstWages(rider.actor.look, shot.penny));
     }
     if (shot === 'adas-lunch') return this.insert(adasLunch());
+    if (typeof shot === 'object' && 'paidFare' in shot) return this.insert(paidFare(shot.paidFare));
     if (shot === 'four-fares') return this.insert(fourFares());
     if (typeof shot === 'object' && 'hem' in shot) return this.insert(queensHem(shot.hem, shot.sewn));
     if (shot === 'tooth-receipt') return this.insert(toothReceipt());

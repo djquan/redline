@@ -22922,6 +22922,51 @@ for (const still of [true, false]) test('The express above Platform Zero · ' + 
   })).toBe(5);
 });
 
+for (const [line, width, height] of [
+  ['blue', 344, 545], ['green', 751, 390], ['orange', 385, 640], ['silver', 1040, 710],
+] as const) test('the punched ' + line + ' fare and its six silver travel together', async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const second = line === 'orange';
+  await openStory(page, second ? 'line-2' : 'line-1', tale(['grukka'], w => {
+    w.end('open'); w.tale.level = second ? 5 : 4; w.flag('ada-ticket');
+    if (second) w.flag('punch-green');
+  }), 27, { reduceMotion: line !== 'orange', largeText: width < 400 });
+  await reach(page, '[data-choice=' + line + ']');
+  if (line === 'blue') {
+    await reach(page, '.marker:has-text("Help the Queen")');
+    await reach(page, '[data-choice=rota]');
+  } else if (line === 'green') {
+    await reach(page, '.marker:has-text("Follow Leon")');
+    await reach(page, '[data-choice=track]');
+  } else if (line === 'orange') {
+    await reach(page, '.marker:has-text("Play a sleeve")');
+    await reach(page, '[data-choice=prunings]');
+  } else {
+    await reach(page, '[data-choice=menu]');
+    await reach(page, '[data-choice=walk]');
+  }
+  await advanceTo(page, '.dialogue:has-text("ticket punched") .next');
+  const proof = async () => {
+    await expect.poll(() => readableInsert(page, 'fare-' + line)).toBe(true);
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const silver = stage.world.getObjectsByProperty('name', 'plover-silver');
+      return silver.filter(piece => {
+        const center = stage.project(piece.getWorldPosition(piece.position.clone()));
+        return piece.position.y < -1 && document.elementFromPoint(center.x, center.y) === stage.renderer.domElement;
+      }).length;
+    })).toBe(6);
+  };
+  await proof();
+  if (line === 'blue') {
+    const before = (await saved(page)).tale;
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await proof();
+    expect((await saved(page)).tale).toEqual(before);
+  }
+});
+
 for (const key of [true, false]) test('Four fares make a map · ' + (key ? 'brass key' : 'flip'), async ({ page }) => {
   await page.setViewportSize(key ? { width: 360, height: 650 } : { width: 740, height: 405 });
   await openStory(page, 'plover-map', tale(['maren', 'pip', 'grukka'], w => {

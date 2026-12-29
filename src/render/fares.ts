@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRANSFERS } from '../story/plover';
+import { TRANSFERS, type Line } from '../story/plover';
 import { closeup, printedFace } from './closeup';
 
 const inks = ['#214f87', '#296e56', '#a94825', '#545564'];
@@ -67,6 +67,107 @@ export function adasLunch() {
   });
 }
 
+// Offsetting the printed hole by the same amount as the paper makes the four windows line up.
+const stackHeight = (i: number) => 0.54 - i * 0.36;
+
+function ticket(i: number, detail: boolean) {
+  const { id, line, stop } = TRANSFERS[i]!;
+  const y = stackHeight(i);
+  const fare = printedFace('fare-' + id, new THREE.PlaneGeometry(3.6, 2.12), 900, 530, g => {
+    const ink = inks[i]!, cy = 265 + 250 * y;
+    g.fillStyle = '#fff1cf'; g.fillRect(0, 0, 900, 530);
+    g.fillStyle = ink; g.fillRect(0, 0, 900, 85);
+    g.strokeStyle = ink; g.lineWidth = 7; g.strokeRect(5, 5, 890, 520);
+    g.fillStyle = '#fff1cf'; g.font = 'bold 49px Overpass, sans-serif';
+    g.fillText(line.toUpperCase(), 32, 61);
+    g.font = 'italic 48px Georgia, serif'; g.fillText(stop, 290, 60);
+    g.fillStyle = ink; g.font = 'bold 62px Georgia, serif';
+    g.fillText('PLATFORM', 37, 230); g.font = 'bold 222px Georgia, serif'; g.fillText('0', 165, 438);
+    g.beginPath(); g.arc(700, cy, 110, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([11, 10]); g.beginPath(); g.moveTo(512, 90); g.lineTo(512, 530); g.stroke();
+    g.setLineDash([]);
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath(); g.arc(700, cy, 100, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    if (detail || id === 'silver') mark(g, id, cy);
+  });
+  fare.material.alphaTest = 0.5;
+  return fare;
+}
+
+/** What the passenger carries away on the paper, before the tickets are stacked. */
+function mark(g: CanvasRenderingContext2D, line: Line, cy: number) {
+  const ellipse = (ink: string, x: number, y: number, w: number, h: number, angle = 0) => {
+    g.fillStyle = ink; g.beginPath(); g.ellipse(x, y, w, h, angle, 0, 2 * Math.PI); g.fill();
+  };
+  switch (line) {
+    case 'blue':
+      g.fillStyle = '#4682a85c'; g.fillRect(450, 3, 9, 521);
+      for (const [x, y, r] of [[453, 170, 16], [453, 285, 12], [454, 366, 33]] as const) {
+        ellipse('#356388', x, y + 6, r, r * 1.24);
+        ellipse('#63c7e8', x, y, r, r * 1.18);
+        ellipse('#e2fff7', x - r * 0.38, y - r * 0.38, r * 0.27, r * 0.4);
+      }
+      break;
+    case 'green':
+      g.lineWidth = 16; g.strokeStyle = '#6b3921';
+      g.stroke(new Path2D('M705 355 Q668 211 464 175'));
+      ellipse('#275b38', 555, 141, 105, 39, -0.72);
+      ellipse('#7bad43', 550, 138, 94, 23, -0.69);
+      ellipse('#427b4c', 534, 286, 98, 42, 0.51);
+      ellipse('#91ae39', 517, 278, 75, 24, 0.55);
+      break;
+    case 'orange':
+      for (let i = 0; i < 21; i++) {
+        const x = 444 + i * 107 % 388, y = 407 + i * 79 % 84;
+        ellipse('#8a4829', x, y + 4, i % 8 + 4, i % 6 + 3, i);
+        ellipse('#ed9c36', x, y, i % 8 + 4, i % 6 + 3, i);
+      }
+      break;
+    case 'silver':
+      g.fillStyle = '#545564'; g.font = 'bold 44px monospace';
+      g.fillText('A/C  006', 582, 406);
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        ellipse('#000', 700 + 102 * Math.cos(a), cy + 102 * Math.sin(a), 13, 11, a);
+      }
+      break;
+  }
+}
+
+export function paidFare(line: Line) {
+  const tray = new THREE.Group();
+  const fare = ticket(TRANSFERS.findIndex(stop => stop.id === line), true);
+  fare.rotation.z = -0.035;
+  const coin = printedFace('plover-silver', new THREE.PlaneGeometry(0.59, 0.59), 160, 160, g => {
+    const disc = (r: number, fill: string | CanvasGradient, y = 78) => {
+      g.fillStyle = fill; g.beginPath(); g.arc(80, y, r, 0, Math.PI * 2); g.fill();
+    };
+    const shine = g.createLinearGradient(15, 15, 150, 141);
+    shine.addColorStop(0, '#93b2cc'); shine.addColorStop(0.36, '#fff9dd'); shine.addColorStop(0.8, '#89a2be');
+    disc(75, '#384a69', 84); disc(74, shine); disc(66, '#566579'); disc(62, shine);
+    g.fillStyle = '#355681'; g.fillRect(54, 49, 52, 72);
+    g.fillStyle = '#173656'; g.fillRect(50, 116, 60, 8);
+    g.fillStyle = '#fff3c6'; g.textAlign = 'center';
+    g.font = 'bold 46px Georgia'; g.fillText('6', 79, 98);
+    g.fillStyle = '#243954';
+    g.translate(80, 78); g.rotate(-1.1); g.font = 'bold 17px Overpass';
+    for (const c of 'PLOVER ST') { g.fillText(c, 0, -41); g.rotate(0.28); }
+  });
+  coin.material.alphaTest = 0.5;
+  const coins = Array.from({ length: 6 }, (_, i) => i ? coin.clone() : coin);
+  tray.add(fare, ...coins);
+  return closeup(tray, true, (t, lift) => {
+    fare.position.y = 0.36 + (1 - lift) * 0.42;
+    for (const [i, piece] of coins.entries()) {
+      const fall = 1 - THREE.MathUtils.smoothstep(t, i * 0.095, 0.4 + i * 0.095);
+      piece.position.set((i - 2.5) * 0.62, -1.13 + fall * 1.17, -0.18);
+      piece.rotation.z = 0.19 * Math.sin(i * 11) + fall * 2;
+    }
+  });
+}
+
 /** Each window is cut through its own ticket. Only the stack reveals the door. */
 export function fourFares() {
   const stack = new THREE.Group();
@@ -81,24 +182,9 @@ export function fourFares() {
   });
   door.position.set(1, 0, -0.03);
   stack.add(door);
-  const tickets = TRANSFERS.map(({ id, line, stop }, i) => {
-    const y = 0.54 - i * 0.36;
-    const fare = printedFace('fare-' + id, new THREE.PlaneGeometry(3.6, 2.12), 900, 530, g => {
-      const ink = inks[i]!, cy = 265 + 250 * y;
-      g.fillStyle = '#fff1cf'; g.fillRect(0, 0, 900, 530);
-      g.fillStyle = ink; g.fillRect(0, 0, 900, 85);
-      g.strokeStyle = ink; g.lineWidth = 7; g.strokeRect(5, 5, 890, 520);
-      g.fillStyle = '#fff1cf'; g.font = 'bold 49px Overpass, sans-serif';
-      g.fillText(line.toUpperCase(), 32, 61);
-      g.font = 'italic 48px Georgia, serif'; g.fillText(stop, 290, 60);
-      g.fillStyle = ink; g.font = 'bold 62px Georgia, serif';
-      g.fillText('PLATFORM', 37, 230); g.font = 'bold 222px Georgia, serif'; g.fillText('0', 165, 438);
-      g.beginPath(); g.arc(700, cy, 110, 0, Math.PI * 2); g.stroke();
-      g.setLineDash([11, 10]); g.beginPath(); g.moveTo(512, 90); g.lineTo(512, 530); g.stroke();
-      g.globalCompositeOperation = 'destination-out';
-      g.beginPath(); g.arc(700, cy, 100, 0, Math.PI * 2); g.fill();
-    });
-    fare.material.alphaTest = 0.5;
+  const tickets = TRANSFERS.map((_, i) => {
+    const fare = ticket(i, false);
+    const y = stackHeight(i);
     fare.position.set(0, y, i * 0.014);
     stack.add(fare);
     return fare;
