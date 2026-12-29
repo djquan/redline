@@ -18,7 +18,7 @@ import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import { recipeFor } from '../story/recipes';
 import { willing } from '../story/doors';
-import { isBagLocation, isBlueMove, isGreenMove, isRoofMove, isSudsMove } from '../story/director';
+import { isPloverMove, isBagLocation, isBlueMove, isGreenMove, isRoofMove, isSudsMove } from '../story/director';
 import type { Chapter, Cut, Director, Fought, Prompt, Speaker, StoryObject } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
@@ -911,6 +911,7 @@ export class App {
       }
       this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate, parcel?.stamp);
     } else if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
+    else if (visible && isPloverMove(item)) void this.stage.ploverMove(item, animate);
     else if (visible && item === 'market-lift') void this.stage.liftMarketTrain(animate);
     else if (isBagLocation(item)) void this.stage.schoolBag(item, visible, animate);
     else if (visible && isRoofMove(item)) void this.stage.roofMove(item, animate);
@@ -1182,6 +1183,10 @@ export class App {
           await orLeave(this.stage.openSix(visible, true));
         } else if (animate && visible && item === 'bells-through') {
           await orLeave(this.stage.throughNumberSix());
+        } else if (animate && visible && isPloverMove(item)) {
+          if (item === 'street-stop') this.sound.play('block');
+          if (item === 'street-air') this.sound.play('doors');
+          await orLeave(this.stage.ploverMove(item, true));
         } else if (animate && visible && item === 'market-lift') {
           this.sound.play('arrive');
           await orLeave(this.stage.liftMarketTrain(true));

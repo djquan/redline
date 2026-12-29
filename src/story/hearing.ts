@@ -81,7 +81,7 @@ async function aftermath(d: Director, w: World, id: string) {
     await d.say(ALBA, 'I can stop the train. It’ll knock everybody out of their seats. Somebody needs to warn them.');
     if (w.has('shift-exchange')) await d.say(MAY, 'Already done. Give us thirty seconds to get the baby down on the floor.');
     else await d.say(LUZ, 'I can ring all the phones in the car at once. That’ll get their attention.');
-    w.did('Alba set the emergency brake. You promised to go down to the stopped train.');
+    w.did('You voted for an emergency stop. Meet Alba at the brake outside Number Six.');
   }
   w.flag('city-' + id);
   const kept = (w.has('pledge-houses') && id !== 'flats') || (w.has('pledge-riders') && id !== 'brake') ||

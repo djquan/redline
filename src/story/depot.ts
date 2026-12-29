@@ -99,9 +99,15 @@ async function walkway(d: Director, w: World) {
       ...only(w.has('empty-cabs') || w.has('cold-air'), { id: 'pa', text: 'Get into the empty cab. Use the loudspeaker.' }),
       { id: 'lantern', text: 'Light the stairs with the tram lamps. I’ll walk to the last car.' },
     ]);
-    if (help.id === 'pass-taps') await d.say(null, 'Three taps. A pause. Three taps. By the time you reach the bend the handrail is humming. You turn up the lamps.');
-    else if (help.id === 'pa') await d.say(null, 'You turn the key. The headlamp lights the stairs. Your voice comes out of the ceiling in twelve cars at once. “You can get off now.”');
-    else await d.say(null, 'By the last car you’ve answered the same question a hundred times. Yes, you say again. I’ll stay till you’re out.');
+    w.flag('walk-' + help.id);
+    if (help.id === 'pass-taps') {
+      await d.cue('knock');
+      await d.say(null, 'You tap out your count from Plover Street. A wedding ring strikes the rail in answer. By the time you light the stairs the whole handrail is humming.');
+    } else if (help.id === 'pa') {
+      await d.say(null, w.has('cold-air') ? 'The brass key from the hatch fits. You turn it and the headlamp lights the stairs.'
+        : 'Ilyrene was right. The cab is empty. The key is still in the switch. You turn it and the headlamp lights the stairs.');
+      await d.say(null, 'Your voice comes out of the ceiling in twelve cars at once. “You can get off now.”');
+    } else await d.say(null, 'By the last car you’ve answered the same question a hundred times. Yes, you say again. I’ll stay till you’re out.');
     await d.crowd([sylvie, here(FLOWERS, 'may', 9, 4, 10, 4)]);
     await d.say(FLOWERS, 'I sent my bag on ahead in sixty-four. Has anybody seen a little red case?');
     if (w.has('flowers-claim')) {

@@ -122,6 +122,7 @@ export function rowhouse(v: number, bells = false) {
   const business = businesses[v / 2];
   const paint = mat(bells ? '#1666c4' : business?.color ?? (v === 1 ? '#305c48' : '#732538'));
   const lit = glow('#ffbf72', 0.82);
+  lit.name = 'house-window';
   const h = 8.72 + (v % 3) * 0.58;
   box(g, 7.97, h, 5.6, 0, 0, 0, wall);
   box(g, 8.01, 0.4, 5.8, 0, 0, 0, stone);

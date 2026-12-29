@@ -207,6 +207,15 @@ export function cityPapers(t: Tale) {
     text: has('flowers-sent') ? 'The umbrella matched. May has all six jars back.'
       : has('city-roof') || has('city-flats') ? 'The red case travels with May’s train. Look for a red umbrella.'
       : 'A red umbrella marks May’s little case. Keep it upright.' });
+  if (has('city-brake') && (has('empty-cabs') || has('tapping-back') || has('cold-air'))) {
+    const wayOut = has('walk-lantern') ? 'You walked to the last car by lamplight.'
+      : has('walk-pa') ? 'All twelve cars heard your voice over the loudspeaker.'
+      : has('walk-pass-taps') ? 'May answered your knock with her wedding ring.' : 'Everyone got out.';
+    const clue = has('empty-cabs') ? 'Ilyrene counted twenty-four empty cabs. Try the loudspeaker.'
+      : has('cold-air') ? 'The keys from the hatch should fit the cab.' : 'The passengers know your knock. Try the handrail.';
+    items.push({ icon: 'route', name: 'Car Three', text: has('riders-walked') ? wayOut + ' May Flowers was last up the stairs.'
+      : 'Four feet under Plover Street. Stop the school tram to open the walkway. ' + clue });
+  }
   if (has('market-hearing')) {
     const promise = has('pledge-houses') ? 'You promised to speak for Plover Street.' : has('pledge-riders') ? 'You promised to speak for the riders.' : 'You wanted the passengers to have a say.';
     const vote = has('city-brake') ? has('riders-walked') ? 'The passengers walked out. The lift is jammed.' : 'Emergency stop. Get the passengers out below Plover Street.'

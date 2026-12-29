@@ -1,3 +1,4 @@
+import { cityPapers } from '../../src/story/network-notes';
 import { fit } from '../../src/rules/monster';
 import { expect, test } from 'vitest';
 import { RUN_FOES } from '../../src/rules/data/monsters';
@@ -45,4 +46,22 @@ test('the signal route puts both lamps outside the service pits', async () => {
     expect(g.open(at)).toBe(true);
     expect(g.at(at)?.hazard).toBeFalsy();
   }
+});
+
+test.each([
+  ['count', 'empty-cabs', 'pa', 'Ilyrene was right'],
+  ['cut', 'cold-air', 'pa', 'brass key'],
+  ['answer', 'tapping-back', 'pass-taps', 'wedding ring'],
+  ['answer', 'tapping-back', 'lantern', 'last car'],
+] as const)('under Plover, %s leads to %s and a way out of Car Three', async (action, flag, help, reply) => {
+  const route = ['exchange', 'laundry', 'vote', 'brake', action, 'dog-test', 'blank', help];
+  const rescue = (quit: number) => read(52, { fullCampaign: true, bring: 'ilyrene', through: 'depot', quit,
+    lean: (options, w) => w.has('market-hearing') ? route.find(id => options.some(c => c.id === id)) : undefined });
+  const trip = await rescue(0.15);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['city-brake', flag, 'riders-walked', 'lift-jammed', 'walk-' + help]));
+  expect(trip.lines.join(' ')).toContain(reply);
+  const paper = cityPapers(trip.tale).find(p => p.name === 'Car Three');
+  expect(paper?.text).toContain(help === 'pass-taps' ? 'wedding ring' : help === 'pa' ? 'loudspeaker' : 'lamplight');
+  expect((await rescue(0)).tale).toEqual(trip.tale);
 });

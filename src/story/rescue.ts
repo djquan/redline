@@ -237,29 +237,43 @@ async function lostProperty(d: Director, w: World) {
 }
 
 async function stopped(d: Director, w: World) {
-  await d.scene('plover', 'night');
-  await d.crowd([here(ALBA, 'alba', 8, 3, 10, 2), here(SYLVIE, 'sylvie', 10, 2, 8, 3)]);
-  await d.look({ x: 9, y: 2.5 }, 0.92);
-  await d.say(null, 'Alba pulls the emergency brake. Every light in Plover Street goes out. Under your feet, something skids for nearly a minute.');
-  await d.say(ALBA, 'It’s stopped. Four feet short of Number Six.');
-  await d.say(SYLVIE, 'There are people on the other side of that floor. Get down. Put your ear to it.');
-  const listen = await d.choose(null, 'Someone is tapping. One tap for every person in a seat. There are gaps.', [
+  await d.scene('plover', 'night', { marks: [{ x: 9, y: 3 }, { x: 8, y: 3 }, { x: 10, y: 3 }, { x: 7, y: 3 }] });
+  await d.crowd([here(ALBA, 'alba', 8, 2, 9, 2), here(SYLVIE, 'sylvie', 10, 2, 9, 2)]);
+  await d.showObject('street-ready', true);
+  await d.look({ x: 9.5, y: 1.05 }, 0.85);
+  await d.say(ALBA, 'Mind your feet. This whole stretch of pavement is the top of a lift.');
+  await d.showObject('street-stop', true);
+  await d.say(null, 'Every light on Plover Street goes out. Under your feet, something skids for nearly a minute.');
+  await d.say(ALBA, 'It’s stopped. The roof of Car Three is four feet below that hatch.');
+  await d.look({ x: 9, y: 2.31 }, 0.54);
+  await d.cue('knock');
+  await d.showObject('street-tap', true);
+  await d.say(SYLVIE, 'They’re tapping out the seats. Listen. One side of the aisle, then the other. My dad taught me that.');
+  const listen = await d.choose(null, 'Four taps. Four more. Every so often, a gap long enough for two.', [
     { id: 'answer', text: 'Tap once for each person here. Let them know we’re coming.' },
     ...only(w.along('ilyrene'), { id: 'count', text: 'Ilyrene, can you work out who’s missing?' }),
-    { id: 'cut', text: 'Pry up the floor now. Let some air down there.' },
+    { id: 'cut', text: 'Pry up the hatch. Let some air down there.' },
   ]);
   if (listen.id === 'count') {
-    await d.say(as('ilyrene'), 'No gaps in the middle. Always one at the front, one at the back. They’re leaving room for the drivers.');
+    await d.look({ x: 8.8, y: 2.6 }, 0.74);
+    await d.say(as('ilyrene'), 'Two seats missing per car. A driver’s seat at each end. Twelve cars and every cab is empty. Who’s driving this thing?');
     w.regard('ilyrene', 1);
     w.flag('empty-cabs');
   } else if (listen.id === 'cut') {
-    await d.say(null, 'A gust of hot air. Someone reaches up to touch the cold floor. A set of keys falls through your fingers.');
+    await d.look({ x: 9, y: 2.1 }, 0.31);
+    await d.showObject('street-air', true);
+    await d.say(null, 'Hot air pours out. A hand comes up through the hatch. A wedding ring, worn flat on one side. A set of keys slips into your hand.');
     w.flag('cold-air');
   } else {
+    await d.cue('knock');
+    await d.showObject('street-answer', true);
     await d.say(null, 'When you run out of people you keep tapping. When your knuckles hurt Sylvie takes over.');
     w.flag('tapping-back');
   }
-  w.did('The passenger train stopped four feet below Plover Street. Its riders know you are coming.');
+  await d.look({ x: 9.35, y: 2.38 }, 0.74);
+  w.did('Car Three is four feet under Plover Street. ' + (listen.id === 'count' ? 'Ilyrene counted twenty-four empty cabs.'
+    : listen.id === 'cut' ? 'A passenger passed you the train keys.' : 'The riders know your knock.'));
+  await d.say(ALBA, 'Take the little lift down to the school depot. There’s a service tunnel from there to the train. I’ll wait at the top of the stairs.');
 }
 
 export const RESCUE: Chapter = {

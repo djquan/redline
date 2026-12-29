@@ -31,6 +31,7 @@ import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
 import { highRoad, highCoach, trolleyTrack } from './high-road';
 import { clockRoom } from './clock-room';
+import { streetBrake } from './street-brake';
 import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
 import * as THREE from 'three';
@@ -54,7 +55,7 @@ import { lunchLine } from './lunch-line';
 import { exchange } from './call-book';
 import { suds } from './suds';
 import { tideCourt } from './tidecourt';
-import type { BagLocation, RoofMove, SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
+import type { PloverMove, BagLocation, RoofMove, SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame, tipReaches } from './markers';
@@ -240,6 +241,7 @@ export class Stage {
   private performance?: Performance;
   private cutCamera = false;
   private rooftop?: ReturnType<typeof lunchLine>;
+  private hatch?: ReturnType<typeof streetBrake>;
   private satchel?: ReturnType<typeof schoolBag>;
   private calls?: ReturnType<typeof exchange>;
   private washers?: ReturnType<typeof suds>;
@@ -768,6 +770,7 @@ export class Stage {
     this.leaveLog?.();
     this.leaveLog = undefined;
     this.camp = undefined;
+    this.hatch = undefined;
     this.satchel = undefined;
     this.calls = undefined;
     this.rooftop = undefined;
@@ -1215,6 +1218,12 @@ export class Stage {
       return;
     }
     if (roof) await this.transition(animate, name === 'roof-hot' || name === 'roof-bandstand' || name === 'roof-change' ? 1.65 : 0.75, t => roof.move(name, t));
+  }
+
+  async ploverMove(name: PloverMove, animate: boolean) {
+    this.hatch ??= streetBrake(this.set, this.flicker);
+    if (name === 'street-ready') return;
+    await this.transition(animate, name === 'street-stop' ? 1.5 : 1.04, t => this.hatch?.move(name, t));
   }
 
   async liftMarketTrain(animate: boolean) {

@@ -26,8 +26,11 @@ async function firstTwenty(d: Director, w: World) {
   await d.look({ x: 11, y: 6 }, 0.92);
   await d.say(null, 'Back at Union Market. The line at the mail cart stretches out into the street. The woman at the front is wearing two coats.');
   await d.say(FLOWERS, 'May Flowers. I was a passenger on Car Three. I’d like a turn in the front.');
-  if (w.has('city-brake')) await d.say(FLOWERS, w.has('tapping-back') ? 'I was the one tapping back with my wedding ring. Here, feel the little flat side.' : 'I walked all the way out under Plover. If you think I’m going to walk back you’re badly mistaken.');
-  else if (w.has('city-roof')) await d.say(FLOWERS, w.has('light-rail') ? 'You can see all the way to Virginia from up on that beam. I’d have enjoyed it more with a handrail.' : 'My car went over the roofs. I saw the nest on top of the water tower. Three little blue eggs.');
+  if (w.has('city-brake')) {
+    await d.say(FLOWERS, w.has('cold-air') ? 'I’ll have those keys back, please. You’d be surprised what else they open.'
+      : w.has('tapping-back') ? 'I was the one tapping back with my wedding ring. Here, feel the little flat side.'
+      : 'I walked all the way out under Plover. If you think I’m going to walk back you’re badly mistaken.');
+  } else if (w.has('city-roof')) await d.say(FLOWERS, w.has('light-rail') ? 'You can see all the way to Virginia from up on that beam. I’d have enjoyed it more with a handrail.' : 'My car went over the roofs. I saw the nest on top of the water tower. Three little blue eggs.');
   else if (w.has('city-flats')) await d.say(FLOWERS, 'I came up right through somebody’s kitchen. A green tile fell in my lap. Who do I give it back to?');
   else if (w.has('city-divide') && !w.has('flowers-sent')) await d.say(FLOWERS, w.has('sack-labels') ? 'Luz found my bag tag. Even had the number of a house I haven’t lived in since I was sixteen.' : 'There’s four cars of luggage downstairs. When I can drive I’m going back for mine.');
   if (w.has('flowers-sent')) {

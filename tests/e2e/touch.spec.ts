@@ -19560,3 +19560,34 @@ for (const radio of [true, false]) test('the market lift brings May, a crowd and
   await reach(page, '.dialogue:has-text("thirty of us") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain(radio ? 'bag-home' : 'bag-waiting');
 });
+
+for (const response of ['answer', 'count', 'cut']) test('under Plover Street · ' + response + ' after the lights go out', async ({ page }) => {
+  await page.setViewportSize(response === 'count' ? { width: 700, height: 350 } : { width: 360, height: 640 });
+  await openStory(page, 'rescue', tale(['ilyrene', 'pip', 'grukka'], w => {
+    w.end('forward'); w.tale.level = 7;
+    w.flag('city-brake');
+  }), 7, { reduceMotion: response === 'count' });
+  const under = () => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    const lights = world.getObjectsByProperty('type', 'PointLight') as import('three').PointLight[];
+    const plate = world.getObjectByName('plover-hatch');
+    const below = world.getObjectByName('ring-hand');
+    const hero = units.get('you')!.actor.root;
+    const inView = (o?: import('three').Object3D) => {
+      if (!o?.visible) return false;
+      const p = window.redline.stage.project(o.getWorldPosition(o.position.clone()));
+      return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    };
+    return { dark: lights.length >= 5 && lights.every(l => l.intensity === 0), close: inView(hero) && inView(plate),
+      lid: plate?.rotation.x, ring: inView(below), handle: world.getObjectByName('street-brake')?.rotation.z };
+  });
+  await reach(page, '[data-choice=' + response + ']');
+  for (const reset of [false, true]) {
+    if (reset) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(page.locator('.dialogue')).toContainText(response === 'count' ? 'cab' : response === 'answer' ? 'knuckles' : 'keys');
+    await expect.poll(under).toMatchObject({ dark: true, close: true, lid: response === 'cut' ? -1.96 : 0, ring: response === 'cut', handle: -0.95 });
+  }
+});
