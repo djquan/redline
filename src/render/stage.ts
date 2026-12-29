@@ -43,7 +43,7 @@ import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
-import { highRoad, highCoach, trolleyTrack, brakeDrive } from './high-road';
+import { highRoad, highCoach, rollCoachWheels, trolleyTrack, brakeDrive } from './high-road';
 import { welcomeBoard } from './welcome';
 import { clockRoom } from './clock-room';
 import { serviceBridge, leaveTrain } from './service-bridge';
@@ -2114,11 +2114,13 @@ export class Stage {
       this.set.add(train);
     }
     const consist = train;
-    const wheels = consist.getObjectsByProperty('name', 'roof-wheel');
+    const wheels = consist.getObjectsByProperty('name', 'roof-bogies').filter(o => o instanceof THREE.InstancedMesh);
+    const pose = new THREE.Matrix4();
     await this.transition(animate, visible ? 2.25 : 1.95, t => {
       const distance = 58 * (visible ? t - 1 : t);
       consist.position.set(22 - distance, 0.03, 8);
-      for (const wheel of wheels) wheel.rotation.z = distance / 0.59;
+      pose.makeRotationZ(distance / 0.59);
+      for (const coach of wheels) rollCoachWheels(coach, pose);
     });
     if (!visible) {
       consist.removeFromParent();

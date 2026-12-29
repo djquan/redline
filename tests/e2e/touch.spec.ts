@@ -20199,6 +20199,36 @@ for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot
   expect(band[0]?.source).toBe(hot ? 'The High Road' : 'Battle');
 });
 
+for (const deal of ['flat', 'toll']) {
+  test('the railbreaker puts down the wrench to help · ' + deal, async ({ page }) => {
+    await page.setViewportSize(deal === 'flat' ? { width: 344, height: 585 } : { width: 740, height: 380 });
+    await openStory(page, 'rescue', tale(['maren', 'pip'], w => {
+      w.end('open'); w.tale.level = 7; w.tale.silver = 14;
+      for (const flag of ['city-roof', 'shift-laundry', 'shift-roofs', 'high-rail']) w.flag(flag);
+    }), 43, { reduceMotion: deal === 'toll', largeText: true });
+    await advanceTo(page, '.dialogue:has-text("brought a wrench") .next');
+    await expect.poll(() => page.evaluate(() => [...window.redline.stage.units.values()].some(u =>
+      u.actor.root.getObjectByName('pipe-wrench')?.visible))).toBe(true);
+    await reach(page, '[data-choice=' + deal + ']');
+    const operator = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const root = stage.units.get('extra-railbreaker')?.actor.root;
+      if (!root || root.getObjectByName('pipe-wrench') || !root.visible) return false;
+      const head = root.getObjectByName('head')!;
+      const p = stage.project(head.getWorldPosition(root.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement && root.position.x === 29 && root.position.z === 19;
+    });
+    await expect.poll(operator).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(operator).toBe(true);
+    await advanceTo(page, '.dialogue:has-text("first car") .next');
+    const { flags, silver } = (await saved(page)).tale;
+    expect(flags.includes('toll-jobs')).toBe(deal === 'flat');
+    expect(silver).toBe(deal === 'toll' ? 0 : 14);
+  });
+}
+
 test('a line of phone lights crosses the beam and Sanjay brings his frying pan to the roof', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 685 });
   await openStory(page, 'rescue', tale(['grukka', 'maren'], w => {
@@ -20222,6 +20252,12 @@ test('a line of phone lights crosses the beam and Sanjay brings his frying pan t
       last: actor('walker-1')?.position.x,
     };
   });
+  await advanceTo(page, '.dialogue:has-text("little white lights") .next');
+  await expect.poll(crossing).toMatchObject({ path: true, lit: 3 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('little white lights');
+  await expect.poll(crossing).toMatchObject({ path: true, lit: 3 });
   await reach(page, '.dialogue:has-text("little white lights") .next');
   await expect.poll(crossing).toMatchObject({ path: true, lit: 3 });
   await reach(page, '[data-choice=brother]');

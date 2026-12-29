@@ -310,7 +310,7 @@ test('Kavi survives the crossing and can speak once the passenger train has gone
     w.flag('light-rail');
     w.tale.level = 7;
   }), 33, { reduceMotion: true, challenge: 'easy' });
-  await tell(page, [/keep them off you/], async () => !!(await page.locator('.end:visible').count()));
+  await tell(page, [/Guard Kavi for 4 rounds/], async () => !!(await page.locator('.end:visible').count()));
   const crossing = () => page.evaluate(() => {
     const { world } = window.redline.stage;
     const levers = world.getObjectsByProperty('name', 'brake-arm');

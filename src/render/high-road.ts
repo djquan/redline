@@ -248,15 +248,20 @@ export function brakeDrive(set: THREE.Group, at: THREE.Vector3, name: 'west-cran
   };
 }
 
+const axles = [-6.92, -5.08, 5.08, 6.92];
+
+export function rollCoachWheels(wheels: THREE.InstancedMesh, pose: THREE.Matrix4) {
+  for (const [i, x] of axles.entries()) wheels.setMatrixAt(i, pose.setPosition(x, 0.68, 1.5));
+  wheels.instanceMatrix.needsUpdate = true;
+}
+
 /** A passing coach, seen through the front windows from the brake crew's roof. */
 export function highCoach(atMarket = false) {
   const car = new THREE.Group(), hands = new THREE.Group();
   const burgundy = mat('#9c3035'), iron = mat('#2f303c'), roof = mat('#4c5362'), cream = mat('#f0ce8c');
   const aureole = glow('#ffbd60', 1.12), shadow = mat('#53323a'), palm = mat('#804438'), cuff = mat('#33646a');
-  const wheels = new THREE.Group();
-  wheels.name = 'roof-bogies';
   hands.name = 'hands-at-glass';
-  car.add(hands, wheels);
+  car.add(hands);
   box(car, 16.96, 0.42, 3.48, 0, 0.87, 0, iron);
   box(car, 16.64, 3.47, 3.24, 0, 1.26, 0, burgundy);
   box(car, 16.74, 0.15, 3.35, 0, 1.84, 0, cream);
@@ -268,17 +273,18 @@ export function highCoach(atMarket = false) {
     box(car, 3.3, 0.45, 2.94, x, 0.58, 0, iron);
     box(car, 2.61, 0.35, 1.73, x, 5.1, 0, iron);
     for (let vent = -2; vent <= 2; vent++) box(car, 0.12, 0.11, 1.46, x + vent * 0.44, 5.44, 0, roof);
-    for (const dx of [-0.92, 0.92]) {
-      const hub = new THREE.Group();
-      hub.position.set(x + dx, 0.68, 1.5);
-      hub.name = 'roof-wheel';
-      wheels.add(hub);
-      cyl(hub, 0.59, 0.59, 0.35, 0, -0.175, 0, iron, 12).rotation.x = Math.PI / 2;
-      cyl(hub, 0.22, 0.22, 0.39, 0, -0.195, 0, cream, 10).rotation.x = Math.PI / 2;
-      box(hub, 0.88, 0.08, 0.08, 0, -0.04, 0.2, roof);
-      batchSolids(hub, [cream, iron, roof]);
-    }
   }
+  const hub = new THREE.Group();
+  cyl(hub, 0.59, 0.59, 0.35, 0, -0.175, 0, iron, 12).rotation.x = Math.PI / 2;
+  cyl(hub, 0.22, 0.22, 0.39, 0, -0.195, 0, cream, 10).rotation.x = Math.PI / 2;
+  box(hub, 0.88, 0.08, 0.08, 0, -0.04, 0.2, roof);
+  const wheel = batchSolids(hub, [cream, iron, roof]).children.find(o => o instanceof THREE.Mesh)!;
+  const wheels = new THREE.InstancedMesh(wheel.geometry, wheel.material, axles.length);
+  wheels.name = 'roof-bogies';
+  wheels.castShadow = wheels.receiveShadow = true;
+  if (!atMarket) wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  rollCoachWheels(wheels, new THREE.Matrix4());
+  car.add(wheels);
   for (let i = 0; i < 7; i++) {
     if (atMarket && i === 3) continue;
     const x = 2.31 * (i - 3), h = 3.14 + (i * 4 % 5) * 0.12;

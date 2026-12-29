@@ -1,4 +1,5 @@
 import type { Cast } from '../rules/monster';
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Bystander, Chapter, Director } from './director';
 import { atStove, SANJAY } from './high-road';
 import { KAVI, LUZ } from './market';
@@ -100,10 +101,18 @@ async function overTheBeam(d: Director, crew: Bystander[], last: boolean) {
   await d.crowd([...crew, ...walkers.map((rider, i) => ({
     ...here(rider, 'walker-' + (i + 1), 13 + i, 12, 6, 12), lift: 0.13, holding: last ? { off: 'lit-phone' } : { main: 'lit-phone' },
   }))]);
-  await d.look({ x: last ? 8 : 11, y: 12.05 }, last ? 0.4 : 0.51);
-  await d.showObject(last ? 'roof-last' : 'roof-walkers', true);
-  await d.say(null, last ? 'The last walker steps off the beam. May Flowers keeps the end of the plank lit for a few seconds longer, just in case.'
-    : 'A florist stops halfway. The man behind him waits. One light, then another. He counts the planks out loud and starts again.');
+  if (last) {
+    await d.look({ x: 8, y: 12.05 }, 0.4);
+    await d.showObject('roof-last', true);
+    await d.say(null, 'The last walker steps off the beam. May Flowers keeps the end of the plank lit for a few seconds longer, just in case.');
+  } else {
+    const crossing = { x: 9.68, y: 9.7 };
+    await d.look(crossing, 0.88, { line: 1, at: crossing, wide: 0.88 });
+    await d.showObject('roof-walkers', true);
+    await d.say(KAVI, 'See the little white lights? Half the train’s walking across on that beam. They’re lighting the way with their phones.');
+    await d.look({ x: 11, y: 12.05 }, 0.51);
+    await d.say(null, 'A florist stops halfway. The man behind him waits. “One plank,” the florist says. “Two planks.” On three, he takes another step.');
+  }
 }
 
 async function callTheKitchen(d: Director, w: World, crew: Bystander[]) {
@@ -116,9 +125,9 @@ async function callTheKitchen(d: Director, w: World, crew: Bystander[]) {
   await d.showObject('stove-empty', true);
   await d.look({ x: 16.24, y: 7.02 }, 0.52);
   await d.showObject('roof-cooks', true);
-  await d.say(null, 'A line of people in white aprons comes running over the roof with ladles, cleavers, and one enormous frying pan. The collectors scatter.');
-  await d.say(SANJAY, w.has('lunch-hot') ? 'Three bells. I knew you’d be trouble.' : w.has('lunch-mild') ? 'The mild one gets to carry my pan. Where’s the fourth brake?' : 'Which one of these have I got to push?');
-  await d.say(KAVI, 'The green one, your side. Put the pan down. You’ll want both hands.');
+  await d.say(null, 'The kitchen comes running. A ladle, a cleaver and one enormous frying pan. The collectors scatter.');
+  await d.say({ ...SANJAY, to: KAVI }, w.has('lunch-hot') ? 'Three bells and you get the whole kitchen. Which brake, Kav?' : w.has('lunch-mild') ? 'The mild one gets to carry my pan. Where’s the fourth brake?' : 'Which one of these have I got to push?');
+  await d.say({ ...KAVI, to: SANJAY }, 'The empty one by the railing. Put the pan down, Sanjay. You’ll want both hands.');
   w.flag('market-crew');
 }
 
@@ -130,25 +139,28 @@ async function above(d: Director, w: World) {
   await d.crowd(staff);
   if (w.has('green-bench-gone')) await d.showObject('roof-bench', true);
   if (w.has('light-rail')) await d.showObject('plank-walk', true);
-  await d.look({ x: 9, y: 7 }, 1.03);
-  await d.say(null, 'The test trolley’s back in the middle, holding the two beams steady. Kavi has his eyes shut. The rail under his boots is singing.');
-  await d.say(KAVI, w.has('light-rail') ? 'First group’s on the beam. See the little white lights? They’re using their phones.'
-    : 'Four brakes. Three people to work them. I knew I’d forgotten something.');
+  await d.look({ x: 9.63, y: 7.92 }, 0.85);
+  await d.say(null, 'The test trolley holds the two beams steady. Kavi’s got both hands on the west brake. The rail under his boots is singing.');
   if (w.has('light-rail')) {
     await overTheBeam(d, staff, false);
     await d.crowd(staff);
+  } else {
+    await d.look({ x: 7.5, y: 7.5 }, 0.5);
+    await d.say(KAVI, 'Four brakes. Three people to work them. I knew I’d forgotten something.');
   }
-  await d.meet(crossingGuards);
-  await d.say(SYLVIE, 'Toll collectors on the east roof. They’ll take the front wheels off for the steel if we let them.');
-  await d.look({ x: 15.92, y: 7.04 }, 0.77);
+  await d.meet(crossingGuards.map(guard => ({ ...guard, facing: { x: 15, y: 9 } })));
+  await d.look({ x: 9.5, y: 9.5 }, 0.51);
+  await d.say(SYLVIE, 'Toll collectors on the east roof. They’ll strip the wheels off our trolley for scrap if we let them.');
+  await d.look({ x: 15.93, y: 7.12 }, 0.4);
   await d.say(null, 'One collector is counting the wheels. The other has brought a wrench.');
-  const hold = await d.choose(KAVI, 'I can’t leave this handle. Help me out here.', [
-    ...only(w.has('brake-crew'), { id: 'paint', text: 'Show Kavi the paint. “Give me the fourth brake.”', why: 'You qualified on the trolley' }),
-    ...only(w.has('far-phone'), { id: 'brother', text: 'Call your brother. Get everyone in the market up here.' }),
-    ...only(w.has('shift-laundry'), { id: 'flat', text: 'Offer the collectors work guarding the new flats.' }),
-    { id: 'union', text: 'Promise them a share of the fares.', check: { skill: 'diplomacy', dc: 22 } },
-    { id: 'shield', text: 'I’ll keep them off you.', why: 'Protect Kavi for four rounds' },
-    ...only(w.tale.silver >= 14, { id: 'toll', text: 'Pay for everyone to cross.', why: '14 silver' }),
+  await d.look({ x: 7.5, y: 7.5 }, 0.6);
+  const hold = await d.choose(KAVI, 'Can you stop them? I can’t let go.', [
+    ...only(w.has('brake-crew'), { id: 'paint', text: '“Give me the fourth brake.”', why: 'Show your green stripe' }),
+    ...only(w.has('far-phone'), { id: 'brother', text: 'Call Sanjay’s kitchen.' }),
+    ...only(w.has('shift-laundry'), { id: 'flat', text: 'Hire them to guard the flats.' }),
+    { id: 'union', text: 'Share the fares.', check: { skill: 'diplomacy', dc: 22 } },
+    { id: 'shield', text: 'Fight · Guard Kavi for 4 rounds.' },
+    ...only(w.tale.silver >= 14, { id: 'toll', text: 'Pay the toll for 14 silver.' }),
   ]);
   await d.meet([]);
   if (hold.id === 'shield' || hold.passed === false) {
@@ -182,26 +194,33 @@ async function above(d: Director, w: World) {
     await callTheKitchen(d, w, crew);
     staff = [...crew, here(SANJAY, 'sanjay', 14, 9, 13, 9)];
     await d.crowd(staff);
-  } else if (hold.id === 'toll') {
-    w.earn(-14);
-    await d.say(null, 'You get fourteen receipts. Kavi spikes them on the handle and lets the wind take them.');
   } else {
-    w.flag('toll-jobs');
-    await d.say(null, 'Someone on the other side raises a thumb. Then an entire crew sets down its tools and comes over to help.');
+    staff = [...staff, here({ name: 'Railbreaker', look: MONSTER_LOOKS.orc! }, 'railbreaker', 14, 9, 13, 9)];
+    await d.crowd(staff);
+    await d.look({ x: 13.93, y: 9.14 }, 0.41);
+    if (hold.id === 'toll') {
+      w.earn(-14);
+      await d.say(null, 'You get a man on the fourth brake and fourteen little receipts. Kavi lets the wind take the receipts.');
+    } else {
+      w.flag('toll-jobs');
+      await d.say(null, hold.id === 'flat' ? '“Night work?” The man with the wrench grins. “I can do nights.” He takes the empty brake.'
+        : 'The collectors shake on it. One takes the fourth brake. The other starts counting passengers.');
+    }
   }
   if (hold.id !== 'paint') await d.showObject('roof-brakes', true);
-  await d.look({ x: 11, y: 4.2 }, 0.86);
+  await d.look({ x: 10.08, y: 3.64 }, 0.41);
   await d.showObject('roof-passengers', true);
-  await d.say(null, 'A child in the first car presses both hands up against the glass. A moment later, another. Hundreds of little hands. The whole train goes by like that.');
+  await d.say(null, 'A child in the first car presses both hands to the glass. In the next window, another pair. The whole train goes by like that.');
   await d.showObject('roof-passengers', false);
   if (w.has('light-rail')) {
     await overTheBeam(d, staff, true);
     w.flag('walkers-across');
     await d.crowd(staff);
-    await d.say(SYLVIE, 'That’s everybody. You can ease off now, Kav.');
+    await d.look({ x: 9.5, y: 9.5 }, 0.54);
+    await d.say({ ...SYLVIE, to: KAVI }, 'That’s everybody. You can ease off now, Kav.');
   }
-  await d.look({ x: 8.5, y: 8 }, 0.91);
-  await d.say(KAVI, 'Give me a minute. I think I’m going to look down.');
+  await d.look({ x: 7.5, y: 7.5 }, 0.44);
+  await d.say({ ...KAVI, to: SYLVIE }, w.has('high-rail') ? 'Give me a minute. I’m going to look down again.' : 'Give me a minute. I think I’m going to look down.');
   w.did('The train crossed above the street. Every brake held.');
 }
 
