@@ -6,6 +6,7 @@ import { SeededRng } from '../../src/rules/core';
 import { CLASSES } from '../../src/rules/data/options';
 import { fit, spawnGroup, type Challenge } from '../../src/rules/monster';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
+import type { DefeatChoice } from '../../src/story/director';
 import { suggest } from '../../src/story/outfit';
 import { equip } from '../../src/story/pack';
 import { newTale, World } from '../../src/story/world';
@@ -118,9 +119,11 @@ export interface Observation {
   seed: number;
   attempt: number;
   result: ReturnType<typeof playTrial>;
+  yieldTo?: DefeatChoice;
 }
 
 export class Stranded extends Error {}
+const attempts = 5;
 
 /** Run real encounters with the party the reader recruited and the choices it
  * made so far. Start at the scene's marks, without the player's free-roam moves.
@@ -129,12 +132,14 @@ export function travellingParty(seed: number, observe: (trial: Observation) => v
   const rng = new SeededRng(seed);
   return (fight, world, luck, defeat) => {
     const party = storyCrew(journeyOutfit(world, mode), luck);
-    for (let falls = 0; falls < 5; falls++) {
+    for (let falls = 0; falls < attempts; falls++) {
       const roll = Math.floor(rng.next() * 2 ** 31);
       const result = playTrial(seatTrial(fight, party, roll, 'normal'));
-      observe({ fight, seed: roll, attempt: falls + 1, result });
+      const attempt = falls + 1;
+      const yieldTo = !result.win && (defeat === 'let-go' || attempt === attempts) ? defeat : undefined;
+      observe({ fight, seed: roll, attempt, result, yieldTo });
       if (result.win) return storyVictory(world, result.timeline, fight.chapter, falls, defeat);
-      if (defeat === 'let-go') return { yielded: true, falls: 1, fallen: [], living: 0, defeated: 0 };
+      if (yieldTo) return { yielded: true, falls: attempt, fallen: [], living: 0 };
     }
     throw new Stranded('Lost five times at ' + fight.chapter);
   };
@@ -142,10 +147,12 @@ export function travellingParty(seed: number, observe: (trial: Observation) => v
 
 async function journeys(runs: number, match: string, mode: JourneyMode) {
   let stranded = 0;
+  const concessions = new Map<DefeatChoice, number>();
   console.log(['story', 'level', 'scene', 'foe', 'goal', 'size', 'hero', 'boons', 'attempt', 'win', 'knockdowns', 'rounds', 'actions', 'hp%', 'battle'].join('\t'));
   for (let i = 0; i < runs; i++) {
     const seed = i * 17 + 6;
-    const play = travellingParty(seed, ({ fight: f, seed: roll, attempt, result }) => {
+    const play = travellingParty(seed, ({ fight: f, seed: roll, attempt, result, yieldTo }) => {
+      if (yieldTo) concessions.set(yieldTo, (concessions.get(yieldTo) ?? 0) + 1);
       if (!f.scene.includes(match)) return;
       const { heroes, plan } = result.timeline;
       const hp = Math.round(100 * heroes.reduce((n, c) => n + c.hp, 0) / heroes.reduce((n, c) => n + c.maxHp, 0));
@@ -161,5 +168,6 @@ async function journeys(runs: number, match: string, mode: JourneyMode) {
       stranded++;
     }
   }
+  for (const [choice, count] of concessions) console.error(choice + ' chosen after defeat ' + count + (count === 1 ? ' time.' : ' times.'));
   console.error(runs - stranded + ' of ' + runs + ' complete. ' + stranded + ' stopped after five defeats.');
 }

@@ -89,7 +89,7 @@ Saves live in this browser at this address. Use **Settings → Download a copy**
 | `npm run deploy:cloud` | Manually build and publish to the signed-in Cloudflare account |
 | `npm run preview` | Serve the built game and relay on port 5181 |
 | `npm test` | Run the rules, simulation, save and relay tests |
-| `npm run balance -- 24 "" journeys` | Play 24 seeded campaigns with automatic decisions. Each fight starts on the scene’s starting squares. A run stops after five defeats in one fight. To fill empty gear slots before each fight, replace `journeys` with `geared` for oldest finds first, `newest` for the latest drops, or `outfit` for the suggestions from Share out finds. |
+| `npm run balance -- 24 "" journeys` | Play 24 seeded campaigns with automatic decisions. Each fight starts on the scene’s starting squares. After five defeats the party accepts a story alternative if available. Otherwise the run stops. They always let former companions go after losing to them. The report counts these concessions as losses. To fill empty gear slots before each fight, replace `journeys` with `geared` for oldest finds first, `newest` for the latest drops, or `outfit` for the suggestions from Share out finds. |
 | `npm run balance -- 24` | Simulate fights from all four acts at four party sizes. Only the full journeys include fights against former companions. Add a scene ID and `classes` or `difficulty` to focus a run, e.g. `npm run balance -- 60 plover classes` |
 | `npm run test:tools` | Check asset downloads and release safeguards |
 | `npm run e2e` | Build and play the game in Google Chrome |

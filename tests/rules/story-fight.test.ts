@@ -160,3 +160,17 @@ test('Denise can win the platform and remember it when she asks for help three w
   expect(trip.lines.join(' ')).toContain('He saw you put your hands up');
   expect((await play(0.15)).tale).toEqual(trip.tale);
 });
+
+test('a bard and a wizard can lose all five attempts against Denise and still play through level ten', async () => {
+  const outcomes: string[] = [];
+  const play = travellingParty(176, ({ fight, result, yieldTo }) => {
+    if (fight.chapter === 'last-train' && fight.foes[0]?.name === 'Denise Okafor') outcomes.push(result.win ? 'win' : yieldTo ?? 'loss');
+  });
+  const trip = await read(176, { fullCampaign: true, play, quit: 0.11 });
+  expect(outcomes).toEqual(['loss', 'loss', 'loss', 'loss', 'stand-down']);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['denise-held', 'first-arrival']));
+  expect(trip.tale.flags).not.toContain('platform-blood');
+  expect(trip.tale.slain).not.toContain('denise');
+  expect(trip.tale.level).toBe(10);
+});
