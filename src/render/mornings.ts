@@ -66,10 +66,27 @@ function picture(g: Ink, art: SleeveArt) {
       circle(g, 37, 19, 15, gold);
       g.restore();
     }
-  } else if (art === 'spent') {
-    g.strokeStyle = '#85412180'; g.lineWidth = 17;
-    pen('M263 335 A159 147 0 1 0 345 222');
-    for (const [x, y, r] of [[219, 272, 20], [263, 211, 7], [559, 516, 6], [579, 485, 15]] as const) circle(g, x, y, r, '#8943308a');
+  } else if (art.startsWith('spent-')) {
+    if (art === 'spent-cup') {
+      g.strokeStyle = '#85412180'; g.lineWidth = 17;
+      pen('M263 335 A159 147 0 1 0 345 222');
+      for (const [x, y, r] of [[219, 272, 20], [263, 211, 7], [559, 516, 6], [579, 485, 15]] as const) circle(g, x, y, r, '#8943308a');
+    } else if (art === 'spent-map') {
+      for (const x of [268, 533]) {
+        g.strokeStyle = '#79431e66'; pen('M' + x + ' 25 v600');
+        g.strokeStyle = '#fffada'; pen('M' + (x + 10) + ' 25 v600');
+      }
+      g.strokeStyle = '#39505b77'; g.lineWidth = 8; g.setLineDash([14, 18]);
+      pen('M111 242 H275 V146 H554 V525 H693'); g.setLineDash([]);
+    } else {
+      g.save(); g.translate(572, 286); g.rotate(-0.17); g.scale(-1, 1);
+      text(g, 'FINAL', 0, -68, 63, '#26333b80');
+      text(g, '4 – 3', 0, 13, 76, '#26333b77');
+      g.strokeStyle = '#26333b44'; g.lineWidth = 9;
+      for (let i = 0; i < 7; i++) pen('M-84 ' + (61 + i * 33) + ' h161');
+      g.restore();
+    }
+    g.lineWidth = 14;
     g.translate(400, 378); g.rotate(-0.18); g.strokeStyle = red;
     g.strokeRect(-187, -66, 374, 132);
     text(g, 'USED', 0, 36, 101, red);
@@ -95,7 +112,7 @@ function picture(g: Ink, art: SleeveArt) {
 }
 
 function cover(g: Ink, art: SleeveArt) {
-  const song = art === 'breakfast', used = art === 'spent', blue = art === 'whistle' || art === 'waltz';
+  const song = art === 'breakfast', used = art.startsWith('spent-'), blue = art === 'whistle' || art === 'waltz';
   g.fillStyle = blue ? '#226699' : song ? red : '#dbaf72'; g.fillRect(0, 0, 800, 800);
   g.fillStyle = cream; g.fillRect(22, 22, 756, 756);
   circle(g, 400, 355, 274, blue ? '#96dcf4' : song ? gold : '#f3d7a5');

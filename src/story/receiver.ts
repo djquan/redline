@@ -2,6 +2,7 @@ import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { reflection } from './long-distance';
+import { lostMorning } from './mornings';
 import { here } from './number-six';
 import { chorus, only } from './people';
 import { FOURTH_ACT } from './school';
@@ -71,13 +72,17 @@ async function call(d: Director, w: World, em: Required<Speaker>) {
     await d.say(operator, 'For two lines we require evidence of two separate callers. Please speak after the tone.');
     await d.say(em, 'I’ll tell it about the time I got lost. You do the same.');
     await d.cue('ringback');
-    const story = await d.choose(null, 'Once, when you were little, you lost your way in a wood.', [
+    const lost = lostMorning(w.tale);
+    const story = await d.choose(null, 'The red light comes on. Where did you lose your way?', [
       { id: 'lost-wood', text: 'Talk about the dog that walked you home.' },
-      { id: 'lost-town', text: 'Talk about the first time you saw the city.' },
+      { id: 'lost-town', text: lost ? 'Try to tell Em about the morning you sold.' : 'Talk about the first time you saw the city.' },
       { id: 'lost-train', text: 'Tell the story of the eight forty-seven.' },
     ]);
     w.flag(story.id);
-    await d.say(null, story.id === 'lost-wood' ? 'You get as far as the old yellow dog before you hear what Em is saying.'
+    if (story.id === 'lost-town' && lost) {
+      await d.look({ x: 10, y: 3 }, 0.7, { acting: { sleeve: `spent-${lost.picture}` } });
+      await d.say(null, lost.trace);
+    } else await d.say(null, story.id === 'lost-wood' ? 'You’re little again, in a wood at dusk. Halfway through telling Em how the old yellow dog found you, you hear their voice.'
       : story.id === 'lost-town' ? 'You describe the red brick and all those wonderful signs. Through the glass Em is pointing at a door.'
       : 'You begin at Thornwood. Until Em starts speaking you’d forgotten the sound your boots made on the stairs.');
     await d.say(em, 'I was on a platform. There was a girl in a yellow coat. I held the door for her and by the time I got my foot out I was on my own.');

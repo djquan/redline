@@ -20485,3 +20485,25 @@ for (const key of [true, false]) test('Four fares make a map · ' + (key ? 'bras
   await expect(page.locator('.speaker-name')).toHaveText('Ada Bell');
   expect(await sheet('plover-street-map')).toBe(false);
 });
+
+test('The Receiver hears what the furnace left behind', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 390 });
+  await openStory(page, 'receiver', tale(['grukka'], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['saw-em', 'called-zero', 'heard-blue', 'morning-map', 'orange-forgot']) w.flag(f);
+  }), 84);
+  await reach(page, '[data-choice=ask-message]');
+  await reach(page, '[data-choice=say-truth]');
+  await reach(page, '[data-choice=twin-rule]');
+  await reach(page, '.dialogue:has-text("the time I got lost") .next');
+  await expect(page.locator('[data-choice=lost-town]')).toContainText('morning you sold');
+  await page.locator('[data-choice=lost-town]').tap();
+  await expect(page.locator('.dialogue')).toContainText('fold in the paper');
+  await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('fold in the paper');
+  await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
+  await reach(page, '.dialogue:has-text("Separate callers confirmed") .next');
+  await expect(page.locator('.dialogue')).toContainText('great horns');
+});

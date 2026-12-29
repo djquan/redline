@@ -39,3 +39,19 @@ test('Vera can trace the heat but the player still has the only sleeve', async (
   expect(trip.lines.join(' ')).toContain('six minutes of hot water');
   expect(cityPapers(trip.tale).find(i => i.name === 'Empty record sleeve')?.text).toContain('blank');
 });
+
+test.each([
+  ['morning-cup', 'ring of coffee'], ['morning-map', 'fold in the paper'], ['morning-seat', 'spot of newsprint'],
+])('the Receiver hears the hole in the story before Em draws on side B · %s', async (morning, clue) => {
+  const trip = await read(68, {
+    fullCampaign: true, through: 'birthday', quit: 0.13,
+    lean: pick('orange', 'memory', morning, 'twin-line', 'listen-one', 'say-truth', 'twin-rule', 'lost-town'),
+    visit: ids => ['call-blue', 'talk-em', 'party-sleeve', 'party-cake'].find(id => ids.includes(id)),
+  });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining([morning, 'lost-town', 'proved-two', 'side-b']));
+  const lines = trip.lines.join(' ');
+  expect(lines).toContain(clue);
+  expect(lines).not.toContain('You describe the red brick');
+  expect(lines).toContain('You don’t get your first morning back');
+});
