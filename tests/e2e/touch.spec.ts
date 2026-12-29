@@ -21610,6 +21610,31 @@ for (const [talent, words] of [
   await reach(page, '.dialogue:has-text("brass foot") .next');
   await expect(page.locator('[data-choice^=post-]')).toHaveCount(9);
   await expect(page.locator('[data-choice=post-pay]')).toHaveCount(0);
+  if (talent === 'priority-mail') {
+    const panel = page.locator('.dialogue');
+    const jump = panel.getByRole('button', { name: 'Show 9 choices' });
+    const columns = () => panel.evaluate(root => {
+      const [a, b] = [...root.querySelectorAll('[data-choice]')].map(el => el.getBoundingClientRect());
+      const frame = root.getBoundingClientRect();
+      return { firstRow: a!.top === b!.top && a!.right < b!.left, unfaded: a!.bottom < frame.bottom - 18,
+        fits: root.scrollWidth <= root.clientWidth + 1 };
+    });
+    await expect(jump).toBeVisible();
+    await expect.poll(columns).toEqual({ firstRow: true, unfaded: true, fits: true });
+    await jump.tap();
+    await expect(panel.locator('[data-choice=post-priority-mail]')).toBeFocused();
+    await expect(panel.locator('[data-choice=post-pile-driver]')).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 359, height: 731 });
+    await expect.poll(async () => (await columns()).firstRow).toBe(false);
+    const last = panel.locator('[data-choice=post-wait]');
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: .99 });
+    await last.tap();
+    await page.setViewportSize({ width: 731, height: 359 });
+    await reach(page, '.marker:has-text("Jammed scales")');
+    await reach(page, '.dialogue:has-text("brass foot") .next');
+    await expect.poll(columns).toEqual({ firstRow: true, unfaded: true, fits: true });
+  }
   await page.locator('[data-choice=post-' + talent + ']').tap();
   await expect(page.locator('.dialogue')).toContainText(words!);
   await expect.poll(() => readableInsert(page, 'bike-envelope')).toBe(true);
