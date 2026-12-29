@@ -114,9 +114,10 @@ async function explore(d: Director, w: World) {
       } else await d.say(null, 'Half a dozen little dents in the wall where someone has tried to hit the bell with a piece of chalk.');
     } else {
       w.flag('clock-checked');
-      await d.look({ x: 14, y: 0.4 }, 0.48);
+      await d.look({ x: 14, y: 0.4 }, 0.48, w.has('clock-read') ? { acting: 'reversed-roll' } : undefined);
       await d.say(null, w.has('clock-read') ? 'Ten past ten. Just like the clock in the Bells’ kitchen. Here the names are coming out in reverse.' : 'Thursday. Ten past ten. The second hand quivers at the top of the dial.');
       if (w.has('carry-ilyrene')) {
+        if (w.has('clock-read')) await d.look({ x: 14, y: 0.4 }, 0.48);
         await d.showObject('fast-mirror', true);
         await d.say(null, 'An hour from now it will still be ten past ten. Your reflection is a little out of breath. It has a brass key between its teeth.');
         await deliver(d, w, 'ilyrene', 'Ilyrene’s mirror caught a glimpse of a brass key, an hour ahead.', 'I distinctly remember saying not to tell me.');

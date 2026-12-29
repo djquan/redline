@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { BagLocation } from '../story/director';
 import type { Actor } from './actor';
+import { closeup } from './closeup';
+import { backwardFive, marks } from './height-marks';
 import { highCoach } from './high-road';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
@@ -84,7 +86,12 @@ function satchel() {
   box(g, 0.99, 0.64, 0.38, 0, -0.79, 0, blue);
   box(g, 1.019, 0.09, 0.42, 0, -0.797, 0, trim);
   box(g, 1.026, 0.31, 0.46, 0, -0.44, 0, flap);
-  box(g, 0.49, 0.081, 0.099, 0, -0.044, 0, trim);
+  box(g, 0.49, 0.135, 0.099, 0, -0.065, 0, trim);
+  box(g, 0.36, 0.12, 0.116, 0, -0.06, 0, tape);
+  const five = backwardFive();
+  five.scale.setScalar(0.41);
+  five.position.set(-0.057, 0, 0.065);
+  g.add(five);
   for (const s of [-1, 1]) {
     box(g, 0.08, 0.18, 0.102, s * 0.22, -0.18, 0, trim);
     box(g, 0.109, 0.54, 0.033, s * 0.342, -0.689, 0.24, trim);
@@ -95,6 +102,21 @@ function satchel() {
   cyl(g, 0.064, 0.064, 0.1, 0.23, -0.14, 0, buckle, 8);
   g.rotation.y = 0.68;
   return batchSolids(g, [blue, flap, trim, tape, buckle]);
+}
+
+export function matchingFives() {
+  const detail = new THREE.Group(), bag = satchel(), sheet = marks('height-rubbing');
+  detail.name = 'matching-fives';
+  detail.add(bag, sheet);
+  bag.position.set(0.44, 1.07, 0);
+  bag.rotation.set(0.12, -0.11, 0.04);
+  bag.scale.setScalar(2.92);
+  sheet.scale.set(1.38, 1.13, 1);
+  return closeup(detail, true, (_, lift) => {
+    sheet.position.set(-1.72 + 0.18 * lift, -2.3 + 0.41 * lift, 0.87);
+    sheet.rotation.z = -0.06 - 0.19 * (1 - lift);
+    detail.rotation.x = -0.53 * (1 - lift);
+  });
 }
 
 export function schoolBag(set: THREE.Group, cast: Company) {

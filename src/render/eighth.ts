@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { marks } from './height-marks';
 import { anchovy } from './plover';
 import { box, glow, mat, sign } from './solids';
 import { swatch } from './wardrobe';
@@ -13,18 +14,6 @@ export function boards(name: string, count: number) {
     for (const edge of [1, -1]) round(ink, 0.028, 0.026, 0.015, x, 0.115, z + edge * 1.02);
     panel('#73b78a', 0.037, 0.008, 0.79, x + 0.103, 0.113, z + 0.29, 0);
   }
-  return finish();
-}
-
-export function marks(name: string) {
-  const { panel, finish } = swatch(name);
-  panel(wood, 0.42, 3.42, 0.11, 0, 1.71, 0);
-  panel('#f5c57d', 0.33, 3.3, 0.09, 0, 1.7, 0.029);
-  for (const [i, y] of [0.94, 1.53, 1.78, 2.04, 2.34, 2.51, 2.82].entries()) {
-    panel(ink, 0.254, 0.045, 0.03, -0.038, y, 0.096, Math.sin(i * 2.7) * 0.072);
-    panel(i === 0 ? ink : '#c13522', 0.05, 0.13, 0.023, 0.106, y + 0.069, 0.096, 0.39);
-  }
-  if (name === 'six-strip') panel(blue, 0.28, 0.059, 0.05, 0.035, 2.895, 0.087, -0.05);
   return finish();
 }
 

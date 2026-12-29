@@ -15388,13 +15388,25 @@ test('bring Ada home, open the trunk and give a companion the doorstop on a narr
   await pick('pip');
   await reach(page, '.marker:has-text("Read the height marks")');
   await expect(page.locator('.dialogue')).toContainText('rubbing');
+  const kitchenDetail = (name: string) => page.evaluate(id => !!window.redline.stage.world.getObjectByName(id)?.visible, name);
+  await expect.poll(() => kitchenDetail('backward-five')).toBe(true);
+  expect(await kitchenDetail('height-rubbing')).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('rubbing');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')?.rotation.x)).toBeLessThan(-1);
+  expect(await kitchenDetail('height-rubbing')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('his shoes off too');
+  expect(await kitchenDetail('height-rubbing')).toBe(false);
+  expect(await kitchenDetail('anchovy')).toBe(true);
+  expect(await kitchenDetail('adas-shoes')).toBe(true);
   await reach(page, '.marker:has-text("Check the clock")');
   await expect(page.locator('.dialogue')).toContainText('ten past ten');
+  await expect.poll(() => readableInsert(page, 'clock-roll')).toBe(true);
+  expect(await kitchenDetail('anchovy')).toBe(false);
   await reach(page, '.marker:has-text("Sit with Sylvie")');
+  expect(await kitchenDetail('clock-roll')).toBe(false);
   await pick('count');
   await expect(page.locator('.dialogue')).toContainText('Unclaimed');
   await reach(page, '.dialogue:has-text("potatoes") .next');
@@ -15670,7 +15682,7 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   await openStory(page, 'school', tale(['pip', 'maren', 'ilyrene'], w => {
     w.tale.level = 8;
     w.end('seated');
-    for (const f of ['carry-pip', 'carry-maren', 'carry-ilyrene', 'margin-boats']) w.flag(f);
+    for (const f of ['carry-pip', 'carry-maren', 'carry-ilyrene', 'margin-boats', 'clock-read']) w.flag(f);
   }), 52, { reduceMotion: true });
   const items = () => page.evaluate(() => ['inside-handle', 'bell-extension', 'fast-mirror'].map(n => window.redline.stage.world.getObjectByName(n)?.visible));
   await reach(page, '[data-choice=truth]');
@@ -15681,7 +15693,11 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   await expect(page.locator('.dialogue')).toContainText('extra rope');
   expect(await items()).toEqual([true, true, false]);
   await reach(page, '.marker:has-text("Test the mirror")');
+  await expect(page.locator('.dialogue')).toContainText('coming out in reverse');
+  const reversed = () => readableInsert(page, 'reversed-roll');
+  await expect.poll(reversed).toBe(true);
   await reach(page, '.dialogue:has-text("brass key") .next');
+  expect(await reversed()).toBe(false);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('not to tell me');
@@ -19711,6 +19727,35 @@ test('the porter keeps the case upright for May before the school run', async ({
     });
   })).toBe(true);
   await reach(page, '[data-choice=pairs]');
+});
+
+for (const width of [344, 740]) test('the backward five on the school bag matches Ada’s rubbing at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 344 ? 585 : 360 });
+  await openStory(page, 'rescue', tale(['pip', 'maren', 'grukka'], w => {
+    w.end('forward'); w.tale.level = 7;
+    for (const id of ['city-divide', 'measured', 'shift-exchange']) w.flag(id);
+  }), 7, { reduceMotion: width === 344, largeText: true, pace: 3 });
+  await reach(page, '[data-choice=chalk]');
+  await expect(page.locator('.dialogue')).toContainText('same backward five');
+  const match = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const detail = stage.world.getObjectByName('matching-fives');
+    if (!detail) return false;
+    const marks = detail.getObjectsByProperty('name', 'backward-five');
+    return marks.length === 2 && marks.every(mark => {
+      const point = stage.project(mark.getWorldPosition(mark.position.clone()));
+      return document.elementFromPoint(point.x, point.y) === stage.renderer.domElement;
+    });
+  });
+  await expect.poll(match).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(match).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('my school bag');
+  expect(await match()).toBe(false);
+  await reach(page, '.dialogue:has-text("thirty of us") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('bag-home');
 });
 
 for (const radio of [true, false]) test('the market lift brings May, a crowd and a school bag to ' + (radio ? 'Sylvie' : 'Luz'), async ({ page }) => {

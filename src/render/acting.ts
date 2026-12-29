@@ -28,6 +28,7 @@ import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep } from './relief';
+import { kitchenClue } from './kitchen-clue';
 import { atWindow, emberhands, farewell, homecoming, okafors, reeds } from './reunion';
 import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
@@ -375,6 +376,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'height-rubbing': case 'cat-shoes': case 'clock-roll': case 'reversed-roll':
+      return kitchenClue(shot, at, cast, set);
     case 'fetch-boy': case 'fetch-roll': case 'fetch-bluff': case 'fetch-pear':
       return player && playFetch(shot, at, cast, player.actor, set);
     case 'on-three': {

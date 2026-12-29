@@ -224,12 +224,17 @@ async function lostProperty(d: Director, w: World) {
     w.flag('bag-waiting');
     await d.say(LUZ, 'I’ll take the first watch. That way if somebody comes back for it I can tell them what happened to the rest.');
   } else {
+    if (bag.id === 'chalk') {
+      await d.showObject('schoolbag-sylvie', true);
+      await d.look({ x: 10.1, y: 7.72 }, 0.55, { acting: 'matching-fives' });
+    }
     await d.say(null, bag.id === 'roll' ? '“S. B.,” Luz calls into the phone. The initials come back from eight cars. A hand goes up right beside you.'
       : bag.id === 'chalk' ? 'The same backward five as the one beside Ada’s height mark. Sylvie runs a finger over the pencil grooves.'
       : 'You get as far as “S. B.” and someone in the front row says, “Can I see that?”');
-    await d.showObject('schoolbag-sylvie', true);
+    if (bag.id !== 'chalk') await d.showObject('schoolbag-sylvie', true);
     w.flag('bag-home');
-    await d.say(SYLVIE, 'It’s got my name on it. In my handwriting. This is my school bag.');
+    await d.say(SYLVIE, bag.id === 'chalk' ? 'I gave Ada such a hard time about her fives. Look at mine. This is my school bag.'
+      : 'It’s got my name on it. In my handwriting. This is my school bag.');
     await d.say(null, 'Inside, a pot of glue, a biscuit wrapped in wax paper, a little locked tin and a permission slip for a school trip to First Station. The date is tomorrow.');
   }
   await d.say(FLOWERS, 'Promise me the ones on your list won’t have to wait another sixty years.');

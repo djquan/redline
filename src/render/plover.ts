@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { marks } from './height-marks';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** Small enough to go through the flap. White toes and a clipped left ear. */
@@ -106,7 +107,10 @@ export function bellRooms() {
       box(side, 0.73, 0.81, 0.12, 6.6, 0, 0.4, ink);
       box(side, 0.6, 0.7, 0.06, 6.6, 0, 0.47, green);
       box(side, 0.21, 0.21, 0.18, 7.4, 1.77, 0.43, yellow);
-      for (let i = 0; i < 8; i++) box(side, 0.27 + (i % 2) * 0.25, 0.026, 0.04, 4.76, 1.29 + i * 0.13, 0.16, ink);
+      const strip = marks('kitchen-strip');
+      strip.position.set(4.76, 0, 0.245);
+      strip.scale.set(1.22, 0.68, 1);
+      side.add(strip);
       for (const x of [15, 19]) {
         box(side, 3.5, 2.59, 0.15, x, 1.96, 0.18, pine);
         for (const dx of [-0.81, 0.81]) for (const y of [2.08, 3.34]) box(side, 1.49, 1.05, 0.12, x + dx, y, 0.28, window);
@@ -129,6 +133,12 @@ export function bellRooms() {
   }
   for (const [r, z, m] of [[1.01, 0.13, red], [0.84, 0.26, trim]] as const)
     cyl(g, r, r, 0.22, 26, 3.21, z, m, 28).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    box(g, 0.04, 0.1, 0.03, 26 + 0.74 * Math.sin(a), 3.27 + 0.74 * Math.cos(a), 0.39, ink).rotation.z = -a;
+  }
+  cyl(g, 0.077, 0.077, 0.07, 26, 3.285, 0.44, yellow, 12).rotation.x = Math.PI / 2;
+  box(g, 1.097, 0.381, 0.05, 26, 2.825, 0.396, ink);
   box(g, 0.084, 0.64, 0.05, 26.25, 3.08, 0.41, ink).rotation.z = -0.97;
   box(g, 0.08, 0.5, 0.05, 25.79, 3.1, 0.41, ink).rotation.z = 1;
   return batchSolids(g, [walls, trim, green, pine, blue, red, yellow, brown, ink]);

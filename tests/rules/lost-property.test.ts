@@ -6,7 +6,7 @@ function market(bag: string, later: string, through: string, quit: number, luck 
   const plan = ['exchange', '314', 'live', 'laundry', 'refund', 'vote', 'divide', bag, later, 'call-niles'];
   return read(52, { fullCampaign: true, through, quit, luck,
     lean: (cs, w) => w.has('market-hearing') ? plan.find(id => cs.some(c => c.id === id)) : undefined,
-    visit: ids => ['cord', 'luz-news', 'blue-wire', 'party-bag', 'party-cake'].find(id => ids.includes(id)) });
+    visit: ids => [...(bag === 'chalk' ? ['heights'] : []), 'cord', 'luz-news', 'blue-wire', 'party-bag', 'party-cake'].find(id => ids.includes(id)) });
 }
 
 test('Car Three passes the initials along and Sylvie answers from in front of the train', async () => {
@@ -15,6 +15,14 @@ test('Car Three passes the initials along and Sylvie answers from in front of th
   expect(trip.tale.flags).toEqual(expect.arrayContaining(['city-divide', 'bag-home']));
   expect(trip.lines.join(' ')).toContain('S. B.');
   expect(cityPapers(trip.tale).find(p => p.name === 'Sylvie’s school bag')?.text).toContain('First Station');
+});
+
+test('the kitchen rubbing identifies the school bag even across interrupted journeys', async () => {
+  const trip = await market('chalk', 'deliver-bag', 'rescue', 0.17);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['measured', 'city-divide', 'bag-home']));
+  expect(trip.lines.join(' ')).toContain('same backward five');
+  expect(trip.lines.join(' ')).toContain('Look at mine');
 });
 
 test('failed identification leaves a clue and the school bag for Luz', async () => {

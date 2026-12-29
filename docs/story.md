@@ -126,7 +126,9 @@ After four punches, **20. The Missing Street** reveals the map. Use the brass ke
 
 **21. Notice to Quit.** [The survey crew](../src/story/number-six.ts) is digging under Number Six. Get Ada home by the back stairs or stop the machine. If you knocked low, call the tenants together and run the emergency cable through the windows. Vera’s crew can help if you backed the strike. Pulling the machine away with the truck costs the neighborhood a moving van.
 
-**22. The Cup with Two Handles.** Have breakfast with Sylvie and her father, Niles. Look for **Loose handle** on the table. Help Ada repair the cup, then ask Sylvie how it held up at the birthday picnic. Check the clock and open the trunk for a doorstop that prevents forced movement. Make a welcome sign with Ada. The designs come from your hero and the friends you brought. Keep an eye out for that sign at the clinic and above Union Market.
+**22. The Cup with Two Handles.** Have breakfast with Sylvie and her father, Niles. Look for **Loose handle** on the table. Help Ada repair the cup, then ask Sylvie how it held up at the birthday picnic. Open the trunk for a doorstop that prevents forced movement. Make a welcome sign with Ada. The designs come from your hero and the friends you brought. Keep an eye out for that sign at the clinic and above Union Market.
+
+Before you sit down, **read the height marks** by the blue door. Compare the pencil strokes with your rubbing from the orchard. If you bring the passengers up at Union Market, you can use the same rubbing to identify a school bag. **Check the clock** to see who’s riding in Car Three. Watch for the names again in Room Nine.
 
 The people under the kitchen were riding home when their stations disappeared. They’re on a different train from the dead aboard the 8:47. The Authority can bring up all twelve cars by demolishing Plover Street. Remember whom you promise to speak for before you leave the kitchen.
 

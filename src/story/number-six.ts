@@ -226,10 +226,12 @@ export const HEAVY_CUP: Chapter = {
         await d.say(null, 'A wedge of hard green rubber. Someone has cut a little set of stairs into it with a penknife.', 'Whoever carries it can’t be pushed, even at the edge of a drop.');
       } else if (place === 'heights') {
         w.flag('measured');
+        await d.look({ x: 0, y: 9 }, 0.48, { acting: 'height-rubbing' });
         await d.say(null, 'You match up your rubbing. Every mark is exactly right, except the last. There’s a newer one, much lower down.');
-        await d.say(ADA, 'That’s Anchovy. I made him take his shoes off too.');
+        await d.say({ ...ADA, acting: 'cat-shoes' }, 'That’s Anchovy. I made him take his shoes off too.');
       } else {
         w.flag('clock-read');
+        await d.look({ x: 13, y: 0 }, 0.48, { acting: 'clock-roll' });
         await d.say(null, 'The hands are stuck at ten past ten. Behind the glass a strip of paper inches forward. It has a name on it. Then another. Then another.');
         if (w.has('orange-ledger')) await d.say(null, 'You’ve seen this make of clock at the Memory Works. It’s keeping track of a shift.');
       }
