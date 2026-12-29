@@ -7,7 +7,7 @@ import { rainHat, swatch } from './wardrobe';
 type Cast = ReadonlyMap<string, Performer>;
 const { smoothstep } = THREE.MathUtils;
 
-function tooth() {
+export function tooth() {
   const { round, oval, finish } = swatch('birdie-tooth');
   oval('#fff6d3', 0.078, 0.067, 0.064, 0, 0, 0);
   for (const side of [-1, 1]) {

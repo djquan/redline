@@ -747,11 +747,14 @@ export class Stage {
   async firstMinute(passed: boolean, animate: boolean) {
     const minute = this.set.getObjectByName('school-minute'), seconds = this.set.getObjectByName('school-second');
     if (!minute || !seconds) return;
-    await this.transition(animate && passed, 1.85, t => {
-      const progress = passed ? t : 0;
-      seconds.rotation.z = -2 * Math.PI * progress;
-      minute.rotation.z = -(10 + progress) * Math.PI / 30;
-    });
+    const shot = animate && passed ? this.perform({ dismissal: 'clock' }, 'you') : undefined;
+    try {
+      await this.transition(animate && passed, 1.85, t => {
+        const progress = passed ? t : 0;
+        seconds.rotation.z = -2 * Math.PI * progress;
+        minute.rotation.z = -(10 + progress) * Math.PI / 30;
+      });
+    } finally { shot?.dispose(); }
   }
 
   async lineClear(clear: boolean, animate: boolean) {
@@ -1242,6 +1245,8 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (typeof shot === 'object' && 'dismissal' in shot) return this.bounceLight(act, new THREE.Vector3(1.73, 1.82, 2.31));
+    if (typeof shot === 'object' && 'stepDown' in shot) return this.bounceLight(act, new THREE.Vector3(1.71, 1.84, 2.08));
     if (typeof shot === 'object' && 'salt' in shot) return this.bounceLight(act, new THREE.Vector3(2.94, 2.61, 3.17));
     if (typeof shot === 'object' && ('common' in shot || 'hill' in shot)) return this.bounceLight(act, new THREE.Vector3(1.63, 1.38, 2.14));
     if (typeof shot === 'object' && 'millYard' in shot && shot.millYard !== 'rope' && shot.millYard !== 'hook') return this.bounceLight(act, new THREE.Vector3(1.9, 2.15, 2.1));

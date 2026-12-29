@@ -17042,7 +17042,13 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
     w.end('relieved'); w.tale.level = 9;
     for (const id of ['pupil-print', 'sutter-with', 'sutter-invited', 'parks-dog', 'salt-class', 'birth-ask', 'delivered-brannoch', 'terms-open-book']) w.flag(id);
   }), 45);
+  await advanceTo(page, '.dialogue:has-text("last passenger") .next');
+  await expect.poll(() => schoolCast(page, ['mother', 'pella'])).toBe(true);
+  await expect.poll(() => hillGuide(page, 'last-passenger')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("Give us the hat") .next');
+  await expect.poll(() => schoolCast(page, ['flowers', 'nico'])).toBe(true);
   await reach(page, '.dialogue:has-text("Give us the hat") .next');
+  await expect.poll(() => hillGuide(page, 'relief-book')).toBe(true);
   const boards = await page.evaluate(() => {
     const signs: boolean[] = [];
     window.redline.stage.world.traverse(o => { if (o.name === 'home-board') signs.push(o.visible); });
@@ -17053,16 +17059,24 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   expect(await carLoad(page)).toEqual({ pears: 0, bitten: false, adults: 0, children: 0, signs: 0 });
   await reach(page, '[data-choice=out-blocks]');
   await expect.poll(() => platformTeachers(page)).toEqual([0, 1.46, 1.46]);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('brannoch-blocks'))).toBe(true);
   await reach(page, '.dialogue:has-text("Train’s still here") .next');
   await expect.poll(() => platformTeachers(page)).toEqual([0, 0, 0]);
+  await advanceTo(page, '.dialogue:has-text("my mum") .next');
+  await expect.poll(() => schoolCast(page, ['mila', 'salt'])).toBe(true);
   await reach(page, '.dialogue:has-text("You can speak now") .next');
+  await expect.poll(() => schoolCast(page, ['nico', 'driver', 'sutter'])).toBe(true);
   await reach(page, '[data-choice=slip-nico]');
   await reach(page, '.dialogue:has-text("got a name") .next');
+  await expect.poll(() => schoolCast(page, ['nico', 'shoe'])).toBe(true);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('shoe-trail'))).toBe(true);
   const clock = () => page.evaluate(() => {
     const stage = window.redline.stage;
     return { dog: stage.units.has('extra-shoe'), minute: stage.world.getObjectByName('school-minute')?.rotation.z };
   });
   expect(await clock()).toEqual({ dog: true, minute: -Math.PI / 3 });
+  await advanceTo(page, '.dialogue:has-text("clean shirt") .next');
+  await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'keene'])).toBe(true);
   await page.setViewportSize({ width: 715, height: 390 });
   await reach(page, '.dialogue:has-text("expensive sound") .next');
   await expect(page.locator('.dialogue')).toContainText('Eleven minutes', { timeout: 12_000 });
@@ -17072,6 +17086,9 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   await expect(page.locator('.dialogue')).toContainText('Eleven minutes');
   expect((await clock()).minute).toBeCloseTo(-11 * Math.PI / 30);
   expect((await clock()).dog).toBe(true);
+  await expect.poll(() => hillGuide(page, 'school-minute')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("a tooth") .next');
+  await expect.poll(() => hillGuide(page, 'birdie-tooth')).toBe(true);
   await reach(page, '[data-grow=you] [data-talent=through-service]');
   await page.locator('.growth .primary').tap();
   await expect.poll(async () => (await saved(page)).tale.level).toBe(10);

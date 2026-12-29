@@ -17,6 +17,8 @@ import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
+import { dismissal } from './dismissal';
+import { stepDown } from './step-down';
 import { atZero } from './salt';
 import { onTheHill } from './hill';
 import { onTheCommon } from './common-green';
@@ -380,6 +382,8 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('dismissal' in shot) return dismissal(at, cast, set, shot.dismissal);
+    if ('stepDown' in shot) return stepDown(at, cast, set, hero, shot.stepDown);
     if ('salt' in shot) return atZero(at, cast, set, shot.salt);
     if ('hill' in shot) return onTheHill(at, cast, set, hero, shot.hill);
     if ('common' in shot) return onTheCommon(at, cast, set, hero, shot.common);
