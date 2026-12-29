@@ -94,6 +94,9 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  if (has('rosa-map')) items.push({ icon: 'boots', name: 'Rosa’s insoles', text: has('boot-vent')
+    ? 'The drawing on the right heel showed you how to vent the steam lift. Your boot has a perfect brass circle on the sole.'
+    : 'Left boot to the coal room. Right boot home. A pedal in the floor of the steam lift lets the pressure out.' });
   const morning = lostMorning(t);
   if (morning && has('side-b')) items.push({ icon: 'dance', name: 'Side B', text: morning.note + ' Drawn by Em on the back of your empty sleeve.' });
   else if (has('orange-forgot')) items.push({ icon: 'dance', name: 'Empty record sleeve', text: 'Your first morning in Washington heated the children’s ward. The other side is still blank.' +

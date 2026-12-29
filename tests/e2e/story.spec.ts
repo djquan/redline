@@ -220,10 +220,15 @@ for (const [line, plan, after] of [
       w.tale.level = 4;
     }), 7, { reduceMotion: true, challenge: 'easy' });
     await tell(page, [...plan], async () => !!(await page.locator('.end:visible').count()));
-    if (line === 'Orange') await lightSignals(page);
-    else await playFight(page);
+    if (line === 'Orange') {
+      expect(await page.evaluate(() => [...window.redline.stage.units.keys()].some(id => id.startsWith('extra-shift-')))).toBe(false);
+      await lightSignals(page);
+    } else await playFight(page);
     await expect(page.locator('.dialogue')).toBeVisible();
     await expect(page.locator('.dialogue')).toContainText(after);
+    if (line === 'Orange') {
+      expect(await page.evaluate(() => [...window.redline.stage.units.keys()].filter(id => id.startsWith('extra-shift-')))).toHaveLength(5);
+    }
     expect((await saved(page)).trail.entries.some(e => e.k === 'fight')).toBe(true);
     await tell(page, [], async () => (await saved(page)).chapter === 'line-2');
     const t = (await saved(page)).tale;

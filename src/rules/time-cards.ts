@@ -3,7 +3,7 @@ import { rollDice } from './core';
 import { alive, isHero, type Creature } from './creature';
 import type { Encounter, Flow } from './encounter';
 
-const CREW = [
+export const SHIFT_CREW: readonly string[] = [
   'Rosa', 'Sid', 'Anwar', 'Della', 'Min', 'George', 'Fei', 'Paz', 'Nat', 'Bob', 'Hana', 'Alma',
   'Nico', 'Mo', 'Eli', 'Khadija', 'Tim', 'Lee', 'Gwen', 'Stan', 'June', 'Val', 'Dot',
 ];
@@ -14,9 +14,9 @@ interface Card { worker: string; stove: Creature }
 export function validTimeSheet(sheet: TimeSheet) {
   if (!Array.isArray(sheet?.borrowed) || !Array.isArray(sheet.clocked)) return false;
   const count = sheet.borrowed.length + sheet.clocked.length;
-  if (!count || count > CREW.length) return false;
+  if (!count || count > SHIFT_CREW.length) return false;
   const names = new Set([...sheet.borrowed, ...sheet.clocked]);
-  return CREW.slice(0, count).every(name => names.has(name));
+  return SHIFT_CREW.slice(0, count).every(name => names.has(name));
 }
 
 export const usesTimeCard = (a: Action) => a.id === 'clock-out' || a.id === 'borrow-hour';
@@ -36,7 +36,7 @@ export class TimeCards {
 
   *catch(e: Encounter, stove: Creature, target: Creature): Flow {
     if (!isHero(target) || this.waiting || this.round === e.round) return;
-    const worker = CREW[this.sheet.borrowed.length + this.sheet.clocked.length];
+    const worker = SHIFT_CREW[this.sheet.borrowed.length + this.sheet.clocked.length];
     if (!worker) return;
     this.round = e.round;
     this.held = { worker, stove };

@@ -60,7 +60,7 @@ export type NewspaperShot = { thursday: string; publicCall: boolean } | 'window-
 export type RollBook = 'faces' | 'maps' | 'sums' | 'pupil' | 'tutor';
 export type SeedPrint = 'coffee' | 'bag' | 'seed' | 'bread' | 'flower';
 export type PaySlip = { paySlip: string; copy: 'pencil' | 'book' | 'door' };
-export type StoryShot = ActingShot | 'noon-card' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | 'shift-insoles' | 'noon-card' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'star-glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }

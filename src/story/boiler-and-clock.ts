@@ -4,6 +4,7 @@ import { VERA } from './furnace';
 import { JOE } from './long-table';
 import { here } from './number-six';
 import { TRAVELLER, as, only } from './people';
+import { relief } from './relief-shift';
 
 const firebox: Cast[] = [
   { id: 'night-shift', hpByParty: [21, 35, 43, 58], feats: ['time-cards'], at: { x: 12, y: 6 } },
@@ -85,9 +86,9 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
     } else if (choose.id === 'meal-bell') {
       await d.say(null, 'At the word “bum” the shoveling stops. Twenty-three pairs of hands come out to clap.');
     } else if (choose.id === 'march') {
-      await d.say(null, 'At the sound of boots on the stairs the hands set their shovels down and brush one another off.');
+      await relief(d, w, crew[0]!);
     } else await d.say(null, 'Six o’clock, loud and long. One by one the time cards drop into the tray.');
-    await d.meet([]);
+    if (choose.id !== 'march') await d.meet([]);
   }
   await d.look({ x: 8.6, y: 5 }, 0.94);
   await d.say(VERA, 'I used to go home with my hands shaking. I thought it was the weight of the shovel.');

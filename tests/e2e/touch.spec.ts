@@ -19743,3 +19743,79 @@ test('Vera can tell you where your morning went before the night shift goes to t
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('.story-items')).toContainText('Empty record sleeve');
 });
+
+const clockRoom = (page: Page) => page.evaluate(() => {
+  const s = window.redline.stage;
+  const crew = [...s.units].filter(([id]) => id.startsWith('extra-shift-'));
+  const places = crew.map(([, u]) => u.actor.root.position.toArray().join('/'));
+  const cards = crew.filter(([, unit]) => {
+    const hand = unit.actor.grip('main'), card = hand?.getObjectByName('shift-card');
+    const head = unit.actor.root.getObjectByName('head')!;
+    return card && card.getWorldPosition(card.position.clone()).y > head.getWorldPosition(head.position.clone()).y;
+  }).length;
+  return { count: crew.length, cards, places: new Set(places).size, rosa: s.units.has('extra-shift-rosa'),
+    stove: !!s.units.get('foe-0')?.actor.root.getObjectByName('night-shift') };
+});
+
+test('the spare boiler · twenty-three hands and a map in each boot', async ({ page }) => {
+  await page.setViewportSize({ width: 374, height: 717 });
+  await openStory(page, 'line-1', tale(['maren', 'grukka', 'pip'], w => {
+    w.tale.level = 4; w.end('open'); w.flag('ada-ticket');
+  }));
+  await reach(page, '[data-choice=orange]');
+  await expect(page.locator('.dialogue')).toContainText('Memory Works');
+  await expect.poll(() => clockRoom(page)).toMatchObject({ count: 5, rosa: true });
+  await reach(page, '.marker:has-text("Read the time cards")');
+  await reach(page, '[data-choice=strike]');
+  await reach(page, '.dialogue:has-text("two decent backs") .next');
+  await expect(page.locator('.dialogue')).toContainText('Twenty-three hands');
+  await expect.poll(() => clockRoom(page)).toMatchObject({ count: 23, places: 23, rosa: true, cards: 23 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Twenty-three hands');
+  await expect.poll(() => clockRoom(page)).toMatchObject({ count: 23, places: 23, cards: 23 });
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Rosa');
+  await reach(page, '.dialogue:has-text("right boot") .next');
+  await expect.poll(() => readableInsert(page, 'shift-insoles')).toBe(true);
+  await page.setViewportSize({ width: 760, height: 380 });
+  await expect.poll(() => readableInsert(page, 'shift-insoles')).toBe(true);
+  await reach(page, '.dialogue:has-text("six silver") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('rosa-map');
+});
+
+test('the relief shift · take over from the stove and use the heel vent under the water', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 480 });
+  await openStory(page, 'spillway-1', tale(['maren', 'pip', 'grukka'], w => {
+    w.tale.level = 10; w.end('forward'); w.flag('esther-called'); w.flag('orange-reversed');
+  }), 55, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Orange ·")');
+  await reach(page, '[data-choice=pipe-orange]');
+  await reach(page, '[data-choice=march]');
+  await expect(page.locator('.dialogue')).toContainText('boots on the stairs');
+  await expect.poll(() => clockRoom(page)).toMatchObject({ count: 23, places: 23, stove: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => clockRoom(page)).toMatchObject({ count: 23, places: 23, stove: true });
+  await reach(page, '.dialogue:has-text("boots on the stairs") .next');
+  await expect(page.locator('.dialogue')).toContainText('Rosa');
+  await expect.poll(() => clockRoom(page)).toMatchObject({ stove: false });
+  await reach(page, '.dialogue:has-text("right boot") .next');
+  await expect.poll(() => readableInsert(page, 'shift-insoles')).toBe(true);
+  await reach(page, '.dialogue:has-text("little yellow lights") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('shift-change');
+  await page.setViewportSize({ width: 352, height: 702 });
+  await openStory(page, 'signal-box', tale(['pip'], w => {
+    w.tale.level = 10; w.end('forward');
+    for (const flag of ['drained', 'esther-called', 'spillway-green', 'spillway-orange', 'rosa-map', 'shift-change']) w.flag(flag);
+  }));
+  await reach(page, '[data-choice=cross-orange]');
+  await reach(page, '[data-choice=heel-vent]');
+  await expect(page.locator('.dialogue')).toContainText('under your heel');
+  await reach(page, '.dialogue:has-text("gate settles") .next');
+  await page.locator('.marker:visible').first().waitFor();
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText('Rosa’s insoles');
+  await expect(page.locator('.story-items')).toContainText('lift');
+});

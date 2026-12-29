@@ -142,3 +142,48 @@ export function recordSleeve(art: SleeveArt) {
     }
   });
 }
+
+export function insoles() {
+  const card = new THREE.Group();
+  const paper = printedFace('shift-insoles', new THREE.PlaneGeometry(2.91, 3.04), 862, 900, g => {
+    g.lineCap = g.lineJoin = 'round';
+    const sole = new Path2D('M-103 183 C-102 41 -193 -80 -159 -253 C-134 -385 -12 -458 82 -393 C208 -301 134 -93 109 54 C91 179 172 406 13 414 C-125 427 -99 281 -103 183Z');
+    for (const dir of [-1, 1]) {
+      g.save();
+      g.translate(431 + dir * 196, 455);
+      g.rotate(dir * 0.12);
+      g.scale(-dir, 1);
+      const gradient = g.createLinearGradient(0, -413, 0, 410);
+      ['#ae7043', '#ffedc2', '#f2c487', '#c99262'].forEach((color, i) => gradient.addColorStop(i / 3, color));
+      g.fillStyle = gradient; g.fill(sole);
+      g.strokeStyle = '#493436'; g.lineWidth = 9; g.stroke(sole);
+      g.save(); g.scale(0.91, 0.96);
+      g.lineWidth = 4; g.setLineDash([8, 11]); g.stroke(sole); g.restore();
+      g.scale(-dir, 1);
+      text(g, dir < 0 ? 'COAL' : 'HOME', 0, -267, 61);
+      const mark = (d: string, color = ink) => {
+        g.lineWidth = 12; g.strokeStyle = color; g.stroke(new Path2D(d));
+      };
+      if (dir < 0) {
+        mark('M-90 -206 H-46 V-160 H0 V-114 H46 V-68 H90');
+        mark('M-57 -43 L-60 157 M-82 127 L-60 157 L-35 126', red);
+        mark('M-54 259 L-34 218 L4 210 L23 241 L48 250 L63 302 L-48 309 Z M-48 309 L-3 252 L4 210 M-3 252 L23 241');
+      } else {
+        mark('M-77 -129 L-1 -199 L78 -131 M-51 -146 L-48 -58 H52 L51 -147 M-14 -61 V-102 H16 V-61');
+        mark('M-53 196 L-53 0 M-76 28 L-53 -2 L-24 30', red);
+        mark('M-63 245 V318 H63 V245 M-39 290 H37');
+        circle(g, 6, 278, 16, red);
+        mark('M44 151 L12 249 M-6 212 L12 249 L44 226', red);
+      }
+      g.restore();
+    }
+  });
+  paper.material.transparent = true;
+  paper.material.alphaTest = 0.35;
+  paper.renderOrder = 6;
+  card.add(paper);
+  return closeup(card, true, (_, lift) => {
+    card.position.y = lift - 1;
+    card.rotation.set(0.42 * (1 - lift), 0, 0.025);
+  });
+}

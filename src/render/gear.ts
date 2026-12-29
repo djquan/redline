@@ -24,6 +24,11 @@ const SHAPES: Record<string, () => Part[]> = {
   maul: () => [[rod(0.06, 2), wood, 0.5], [new THREE.BoxGeometry(0.9, 0.42, 0.42), steel, 1.5]],
   spear: () => [[rod(0.045, 2.5), wood, 0.4], [new THREE.ConeGeometry(0.11, 0.42, 6), steel, 1.85]],
   rapier: () => [[rod(0.03, 1.5), steel, 0.85], [new THREE.TorusGeometry(0.13, 0.03, 6, 12), gold, 0.12, Math.PI / 2], [rod(0.04, 0.3), wood, -0.05]],
+  'shift-card': () => [
+    [new THREE.BoxGeometry(0.56, 0.81, 0.07), new THREE.MeshBasicMaterial({ color: '#ffe7ab' }), 0.33],
+    [new THREE.BoxGeometry(0.565, 0.15, 0.08), new THREE.MeshBasicMaterial({ color: '#b12922' }), 0.61],
+    [new THREE.BoxGeometry(0.35, 0.064, 0.08), wood, 0.34],
+  ],
   'lit-phone': () => [
     [new THREE.BoxGeometry(0.24, 0.45, 0.082), wood, 0.16],
     [new THREE.BoxGeometry(0.213, 0.35, 0.091), new THREE.MeshBasicMaterial({ color: '#e0ffff' }), 0.16],

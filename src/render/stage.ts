@@ -5,7 +5,7 @@ import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { marketLift, schoolBag } from './market-lift';
 import { flowersCase } from './flowers-case';
-import { recordSleeve, timeCard } from './mornings';
+import { insoles, recordSleeve, timeCard } from './mornings';
 import { lastPages } from './truck-book';
 import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
@@ -1038,6 +1038,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (shot === 'shift-insoles') return this.insert(insoles());
     if (shot === 'noon-card') return this.insert(timeCard());
     if (typeof shot === 'object' && 'sleeve' in shot) return this.insert(recordSleeve(shot.sleeve));
     if (shot === 'truck-book') { const { view, page } = lastPages(); return this.insert(view, page); }

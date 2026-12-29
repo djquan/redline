@@ -2,6 +2,7 @@ import type { Cast } from '../rules/monster';
 import type { Chapter, Chosen, Director, Speaker } from './director';
 import { giveMorning } from './mornings';
 import { WORKER, as, only } from './people';
+import { handsUp, workers } from './relief-shift';
 import type { World } from './world';
 
 export const VERA: Required<Speaker> = {
@@ -48,7 +49,7 @@ async function bargain(d: Director, w: World): Promise<Chosen> {
 export const ORANGE: Chapter['play'] = async (d, w) => {
   await d.scene('kiln');
   const foreman = { ...VERA, id: 'extra-vera', at: { x: 9, y: 6 }, facing: { x: 6, y: 8 } };
-  await d.crowd([foreman]);
+  await d.crowd([foreman, ...workers('on-duty')]);
   await d.look({ x: 9.6, y: 3.8 }, 1.12);
   await d.say(null, 'Orange Line. The Memory Works.', 'A woman in a hard hat is feeding little cardboard sleeves into a furnace. Each time she opens it you remember a different dog.');
   await d.say(VERA, 'Don’t say their names. Half these go back out as lost pets and there’s a deposit on the sleeves.');
@@ -78,7 +79,8 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
       },
     }, 'oil');
     w.afterFight(result);
-    await d.crowd([foreman]);
+    await d.crowd([foreman, ...workers('break')]);
+    await d.look({ x: 11.2, y: 5.4 }, 1.03);
     w.flag('orange-reversed');
     await d.say(null, 'A whole shift pours back into the workers at once. One man puts down his shovel and runs for a bus that left in February.');
     if (result.records?.includes('whistle')) {
@@ -99,7 +101,7 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
     w.flag('orange-union');
     w.judged({ maren: 1 });
     await d.say(VERA, 'Spare boiler’s three flights down. I’ll need a runner and two decent backs. Anybody remember where we keep the coal?');
-    await d.say(null, 'Twenty-three hands go up. The women on the night shift have been hiding the maps in their shoes.');
+    await handsUp(d, w, foreman);
   } else if (trade.id === 'wine') {
     w.flag('orange-bill');
     await d.say(VERA, 'Oh, that’s lovely. Look at the little box. “Would you like to make this a recurring payment?”');

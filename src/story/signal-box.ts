@@ -67,12 +67,18 @@ async function lift(d: Director, w: World) {
   await d.say(null, 'The iron deck of the lift is a foot below the water. Inside the steam gauge, a ladybird trudges round the dial.');
   await d.say(headset, 'The lift’s at the bottom. Gate’s at the top. One goes up, the other comes down. The needle has to stay in the white.');
   const pick = await d.choose(null, 'The needle climbs through the white. It’s just touching the red above it.', [
+    ...only(w.has('rosa-map'), { id: 'heel-vent', text: 'Feel for the pedal under the water. Step on it.', why: 'The map in Rosa’s right boot' }),
     ...only(w.has('ward-hands') || w.has('ward-heat'), { id: 'steady', text: 'Ask the ward to draw off some steam for the baths.', why: 'Friends at the hospital' }),
     ...only(w.has('clocked-out'), { id: 'valve', text: 'Offer a finger to one of the little hands.', why: 'You clocked them out at the Works' }),
     { id: 'stoke', text: 'Give it more steam.' },
     { id: 'bleed', text: 'Crack the vent. Let a little steam out.' },
     { id: 'shut-down', text: 'Shut off the turbine.' },
   ]);
+  if (pick.id === 'heel-vent') {
+    w.flag('boot-vent');
+    await d.say(null, 'A little brass disc gives under your heel. A jet of steam blows out under the gate and the needle settles in the white. You lift your foot to let the ladybird off.');
+    return true;
+  }
   if (pick.id === 'valve') {
     await d.say(null, 'Five sooty fingers close round yours. Together you turn the valve a quarter inch. The little hand draws a house in the steam before it lets go.');
     return true;
