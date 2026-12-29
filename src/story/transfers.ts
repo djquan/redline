@@ -11,7 +11,7 @@ import { campers } from './siding';
 import { BLUE, GREEN } from './water-and-wood';
 import type { World } from './world';
 
-const atClock = [{ x: 7, y: 8 }, { x: 9, y: 7 }, { x: 6, y: 9 }, { x: 9, y: 5 }];
+const atClock = [{ x: 7, y: 7 }, { x: 9, y: 7 }, { x: 7, y: 8 }, { x: 9, y: 6 }];
 const guide = { ...ADA, addressParty: true };
 const BERYL: Required<Speaker> = { name: 'Beryl Day', look: { ...TRAVELLER, cloth: '#385c72', hair: '#eadfcf', features: ['glasses', 'station-coat'] } };
 
@@ -43,17 +43,17 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
   },
   async play(d, w) {
     await d.scene('glass', 'night', { marks: index === 1 ? [
-      { x: 9, y: 7 }, { x: 7, y: 8 }, { x: 6, y: 7 }, { x: 5, y: 6 },
+      { x: 9, y: 7 }, { x: 7, y: 7 }, { x: 6, y: 8 }, { x: 5, y: 6 },
     ] : atClock });
     if (index === 1) await d.showObject('porter-cart', true, false);
     await d.crowd([here(ADA, 'ada', 7, 6, 7, 8), ...(index === 1 ? [here(BERYL, 'beryl', 9, 6, 7, 7)] : [])]);
     if (index === 0) await d.look({ x: 6.8, y: -2.25 }, 0.79);
-    else await d.look({ x: 7.5, y: 5.7 }, 0.93);
+    else await d.look({ x: 7.5, y: 5.7 }, 0.67);
     const left = unpunched(w.tale);
     if (index === 0) {
-      await d.say(null, 'Behind the glass, the rails go on for miles. Trains climb between platforms like stitches. Below your feet a porter wheels a cart across the sky.');
-      await d.look({ x: 7.5, y: 5.7 }, 0.85);
-      await d.say(guide, 'I’ll stay right here by the clock. When the hands meet I can hear Mum at the other end.');
+      await d.say(null, 'Behind the glass a train climbs straight into the stars. Under your feet a luggage cart rattles past. One wheel squeaks.');
+      await d.look({ x: 7.5, y: 5.7 }, 0.67);
+      await d.say(guide, 'I’ll wait by the clock. When the hands meet I can hear Mum. Bring me the tickets when you’ve got all four punched.');
     } else if (index === 1) {
       await d.say(guide, 'I tried calling your station. A nice lady answered. She said you’d only been gone a second.');
     } else if (index === 2) {
@@ -66,7 +66,7 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
     }));
     const question = left.length === 1 ? 'Just this one left. Then we can go home.' : 'Which ticket do you want?';
     let pick = await d.choose(guide, question, index === 1 ? [...tickets,
-      { id: 'first-penny', text: 'Ask the porter what she found.', why: 'Beryl Day · before you leave' },
+      { id: 'first-penny', text: 'Stop by the luggage cart.', why: 'Beryl Day · before you leave' },
     ] : tickets);
     if (pick.id === 'first-penny') {
       await firstPenny(d, w, BERYL);
@@ -153,6 +153,7 @@ export const CROSSING: Chapter = {
     await d.crowd([here(ADA, 'ada', 7, 6, 7, 8)]);
     await d.look({ x: 7.4, y: 5.8 }, 0.84, { acting: 'four-fares' });
     await d.say(null, 'Ada lays the four tickets on the glass. The holes line up. Through them you can see a blue door.');
+    await d.look({ x: 7, y: 6 }, 0.55);
     await d.say(guide, 'Mum? We did it. You can let go now.');
     await d.say(null, 'A hand slips under the door. One finger curls. Come here. But the whole street is sliding away.');
     const call = await d.choose(guide, 'She’s trying to tell us something.', [
@@ -169,7 +170,10 @@ export const CROSSING: Chapter = {
     }
     await d.look({ x: 7.4, y: 5.8 }, 0.84, { acting: 'street-map' });
     await d.say(null, 'On the backs, a map. A hundred streets have been cut from a hundred towns and stitched into a city. Plover Street is a thin blue line at the edge. A crew is already taking up the pavement.');
-    await d.say(guide, 'We’re going down there. I know the way from the market. You can come too if you like.');
+    await d.look({ x: 7, y: 6 }, 0.55);
+    await d.say(guide, call.id === 'brass' ? 'I know those stairs. That’s our cellar. Come on, we can get in round the back.'
+      : call.id === 'low' ? 'The tenants. That’s everyone on our street. Come on, I’ll show you where they live.'
+      : 'See where the blue line stops? That’s our house. Come on. I’m going to get Mum.');
     w.did('The four tickets make a map. Find Ada’s mother before the demolition crew takes Plover Street.');
     w.grow(await d.grow());
   },

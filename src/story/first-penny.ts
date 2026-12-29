@@ -67,25 +67,28 @@ export function wageSlip(t: Tale) {
 export async function firstPenny(d: Director, w: World, porter: Speaker) {
   const job = jobs[w.you.cls];
   if (!job) return;
-  await d.look({ x: 8.5, y: 6 }, 0.69);
-  await d.say(null, 'It’s the porter from the underside of the platform. She holds out a copper penny on a red thread. The thread runs straight down through the glass.');
+  const hands = { x: 9, y: 6.5 };
+  await d.look(hands, 0.51);
+  await d.say(null, 'There’s that squeak again, up here this time. The porter holds out a copper penny on a red thread. The other end goes straight through the glass.');
   await d.say(porter, 'Found this in the bottom of my cart. First wages. The name’s rubbed off, but it’s pulling hard in your direction.');
   const memory = await d.choose(porter, 'Tell me what you did to earn it.', [
     { id: 'job-a', text: '“' + job.a + '”' }, { id: 'job-b', text: '“' + job.b + '”' },
   ]);
   w.flag(memory.id);
   await d.say(porter, memory.id === 'job-a' ? job.replyA : job.replyB);
-  await d.say(null, 'The penny lies flat in your palm. Under the glass another hand closes on the thread. You know the little scar on that thumb.');
-  const choice = await d.choose(porter, 'Oh dear. Which of you am I paying?', [
+  await d.look(hands, 0.51, { acting: { penny: 'offer' } });
+  await d.say(null, 'The penny lies flat in your palm. Under the glass another hand cups the thread. Same little scar. Same thumb.');
+  const choice = await d.choose({ ...porter, acting: { penny: 'choose' } }, 'Oh dear. Which of you am I paying?', [
     { id: 'penny-kept', text: 'Tie the penny to your coat for luck.' },
     { id: 'penny-sent', text: 'Slide it down the thread to the other hand.' },
   ]);
   w.flag(choice.id);
   w.tell('First wages · Pack → Story');
+  await d.look(hands, 0.51, { acting: { penny: choice.id === 'penny-sent' ? 'sent' : 'kept' } });
   await d.say(null, choice.id === 'penny-sent'
-    ? 'There’s a little splash of copper light below your feet. The hand lets go, then comes back to wave.'
+    ? 'A splash of copper light below your feet. The hand gives you a little wave, the penny still in its palm.'
     : 'You knot the thread twice. The hand tries the knot with a gentle tug.');
-  await d.look({ x: 7.5, y: 5.7 }, 0.93);
+  await d.look({ x: 7.5, y: 5.7 }, 0.67);
 }
 
 export async function otherHand(d: Director, w: World, em: Speaker) {

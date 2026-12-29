@@ -308,7 +308,7 @@ export const SCENES: Record<string, Scene> = {
     ],
     backdrop: [at('glass-clock', 0, 0)],
     drop: { name: 'the second sky', dice: '2d6', type: 'force', dc: 16, falls: 'falls into the second sky and lands back on the platform' },
-    lamps: [lamp(8, 3, '#86d6ff', 4, 1.75), lamp(8, 9, '#ffca85', 3.5, 1.4), lamp(3, 6, '#ffb567', 4.8), lamp(13, 6, '#c8b3ff', 4.8)],
+    lamps: [lamp(8, 3, '#86d6ff', 4, 1.75), lamp(8.7, 8.35, '#ffd5a5', 4.3, 0.84), lamp(3, 6, '#ffb567', 4.8), lamp(13, 6, '#c8b3ff', 4.8)],
   },
 
   carriage: {

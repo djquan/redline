@@ -21271,7 +21271,7 @@ for (const stove of [true, false]) test('a lost fight teaches ' + (stove ? 'how 
 
 for (const sent of [true, false]) test('First wages · ' + (sent ? 'share tea behind the glass' : 'button the scarf'), async ({ page }) => {
   await page.setViewportSize(sent ? { width: 360, height: 650 } : { width: 740, height: 570 });
-  await openStory(page, 'line-2', tale(['maren', 'pip'], w => {
+  await openStory(page, 'line-2', tale(['maren', 'pip', 'grukka'], w => {
     w.end('open'); w.tale.level = 5; w.flag('punch-green');
   }), 84, { reduceMotion: sent });
   await reach(page, '[data-choice=first-penny]');
@@ -21287,12 +21287,41 @@ for (const sent of [true, false]) test('First wages · ' + (sent ? 'share tea be
   }));
   expect(await armed()).toBe(false);
   expect(await cart()).toBe(true);
+  expect(await page.evaluate(() => {
+    const { stage, heroes } = window.redline;
+    const cast = [...heroes.map(c => c.id), 'extra-beryl', 'extra-ada'];
+    return new Set(cast.map(id => {
+      const p = stage.units.get(id)!.actor.root.position;
+      return p.x - p.z;
+    })).size;
+  })).toBe(6);
   await reach(page, sent ? '[data-choice=job-a]' : '[data-choice=job-b]');
+  const paid = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const scene = stage.world.getObjectByName('story-closeup');
+    if (!scene) return null;
+    const coin = scene.getObjectByName('first-wages');
+    if (!coin || !scene.getObjectByName('penny-thread')) return 'missing';
+    const center = (part: typeof coin) => stage.project(part.getWorldPosition(part.position.clone()));
+    const p = center(coin);
+    if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return 'covered';
+    for (const name of ['your-palm', 'other-palm']) {
+      const hand = center(scene.getObjectByName(name)!);
+      if (Math.hypot(p.x - hand.x, p.y - hand.y) < 15) return name;
+    }
+    return 'travelling';
+  });
+  await advanceTo(page, '.dialogue:has-text("little scar") .next');
+  await expect.poll(paid).toBe('your-palm');
+  await advanceTo(page, '[data-choice=penny-sent]');
+  await expect.poll(paid).toBe('your-palm');
   await reach(page, sent ? '[data-choice=penny-sent]' : '[data-choice=penny-kept]');
   await expect(page.locator('.dialogue')).toContainText(sent ? 'wave' : 'knot');
+  await expect.poll(paid).toBe(sent ? 'other-palm' : 'your-palm');
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText(sent ? 'wave' : 'knot');
+  await expect.poll(paid).toBe(sent ? 'other-palm' : 'your-palm');
   await page.locator('.open-pack').tap();
   await page.locator('.pack-views').getByText('Story').tap();
   expect(await cart()).toBe(true);
@@ -21301,6 +21330,7 @@ for (const sent of [true, false]) test('First wages · ' + (sent ? 'share tea be
   await reach(page, '.dialogue .next');
   await expect(page.locator('[data-choice=blue]')).toBeVisible();
   await expect(page.locator('[data-choice=first-penny]')).toHaveCount(0);
+  expect(await paid()).toBeNull();
   const t = (await saved(page)).tale;
   await page.locator('[data-choice=blue]').tap();
   await expect.poll(() => page.evaluate(() => window.redline.stage.units.has('extra-beryl'))).toBe(false);
@@ -21443,6 +21473,7 @@ for (const key of [true, false]) test('Four fares make a map · ' + (key ? 'bras
   expect(await sheet('plover-street-map')).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Ada Bell');
+  await expect(page.locator('.dialogue')).toContainText(key ? 'cellar' : 'blue line stops');
   expect(await sheet('plover-street-map')).toBe(false);
 });
 

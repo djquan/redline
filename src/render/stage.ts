@@ -77,6 +77,7 @@ import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame, tipReaches } from './markers';
 import { CombatText } from './combat-text';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
+import { firstWages } from './first-wages';
 import { watchInHand } from './watch';
 import { readParcel } from './helping';
 import { readTicket } from './one-way';
@@ -1136,6 +1137,10 @@ export class Stage {
     if (typeof shot === 'object' && 'hillMap' in shot) return this.insert(hillMap(shot.hillMap));
     if (typeof shot === 'object' && 'stationPrint' in shot) return this.insert(stationPrint(shot.stationPrint));
     if (typeof shot === 'object' && 'survey' in shot) return this.insert(purchaseOrder(shot.survey, shot.reading));
+    if (typeof shot === 'object' && 'penny' in shot) {
+      const rider = this.units.get(hero);
+      return rider && this.insert(firstWages(rider.actor.look, shot.penny));
+    }
     if (shot === 'four-fares') return this.insert(fourFares());
     if (typeof shot === 'object' && 'hem' in shot) return this.insert(queensHem(shot.hem, shot.sewn));
     if (shot === 'tooth-receipt') return this.insert(toothReceipt());
