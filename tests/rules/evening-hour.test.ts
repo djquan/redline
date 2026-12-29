@@ -41,6 +41,8 @@ test.each(['swap-boot', 'find-boot', 'new-boots'])('Em remembers who changed fir
   expect(trip.problems).toEqual([]);
   expect(trip.tale.flags).toEqual(expect.arrayContaining([choice, 'loft-quilt', 'stay-minute']));
   expect(trip.lines.some(line => line.includes('leave a lamp on'))).toBe(true);
+  expect(trip.lines.some(line => line.includes('your right') && line.includes('their left'))).toBe(true);
+  expect(trip.lines.some(line => line.includes('You change hands'))).toBe(choice !== 'swap-boot');
   expect(trip.lines.some(line => line.includes('gave up your right boot'))).toBe(choice === 'swap-boot');
   expect(trip.lines.some(line => line.includes('two left boots'))).toBe(true);
 });

@@ -162,8 +162,9 @@ async function fight(d: Director, w: World, em: Required<Speaker>, cast: Cast[])
 }
 
 async function numbers(d: Director, w: World, em: Required<Speaker>) {
-  await d.look({ x: 10, y: 3 }, 0.69);
+  await d.look({ x: 10, y: 3 }, 0.69, { acting: 'two-lines' });
   await d.say(null, 'Two slips of paper slide out of the hatch. Each has a number. There’s a little strip of glue at the top for sticking it to your phone.');
+  await d.look({ x: 10, y: 3 }, 0.69, { acting: 'picked-line' });
   await d.say(em, 'I want this one. ' + PORTER_NUMBER + '. It ends in three.');
   await chorus(d, w, {
     brannoch: 'Three’s a fine number. You can always spare one and you’ve still got company.',

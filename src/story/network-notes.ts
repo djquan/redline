@@ -7,7 +7,7 @@ import { birdNote } from './paper-birds';
 import { lostMorning } from './mornings';
 import { rayName } from './bell-pup';
 import { breadNote, invitation } from './guest-list';
-import { PORTER_NUMBER, service, SERVICES, gift, GIFTS } from './services';
+import { RIDER_NUMBER, PORTER_NUMBER, service, SERVICES, gift, GIFTS } from './services';
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
 import { TRANSFERS, type Line } from './plover';
@@ -96,7 +96,7 @@ const crossing: Record<Line, string> = {
   silver: 'Use Joe’s key to stop the gate for one minute.',
 };
 
-export type CityPicture = 'six-fingers' | 'first-catch' | 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
+export type CityPicture = 'numbers' | 'six-fingers' | 'first-catch' | 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
@@ -176,7 +176,7 @@ export function cityPapers(t: Tale) {
     const present = gift(t.flags);
     const name = has('em-home') ? 'Em · The Clock Room' : has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';
     const text = has('em-home') && present ? 'Night porter, Union Market. Three flights up. Dial ' + PORTER_NUMBER + '. ' + GIFTS[present].home
-      : has('em-out') ? 'Em has a phone number, a red scarf and a way out of the glass. They’re looking for somewhere to live.'
+      : has('em-out') ? 'Em found a way out of the glass. They’re looking for somewhere to live. Their number is ' + PORTER_NUMBER + '. Yours is ' + RIDER_NUMBER + '.'
       : has('called-zero') ? 'The Receiver thinks Em is a message you left on the phone. The dial has reached zero.'
       : has('heard-blue') ? 'A rule for twins. If two people can speak at the same time, they each get a line.'
       : has('saw-em') ? 'Em is behind the window at Long Distance. Try the platform phone for help.'
@@ -185,7 +185,7 @@ export function cityPapers(t: Tale) {
       : has('em-called') ? 'Your reflection stayed behind to hold the phone. Em wants to know what will happen when you go back through the glass.'
       : has('met-esther') ? 'Esther made the announcements on the eight forty-seven. The call from Farragut North is still connected.'
       : 'The gate is open. Find the woman in the red sweater by the desk.';
-    items.push({ icon: 'route', name, text });
+    items.push({ icon: 'route', name, text, ...(has('em-out') && { picture: 'numbers' as const }) });
     if (has('free-hand')) items.push({ icon: 'front-key', name: 'Brass crank', text: 'You caught it as the floodgate opened. A square socket, worn at the corners.' });
   } else if (has('esther-called')) {
     const open = TRANSFERS.filter(line => has('spillway-' + line.id));

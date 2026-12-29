@@ -88,6 +88,7 @@ async function downstairs(d: Director, w: World, em: Required<Speaker>) {
   await d.say(em, 'But there’s a man seven windows down with a suitcase. He’s been trying to get our attention for a week.');
   await d.look({ x: 3, y: 5.62 }, 0.65);
   await d.say(LUZ, 'Give him your number, Em. I’ll put him straight through to the clock room.');
+  await d.look({ x: 3, y: 5.62 }, 0.65, { acting: 'first-caller' });
   await d.say(null, 'Em takes out the little slip from the Receiver. ' + PORTER_NUMBER + '. A finger on the last digit. Three. Somewhere above you a phone rings.');
   await d.cue('ringback');
   await d.say(em, 'That’s mine! I’ll go up and get it. Wait for me.');

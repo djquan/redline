@@ -17041,7 +17041,10 @@ for (const [present, contact, link] of [
   if (link !== 'post') {
     await reach(page, '.dialogue:has-text("' + (link === 'radio' ? 'Joan Bird' : 'Denise Okafor') + '") .next');
   }
-  await reach(page, '.dialogue:has-text("last digit") .next');
+  await reach(page, '.dialogue:has-text("I’ll put him straight through") .next');
+  await expect(line).toContainText('last digit');
+  await expect.poll(() => readableInsert(page, 'line-603')).toBe(true);
+  await line.locator('.next').tap();
   await expect(line).toContainText('go up and get it');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-home', 'loft-' + present, contact]));
 });
@@ -23028,3 +23031,101 @@ for (const [width, height, link, still] of [
   await expect(talk).toContainText('whole station');
   await expect.poll(hands).toEqual({ held: false, wet: false, laugh: false });
 });
+
+for (const [width, height, ancestry, swap, still] of [
+  [344, 672, 'halfling', true, false], [755, 395, 'orc', false, false],
+  [355, 664, 'human', false, true], [741, 394, 'goblin', true, true],
+] as const) test(`A handshake at Union Market · ${ancestry} · ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'home-service', tale(['maren', 'grukka'], w => {
+    const rng = new SeededRng(41);
+    w.tale.you = randomBuild('you', () => rng.next(), { cls: 'fighter', ancestry });
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['wire-post', 'market-back', 'em-out', 'first-catch', 'em-home', 'em-family', 'loft-quilt',
+      swap ? 'swap-boot' : 'new-boots']) w.flag(f);
+  }), 39, { pace: 1.35, reduceMotion: still, largeText: true });
+  await reach(page, '[data-choice=stay-minute]');
+  const line = page.locator('.dialogue');
+  await expect(line).toContainText('Take a coat');
+  const palms = () => page.evaluate(() => {
+    const stage = window.redline.stage, hero = stage.units.get('you')!.actor, em = stage.units.get('extra-em')?.actor;
+    if (!em) return 'gone';
+    for (const [mine, theirs, name] of [['main', 'off', 'mirror'], ['main', 'main', 'right'], ['off', 'off', 'left']] as const) {
+      const a = hero.grip(mine)!.getWorldPosition(hero.root.position.clone());
+      const b = em.grip(theirs)!.getWorldPosition(em.root.position.clone());
+      const p = stage.project(a.clone());
+      if (a.distanceTo(b) < 0.29 * hero.look.scale && a.y > 0.76 * hero.look.scale &&
+          document.elementFromPoint(p.x, p.y) === stage.renderer.domElement) return name;
+    }
+    return 'apart';
+  });
+  await expect.poll(palms).toBe('mirror');
+  await expectCastInView(page, ['you', 'extra-em']);
+  await line.locator('.next').tap();
+  await expect(line).toContainText(swap ? 'My turn' : 'You change hands');
+  const final = swap ? 'right' : 'left';
+  await expect.poll(palms).toBe(final);
+  await expectCastInView(page, ['you', 'extra-em']);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(line).toContainText('their left');
+  await expect.poll(palms).toBe(final);
+  await line.locator('.next').tap();
+  await expect(line).toContainText('palm of his hand');
+  await expect.poll(palms).toBe('gone');
+  const hold = () => page.evaluate(() => {
+    const stage = window.redline.stage, actor = stage.units.get('extra-traveller')!.actor;
+    const suitcase = stage.world.getObjectByName('arrival-case');
+    if (!suitcase?.visible) return false;
+    const hand = actor.grip('off')!.getWorldPosition(actor.root.position.clone());
+    const handle = suitcase.localToWorld(hand.clone().set(0, 2.165, -0.22));
+    const p = stage.project(handle.clone());
+    return hand.distanceTo(handle) < 0.14 && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  });
+  await expect.poll(hold).toBe(true);
+  await expectCastInView(page, ['extra-traveller']);
+  await line.locator('.next').tap();
+  await expect(line).toContainText('over the bakery');
+  await expect.poll(hold).toBe(true);
+});
+
+for (const [width, height, still] of [[350, 637, false], [738, 398, true]] as const) {
+  test(`Two numbers out of the hatch · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'receiver', tale([], w => {
+      w.end('open'); w.tale.level = 10;
+      for (const f of ['lock-open', 'saw-em', 'called-zero', 'em-called']) w.flag(f);
+    }), 11, { pace: 3, largeText: true, reduceMotion: still });
+    await reach(page, '[data-choice=ask-message]');
+    await reach(page, '[data-choice=say-sorry]');
+    await reach(page, '[data-choice=call-back]');
+    await reach(page, '[data-choice=answer-own]');
+    const talk = page.locator('.dialogue');
+    await reach(page, '.dialogue:has-text("great horns fold up") .next');
+    await expect(talk).toContainText('Two slips');
+    for (const id of ['line-602', 'line-603']) await expect.poll(() => readableInsert(page, id)).toBe(true);
+    const circled = () => page.evaluate(() => !!window.redline.stage.world.getObjectByName('number-circle')?.visible);
+    expect(await circled()).toBe(false);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('6 · 0 · 3');
+    await expect.poll(circled).toBe(true);
+    await expect.poll(() => readableInsert(page, 'line-603')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(circled).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('little door');
+    expect(await readableInsert(page, 'line-603')).toBe(false);
+    await reach(page, '.dialogue:has-text("get home") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags.includes('em-out')).toBe(true);
+    await page.locator('.open-pack').tap();
+    const pack = page.locator('.pack');
+    await pack.getByRole('button', { name: 'Story', exact: true }).tap();
+    const numbers = pack.locator('.souvenir', { hasText: 'Em · Farragut North' });
+    await expect(numbers).toContainText('6 · 0 · 2');
+    await expect(numbers).toContainText('6 · 0 · 3');
+    await numbers.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(numbers.locator('canvas')).toBeInViewport();
+    await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  });
+}

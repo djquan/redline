@@ -1,4 +1,5 @@
 import { HEADINGS, SECTIONS } from '../story/kettle-book';
+import { phoneNumbers } from '../render/two-lines';
 import { cleaningBill, glovesLetter } from '../render/six-fingers';
 import { firstCatch } from '../render/first-catch';
 import { silk } from '../render/queens-hem';
@@ -109,6 +110,11 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
+    } else if (item.picture === 'numbers') {
+      const print = papers.get(item.picture) ?? phoneNumbers(w.you.name);
+      papers.set(item.picture, print);
+      print.setAttribute('aria-hidden', 'true');
+      entry.append(print);
     } else if (item.picture === 'six-fingers') {
       const front = papers.get(item.picture) ?? glovesLetter();
       const back = papers.get('cleaning-bill') ?? cleaningBill(false);

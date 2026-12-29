@@ -1,3 +1,4 @@
+export const RIDER_NUMBER = '6 · 0 · 2';
 export const PORTER_NUMBER = '6 · 0 · 3';
 
 export const SERVICES = {

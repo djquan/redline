@@ -134,6 +134,7 @@ import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing, drawingTogether } from './charcoal';
+import { twoLines } from './two-lines';
 import { cleaningBill, gloveExchange } from './six-fingers';
 import { copyingPen, pinnedFish } from './first-catch';
 import { twoLeft } from './two-left';
@@ -442,6 +443,7 @@ export class Stage {
       if (b.p.prop === 'school-car') this.rollers = rollingRoad(b.o);
       if (scene.id === 'depot' && b.p.prop === 'switchboard') b.o.name = 'depot-exchange';
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
+      if (scene.id === 'market' && b.p.prop === 'suitcase' && b.p.y === 4) b.o.name = 'arrival-case';
       if (scene.id === 'market' && (b.p.prop === 'pylon' || b.p.prop === 'keg')) b.o.name = 'clear-for-lift';
       if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
       if (b.p.prop === 'ghost-tower') {
@@ -1110,6 +1112,7 @@ export class Stage {
     }
     if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
+    if (shot === 'two-lines' || shot === 'picked-line' || shot === 'first-caller') return this.insert(twoLines(shot));
     if (shot === 'six-fingers' || shot === 'five-back') return this.insert(gloveExchange(shot === 'five-back'));
     if (shot === 'cleaning-bill') return this.insert(showPrint(cleaningBill(true), shot, 3.9).view);
     if (shot === 'first-catch' || shot === 'weighed-fish') return this.insert(copyingPen(shot === 'weighed-fish'));

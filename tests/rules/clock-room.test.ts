@@ -22,6 +22,8 @@ for (const [link, word, contact] of [['calls', 'Six Fingers', 'em-friends'], ['p
     expect(a.lines.some(s => s.includes(word))).toBe(true);
     const entry = cityPapers(a.tale).find(p => p.name === 'Em · The Clock Room')!;
     expect(entry.text).toContain(GIFTS[present].home);
+    expect(entry.picture).toBe('numbers');
+    expect(entry.text).toContain('6 · 0 · 3');
     expect(entry.text).not.toContain('looking for somewhere');
   });
 }

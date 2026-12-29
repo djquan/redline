@@ -44,3 +44,85 @@ export function windowAnswer(at: THREE.Vector3, cast: ReadonlyMap<string, Perfor
     },
   });
 }
+
+/** A reflection first puts out the opposite hand. Trading boots decides
+ * which of the two breaks the symmetry for the handshake. */
+export function handshake(shot: 'mirror-hands' | 'em-changes' | 'you-change', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string) {
+  const rider = cast.get(hero)?.actor, em = cast.get('extra-em')?.actor;
+  if (!rider || !em) return;
+  const scale = rider.look.scale, span = 0.52 * scale;
+  const x = 8.71, z = 14.98;
+  const youBack = rider.takeMark(x - span, z + span, 2.34, { 'spine.quaternion': e(0.028) });
+  const emBack = em.takeMark(x + span, z - span, -0.76, { 'spine.quaternion': e(0.028) });
+  const youLook = turn(rider, 'head', e(-0.08, -0.13), e(0.1, -0.22, -0.11));
+  const emLooks = turn(em, 'head', e(-0.08, 0.13), e(0.1, 0.22, 0.14));
+  const near = new THREE.Vector3(0.64, -1, 0.64), far = new THREE.Vector3(-0.64, -1, -0.64);
+  const yourRight = reachWith(rider, 'r', near), yourLeft = reachWith(rider, 'l', far);
+  const theirLeft = reachWith(em, 'l', near), theirRight = reachWith(em, 'r', far);
+  const point = new THREE.Vector3();
+  const reach = (side: number, depth: number, height: number) =>
+    point.set(x + (depth + side) * scale, height * scale, z + (depth - side) * scale);
+  const { smoothstep } = THREE.MathUtils;
+  const first = shot === 'mirror-hands', trade = shot === 'em-changes';
+  let t = 0;
+  at.set(x, 1.17 * scale, z);
+  return closeUp(cast, [rider, em], {
+    nameSide: 'above', framing: frame(4.15 * scale, 3.31 * scale),
+    tick(dt, still) {
+      t = still ? 3 : t + dt;
+      const offer = first ? smoothstep(t, 0.38, 1) : 1;
+      const withdraw = first ? 0 : smoothstep(t, 0.16, 0.62);
+      const clasp = first ? 0 : smoothstep(t, 0.43, 0.96);
+      const look = offer - (first ? 0 : smoothstep(t, 0.91, 1.51));
+      const shake = still || first ? 0 : Math.sin((t - 0.96) * 13) * 0.084 * (clasp - smoothstep(t, 1.27, 1.88));
+      youLook(look); emLooks(look);
+      const y = 0.99 + shake;
+      const out = (side: number, amount: number) => reach(side * (0.46 - 0.406 * amount),
+        0.31 - 0.26 * clasp * amount, 0.6 + (y - 0.6) * amount);
+      const back = (side: number, amount: number) => reach(side * (0.47 - 0.416 * amount),
+        -0.33 + 0.38 * amount, 0.61 + (y - 0.61) * amount);
+      yourRight(out(-1, offer - (trade ? 0 : withdraw)));
+      theirLeft(out(1, offer - (trade ? withdraw : 0)));
+      yourLeft(back(-1, trade ? 0 : clasp));
+      theirRight(back(1, trade ? clasp : 0));
+    },
+    dispose() { youBack(); emBack(); },
+  });
+}
+
+export function firstArrival(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, checking: boolean) {
+  const visitor = cast.get('extra-traveller')?.actor;
+  const bag = set.getObjectByName('arrival-case');
+  if (!visitor || !bag) return;
+  const position = bag.position.clone(), rotation = bag.rotation.clone(), scale = bag.scale.clone();
+  // Stand clear of the high rail at the end of the mail cart.
+  const x = 26.84, z = 10.04;
+  const reset = visitor.takeMark(x, z, 0.65, {});
+  const handle = reachWith(visitor, 'l', new THREE.Vector3(1, -1, -0.18));
+  const palm = reachWith(visitor, 'r', new THREE.Vector3(-1, -1, 0.32));
+  const look = turn(visitor, 'head', e(0.41, -0.34, 0.16), e(-0.11, 0.18, -0.13));
+  const target = new THREE.Vector3();
+  bag.scale.setScalar(0.61);
+  bag.position.set(x + 0.79, 0, z - 0.06);
+  bag.rotation.y = 0.69;
+  at.set(x + 0.27, 1.15, z + 0.08);
+  let time = 0;
+  return closeUp(cast, [visitor], {
+    featured: bag, nameSide: 'above', framing: frame(4.19, 3.84),
+    tick(dt, still) {
+      time += dt;
+      const putDown = !checking || still ? 1 : THREE.MathUtils.smoothstep(time, 0, 0.52);
+      bag.rotation.x = -0.23 * (1 - putDown);
+      handle(bag.localToWorld(target.set(0, 2.165, -0.22)));
+      const up = checking ? 0 : still ? 1 : THREE.MathUtils.smoothstep(time, 0, 0.59);
+      look(up);
+      palm(target.set(x + 0.2 - 0.29 * up, 1.27 - 0.62 * up, z + 0.65 - 0.22 * up));
+    },
+    dispose() {
+      bag.position.copy(position);
+      bag.rotation.copy(rotation);
+      bag.scale.copy(scale);
+      reset();
+    },
+  });
+}

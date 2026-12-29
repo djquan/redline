@@ -39,23 +39,27 @@ async function lastCall(d: Director, w: World) {
   ]);
   w.flag(goodbye.id);
   if (goodbye.id === 'stay-minute') {
-    await d.say(em, w.has('em-family') ? 'Goodbye, then. I’ve always wanted to be the one who says, “Take a coat.”'
+    await d.say({ ...em, acting: 'mirror-hands' }, w.has('em-family') ? 'Goodbye, then. I’ve always wanted to be the one who says, “Take a coat.”'
       : w.has('em-local') ? 'Goodbye. If you ever need me, ask for Luz. She can wake me up with that pillowcase.'
       : 'Goodbye, old friend. When I used to say it with you, I never knew who we were saying it to.');
-    await d.say(null, w.has('swap-boot') ? 'You both put out the same hand. Em changes hands first. “You gave up your right boot,” they say. “My turn.”'
-      : 'You both put out the same hand. One of you has to change. You do.');
+    const traded = w.has('swap-boot');
+    await d.look({ x: 3.2, y: 6.3 }, 0.7, { acting: traded ? 'em-changes' : 'you-change' });
+    await d.say(null, 'You offer your right hand. Em offers their left. ' + (traded
+      ? 'Em changes hands first. “You gave up your right boot,” they say. “My turn.”'
+      : 'You change hands. For the first time in your life you get to shake hands with your reflection.'));
   } else await d.say(em, 'I’ll be looking. If there’s somebody else in the way, get them to pass it on.');
   await d.walk('extra-em', [{ x: 5, y: 3 }, { x: 6, y: 2 }]);
   await d.crowd([desk, here(late, 'traveller', 12, 4, 13, 4)]);
-  await d.look({ x: 12.3, y: 4 }, 0.7);
+  const visitor = { ...late, acting: 'off-the-glass' as const };
+  await d.look({ x: 12.3, y: 4 }, 0.7, { acting: 'read-hand' });
   await d.say(null, 'By the time you reach the other end of the market, a man is standing by the luggage cart. He’s written ' + PORTER_NUMBER + ' on the palm of his hand.');
   const sign = welcome(w.tale);
   if (sign && w.has('loft-chalk')) {
     const address = w.has('moved-street') ? 'Above the laundry on Eighth.' : 'Over on Plover Street.';
-    await d.say(late, 'They told me to look for a ' + sign.symbol + '. I saw one from the other side of the glass at Number Six last night. ' + address + ' A little girl drew it in the steam for me.');
+    await d.say(visitor, 'They told me to look for a ' + sign.symbol + '. I saw one from the other side of the glass at Number Six last night. ' + address + ' A little girl drew it in the steam for me.');
   }
   const present = gift(w.tale.flags);
-  await d.say(late, present === 'quilt' ? 'They said there’s a place over the bakery. I can smell it from here. I wonder if I’ll be able to sleep.'
+  await d.say(visitor, present === 'quilt' ? 'They said there’s a place over the bakery. I can smell it from here. I wonder if I’ll be able to sleep.'
     : present === 'directory' ? 'Do you know the way up to the clock? I’m told there’s a lady wants bees on her roof. I’ve got the suit with me.'
     : 'I was walking the wrong way till the red light came on. Did you know you can see it in the glass from both sides?');
   w.flag('first-arrival');
