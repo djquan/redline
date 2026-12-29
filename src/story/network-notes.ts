@@ -1,3 +1,4 @@
+import { workCars, yellowDog } from './work-car';
 import { permission, paperText, paperAnswer } from './permission';
 import { windowSign } from './window-sign';
 import { markedLoad } from './hill-map';
@@ -101,6 +102,13 @@ export type CityPicture = 'numbers' | 'six-fingers' | 'first-catch' | 'hem' | 's
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items: { icon: string; name: string; text: string; picture?: CityPicture }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  if (has('yellow-dog')) {
+    const car = workCars.find(id => has('car-' + id));
+    const start = has('lost-wood') ? 'You told Em about the dog who went back for your hat. His reflection brought it home.'
+      : has('pa-seat') ? 'Em’s announcement reached the far side of the glass. The man with the suitcase looked under his seat.'
+      : 'Em’s announcement made the man with the suitcase look back. He held the door for one more passenger.';
+    items.push({ icon: 'note', name: 'The yellow dog', text: start + (car ? ' ' + yellowDog[car] : '') });
+  }
   if (has('half-plan')) items.push({ icon: 'note', picture: 'survey', name: 'Floor plan of Number Six',
     text: 'Red pencil marks the kitchen wall that holds up the house. Someone circled a door under the stairs.' });
   const link = service(t.flags);

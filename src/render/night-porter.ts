@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cyl, mat } from './solids';
 import { release } from './assets';
 import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import { swatch } from './wardrobe';
@@ -90,13 +91,62 @@ export function handshake(shot: 'mirror-hands' | 'em-changes' | 'you-change', at
   });
 }
 
-export function firstArrival(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, checking: boolean) {
+function woollyHat() {
+  const hat = new THREE.Group(), yarn = mat('#b72a49'), trim = mat('#ffcd8c');
+  hat.name = 'woolly-hat';
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10, 0, 2 * Math.PI, 0, Math.PI / 2), yarn);
+  hat.add(cap);
+  cyl(hat, 0.35, 0.355, 0.115, 0, -0.045, 0, yarn);
+  cyl(hat, 0.356, 0.356, 0.038, 0, -0.008, 0, trim);
+  const bobble = new THREE.Mesh(new THREE.IcosahedronGeometry(0.116, 1), trim);
+  hat.add(bobble);
+  bobble.position.y = 0.336;
+  hat.rotation.set(-0.55, 0, -2.56);
+  hat.position.set(-0.12, -0.39, 0.54);
+  return hat;
+}
+
+export function scratchEars(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string) {
+  const dog = cast.get('extra-yellow')?.actor, rider = cast.get(hero)?.actor;
+  const head = dog?.root.getObjectByName('animal-head');
+  if (!rider || !dog || !head) return;
+  const scale = rider.look.scale;
+  const x = 27.36, z = 12.82;
+  const leave = rider.takeMark(x, z, 1.29, {});
+  const sit = dog.takeMark(x + 0.2 + 0.69 * scale, z - 0.68, -0.25, {});
+  const look = turn(rider, 'head', e(-0.04), e(-0.23, 0.27, 0.05));
+  const right = reachWith(rider, 'r', new THREE.Vector3(1, -1, 1));
+  const left = reachWith(rider, 'l', new THREE.Vector3(-1, -1, -1));
+  const point = new THREE.Vector3(), from = new THREE.Vector3();
+  at.set(x + 0.55, scale * 0.53 + 0.54, z - 0.24);
+  let t = 0;
+  return closeUp(cast, [rider, dog], {
+    framing: frame(4.31, 3.52),
+    tick(dt, still) {
+      t += dt;
+      const reach = still ? 1 : THREE.MathUtils.smoothstep(t, 0.16, 0.66);
+      const stroke = still ? 0 : Math.sin(t * 16) * 0.084;
+      look(reach);
+      right(from.set(x + 0.32, 0.71 * scale, z + 0.21).lerp(head.localToWorld(point.set(-0.11, 0.24, stroke)), reach));
+      left(from.set(x - 0.16, 0.71 * scale, z - 0.32).lerp(head.localToWorld(point.set(-0.31, 0.11, -stroke)), reach));
+    },
+    dispose() { leave(); sit(); },
+  });
+}
+
+export function firstArrival(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D,
+  shot: 'read-hand' | 'off-the-glass' | 'one-more' | 'woolly-hat') {
+  const checking = shot === 'read-hand';
   const visitor = cast.get('extra-traveller')?.actor;
   const bag = set.getObjectByName('arrival-case');
   if (!visitor || !bag) return;
   const position = bag.position.clone(), rotation = bag.rotation.clone(), scale = bag.scale.clone();
   // Stand clear of the high rail at the end of the mail cart.
-  const x = 26.84, z = 10.04;
+  const companion = shot === 'one-more' || shot === 'woolly-hat' ? cast.get('extra-yellow')?.actor : undefined;
+  const x = companion ? 28.19 : 26.84, z = companion ? 11.37 : 10.04;
+  const sit = companion?.takeMark(x - 1.36, z + 1.23, 1.57, {});
+  const hat = shot === 'woolly-hat' && companion ? woollyHat() : undefined;
+  if (hat) companion?.root.getObjectByName('animal-head')?.add(hat);
   const reset = visitor.takeMark(x, z, 0.65, {});
   const handle = reachWith(visitor, 'l', new THREE.Vector3(1, -1, -0.18));
   const palm = reachWith(visitor, 'r', new THREE.Vector3(-1, -1, 0.32));
@@ -106,19 +156,22 @@ export function firstArrival(at: THREE.Vector3, cast: ReadonlyMap<string, Perfor
   bag.position.set(x + 0.79, 0, z - 0.06);
   bag.rotation.y = 0.69;
   at.set(x + 0.27, 1.15, z + 0.08);
+  if (companion) at.set(x - 0.37, 1.1, z + 0.34);
   let time = 0;
-  return closeUp(cast, [visitor], {
-    featured: bag, nameSide: 'above', framing: frame(4.19, 3.84),
+  return closeUp(cast, companion ? [visitor, companion] : [visitor], {
+    featured: bag, nameSide: 'above', framing: companion ? frame(5.18, 4.35) : frame(4.19, 3.84),
     tick(dt, still) {
       time += dt;
       const putDown = !checking || still ? 1 : THREE.MathUtils.smoothstep(time, 0, 0.52);
       bag.rotation.x = -0.23 * (1 - putDown);
       handle(bag.localToWorld(target.set(0, 2.165, -0.22)));
       const up = checking ? 0 : still ? 1 : THREE.MathUtils.smoothstep(time, 0, 0.59);
-      look(up);
+      look(companion ? 0.14 : up);
       palm(target.set(x + 0.2 - 0.29 * up, 1.27 - 0.62 * up, z + 0.65 - 0.22 * up));
     },
     dispose() {
+      if (hat) { hat.removeFromParent(); release(hat); }
+      sit?.();
       bag.position.copy(position);
       bag.rotation.copy(rotation);
       bag.scale.copy(scale);

@@ -17106,7 +17106,7 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
       if (end === 'nonstop' || end === 'dean') w.flag('sela-home');
       else { w.flag('selas-coat'); w.flag(note ? 'coat-mark' : 'coat-aboard'); }
       if (signed) w.flag('em-signed');
-      if (note && end === 'open') w.flag('early-pip');
+      if (note && end === 'open') { w.flag('early-pip'); w.flag('pa-seat'); }
       if (note && end === 'forward') for (const key of ['terms-pairs', 'porchlight', 'one-each']) w.flag(key);
       for (const f of ['city-roof', 'em-home', 'wire-radio', 'loft-quilt', 'em-family', 'birthday-list', 'bring-recipe', 'cooked-pies',
         'yellow-gloves', 'kept-trace', note ? 'pupil-mother' : 'pupil-student']) w.flag(f);
@@ -17180,7 +17180,10 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     if (note) {
       await expect(page.locator('.night-mail[open]')).toContainText(way.answer);
       await expect(page.locator('.post-back')).toContainText(car === 'dance' ? 'waltz' : 'wedding ring');
-      if (end === 'open') await expect(page.locator('.post-back')).toContainText('Pip came early');
+      if (end === 'open') {
+        await expect(page.locator('.post-back')).toContainText('Pip came early');
+        await expect(page.locator('.post-back')).toContainText('yellow dog');
+      }
       await page.locator('.post-office [data-back]').tap();
     }
     await expect(page.locator('.title')).toBeVisible();
@@ -23257,3 +23260,52 @@ for (const [width, height, ancestry] of [[345, 670, 'halfling'], [730, 390, 'orc
     await expect.poll(hands).toMatchObject({ gear: true, holding: false });
   });
 }
+
+for (const [source, arrival, car, job, width, height] of [
+  ['pa-doors', 'holding the door with his nose', 'repairs', 'finds the screws', 346, 650],
+  ['pa-seat', 'under my seat', 'dance', 'two left feet', 740, 385],
+  ['lost-wood', 'red woolly hat', 'kitchen', 'wash the bowls', 390, 688],
+] as const) test('An extra passenger on Car Two · ' + source, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'home-service', tale(['maren'], w => {
+    const rng = new SeededRng(9);
+    w.tale.you = randomBuild('you', () => rng.next(), { cls: 'wizard', ancestry: width === 346 ? 'halfling' : 'human' });
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['wire-radio', 'em-out', 'em-home', 'loft-quilt', 'market-back', source]) w.flag(f);
+  }), 77, { pace: 2, reduceMotion: source === 'pa-seat' });
+  const line = page.locator('.dialogue');
+  await reach(page, '[data-choice=send-sign]');
+  await reach(page, '.dialogue:has-text("palm of his hand") .next');
+  await expect(line).toContainText(arrival);
+  const dog = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const actor = stage.units.get('extra-yellow')?.actor;
+    const head = actor?.root.getObjectByName('animal-head');
+    if (!actor?.root.visible || !head) return;
+    const top = head.localToWorld(head.position.clone().set(0, 0.29, 0));
+    const p = stage.project(top.clone());
+    const hand = stage.units.get('you')?.actor.grip('main');
+    return {
+      visible: document.elementFromPoint(p.x, p.y) === stage.renderer.domElement,
+      hat: !!head.getObjectByName('woolly-hat'),
+      pet: !!hand && hand.getWorldPosition(top.clone()).distanceTo(top) < 0.19,
+    };
+  });
+  await expect.poll(dog).toMatchObject({ visible: true, hat: source === 'lost-wood' });
+  await line.locator('.next').tap();
+  await expect(line).toContainText('ears');
+  await expect.poll(dog).toMatchObject({ visible: true, pet: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(line).toContainText('ears');
+  await expect.poll(dog).toMatchObject({ visible: true, pet: true });
+  await reach(page, '[data-choice=car-' + car + ']');
+  await line.locator('.next').tap();
+  await expect(line).toContainText(job);
+  await expect.poll(dog).toMatchObject({ visible: true, hat: false });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  await pack.getByRole('button', { name: 'Story', exact: true }).tap();
+  await expect(pack.locator('.souvenir', { hasText: 'The yellow dog' })).toContainText(job);
+  await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+});

@@ -210,6 +210,8 @@ When Esther offers tea, listen to where her voice comes from. She’s the one wh
 
 To fight instead, cut the tape. Open **Shock** under the round number to see who’s on red. Once each round, one hero on red can **Return call** to clear their square and shock the Receiver. The red phone makes the first round’s call free. Preview a **Step** or **Stride** to get clear before the round ends. From a safe square, use **Pull Clear** to help a friend within ten feet. When the marks spread into crosses, try stepping diagonally.
 
+If the Receiver wins, you can retry or **Give Em the microphone**. Em offers one station announcement in exchange for both of you walking free. Choose what people will hear. Listen for the recording in Union Market.
+
 ### Saturday and the trip home
 
 **48. The Evening Hour.** Em has two left boots. If you met Tonic at the clinic, tap a spoon on a cup. Otherwise you can trade a boot, check Lost Property or spend five silver on a green pair. Find out what became of the people at the hearing. Decide how Union Market will use the surviving wire. The Night Window can carry twenty private calls, the Letter Train can carry a hundred handwritten letters and Radio Plover gives a different host an hour each night. The first message is for the apple seller. If you chose the Letter Train, look for the original on his stall and a carbon copy in **Pack → Story**.
@@ -218,7 +220,7 @@ To fight instead, cut the tape. Open **Shock** under the round number to see who
 
 **51. The Night Porter.** Help Em settle in above the market. A lantern will guide arrivals, a quilt gives a late traveler a bed, and a directory can match people with rooms or work. Decide who Em can put down as an emergency contact. Downstairs, the friend in the yellow gloves answers through the service you chose in chapter 48. On the Letter Train route, open **Pack → Story → Six Fingers** and turn the drawing over to read the reply. Remember the number Em chose at the Receiver’s window. Their first caller has it written on his hand.
 
-**52. The Way Back.** Say goodbye to Em. Look for the man with the suitcase, then see the school train leave for Low Fell with adults at the controls. Pella can keep Car Two until the village dries out. Turn it into a kitchen, a repair shop or a dance hall. Read the back of Em’s postcard to see how the village used it. Return to the 8:47. You still have to live with what you did in chapter 13. This time you choose what to do the next morning.
+**52. The Way Back.** Say goodbye to Em. Look for the man with the suitcase. If you told Em about getting lost in the woods or helped record an announcement, see who came through the glass with him. Then see the school train leave for Low Fell with adults at the controls. Pella can keep Car Two until the village dries out. Turn it into a kitchen, a repair shop or a dance hall. Read the back of Em’s postcard to see how the village used it. Return to the 8:47. You still have to live with what you did in chapter 13. This time you choose what to do the next morning.
 
 ## Postcards from Em
 

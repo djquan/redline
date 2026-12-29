@@ -57,3 +57,30 @@ test.each([
   expect(a.tale.flags).not.toContain('quiet-line');
   expect(a.lines.filter(line => line.includes(words))).toHaveLength(2);
 });
+
+test.each([
+  ['pa-doors', 'car-kitchen', 'holding the door with his nose', 'wash the bowls'],
+  ['pa-seat', 'car-repairs', 'under my seat', 'finds the screws'],
+  ['lost-wood', 'car-dance', 'red woolly hat', 'two left feet'],
+  ['lost-train', 'car-kitchen', '', ''],
+])('the first caller brings someone home · %s', async (source, car, found, work) => {
+  const bargain = source.startsWith('pa-');
+  const choices = bargain ? ['em-cut', 'cut-first', source, car] : ['twin-line', 'listen-one', 'say-truth', 'twin-rule', source, car];
+  const trip = (quit: number) => read(83, {
+    fullCampaign: true, through: 'home-service', quit,
+    visit: ids => ['call-blue', 'talk-em'].find(id => ids.includes(id)),
+    lean: (cs, w) => w.has('saw-em') ? choices.find(id => cs.some(c => c.id === id)) : undefined,
+    play: (_, __, ___, defeat) => defeat === 'microphone' ? { falls: 1, yielded: true, fallen: [], living: 0 } : undefined,
+  });
+  const a = await trip(0), b = await trip(0.18);
+  expect(a.problems).toEqual([]);
+  expect(b.problems).toEqual([]);
+  expect(a.tale).toEqual(b.tale);
+  expect(a.tale.flags).toEqual(expect.arrayContaining([source, car]));
+  expect(a.tale.flags.includes('yellow-dog')).toBe(!!found);
+  const note = cityPapers(a.tale).find(item => item.name === 'The yellow dog');
+  if (!found) return expect(note).toBeUndefined();
+  expect(a.lines.join(' ')).toContain(found);
+  expect(a.lines.join(' ')).toContain(work);
+  expect(note?.text).toContain(work);
+});

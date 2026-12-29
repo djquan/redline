@@ -97,3 +97,20 @@ test.each([
   expect(message).toContain('Early Sunday');
   expect(message).toContain(news);
 });
+
+test.each([
+  ['kitchen', 'soup stone'], ['dance', 'waltz'], ['repairs', 'wedding ring'],
+])('a yellow stowaway changes the %s story on the back of the card', (car, scene) => {
+  const { book, t } = post();
+  t.flags.push('last-word-rope', 'car-' + car, 'yellow-dog');
+  expect(fileCard(book, t)?.dog).toBeUndefined();
+  t.flags.push('relief-shift');
+  fileCard(book, t);
+  const saved = importSave(JSON.stringify(book)).returns[0]!;
+  expect(saved.dog).toBe(true);
+  expect(newsFromEm(saved).back.at(-1)).toContain(scene);
+  expect(newsFromEm(saved).back.at(-1)).toContain('yellow dog');
+  for (const change of [{ car: undefined }, { dog: 1 }, { dog: 'true' }]) {
+    expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...saved, ...change }] }))).toThrow();
+  }
+});

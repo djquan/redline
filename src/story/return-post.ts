@@ -20,6 +20,7 @@ export interface ReturnCard {
   drove: boolean;
   hill?: Load;
   car?: WorkCar;
+  dog?: true;
   height?: 'door' | 'ribbon';
 }
 
@@ -53,6 +54,12 @@ const guests: Record<Mate, string> = {
   ilyrene: 'Ilyrene came early. There was a little flower frozen in each piece of ice. I saved you a seed.',
 };
 
+const dogNews: Record<WorkCar, string> = {
+  kitchen: 'The yellow dog buried the soup stone. Every Friday he digs it up in time for lunch.',
+  repairs: 'A wedding ring rolled under the bench. The yellow dog brought it back on the end of his nose.',
+  dance: 'Pella’s taught the yellow dog to waltz. She stands on his feet much more often than he stands on hers.',
+};
+
 export function newsFromEm(card: ReturnCard) {
   const { desk, room, city, guest, sign, drove } = card;
   const back = [streets[city]];
@@ -62,7 +69,7 @@ export function newsFromEm(card: ReturnCard) {
   else if (card.height === 'ribbon') back.push('Birdie’s outgrown the ribbon by two inches. She cut it in half this morning. She’s wearing a bow in each plait.');
   else if (!guest && !drove) back.push('Birdie’s learnt to ride a bicycle. The first morning she rode all the way to school and back. It was Sunday.');
   if (card.hill) back.push(hillNews[card.hill]);
-  if (card.car) back.push(carNews[card.car]);
+  if (card.car) back.push(card.dog ? dogNews[card.car] : carNews[card.car]);
   return {
     front: [news[desk], upstairs[room]],
     back,
@@ -81,6 +88,7 @@ export function validReturnCard(c: ReturnCard): boolean {
     && typeof c.city === 'string' && Object.hasOwn(streets, c.city)
     && typeof c.sign === 'string' && Object.hasOwn(signatures, c.sign)
     && (c.car === undefined || workCars.includes(c.car))
+    && (c.dog === undefined || (c.dog === true && c.car !== undefined))
     && (c.hill === undefined || loads.includes(c.hill))
     && (c.height === undefined || c.height === 'door' || c.height === 'ribbon')
     && (c.guest === undefined || isMate(c.guest)) && typeof c.drove === 'boolean';
@@ -100,7 +108,8 @@ export function fileCard(book: { returns: ReturnCard[] }, t: Tale) {
   const car = has('relief-shift') && workCars.find(key => has('car-' + key));
   const hill = has('map-aboard') && markedLoad(t);
   const card: ReturnCard = { end, word: word.id, to: t.you.name, desk, room, city, sign,
-    ...(guest && { guest }), drove: has('drove-one'), ...(height && { height }), ...(hill && { hill }), ...(car && { car }) };
+    ...(guest && { guest }), drove: has('drove-one'), ...(height && { height }), ...(hill && { hill }),
+    ...(car && { car }), ...(car && has('yellow-dog') && { dog: true }) };
   book.returns = [card, ...book.returns.filter(c => c.word !== card.word)];
   return card;
 }

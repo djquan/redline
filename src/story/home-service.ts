@@ -1,4 +1,4 @@
-import { workCar, type WorkCar } from './work-car';
+import { workCar, yellowDog, type WorkCar } from './work-car';
 import { windowSign } from './window-sign';
 import { welcome } from './welcome';
 import { firstName, MATES } from './companions';
@@ -25,6 +25,10 @@ const late: Required<Speaker> = {
   name: 'The man with the suitcase', look: { ...TRAVELLER, cloth: '#46666f', hair: '#dcd3bc', features: ['glasses', 'beard'] },
 };
 
+const dog: Required<Speaker> = {
+  name: 'The yellow dog', look: { ...TRAVELLER, body: 'wolf', tint: '#ebb345', scale: 0.81, features: ['floppy-ears'] },
+};
+
 async function lastCall(d: Director, w: World) {
   const em = reflection(w);
   await d.scene('market', 'night', 'solo');
@@ -49,10 +53,23 @@ async function lastCall(d: Director, w: World) {
       : 'You change hands. For the first time in your life you get to shake hands with your reflection.'));
   } else await d.say(em, 'I’ll be looking. If there’s somebody else in the way, get them to pass it on.');
   await d.walk('extra-em', [{ x: 5, y: 3 }, { x: 6, y: 2 }]);
-  await d.crowd([desk, here(late, 'traveller', 12, 4, 13, 4)]);
+  const guests: Bystander[] = [desk, here(late, 'traveller', 12, 4, 13, 4)];
+  await d.crowd(guests);
   const visitor = { ...late, acting: 'off-the-glass' as const };
   await d.look({ x: 12.3, y: 4 }, 0.7, { acting: 'read-hand' });
   await d.say(null, 'By the time you reach the other end of the market, a man is standing by the luggage cart. He’s written ' + PORTER_NUMBER + ' on the palm of his hand.');
+  if (w.has('pa-doors') || w.has('pa-seat') || w.has('lost-wood')) {
+    const hat = w.has('lost-wood');
+    await d.crowd([...guests, here(dog, 'yellow', 13, 5, 12, 4)]);
+    await d.say({ ...late, acting: hat ? 'woolly-hat' : 'one-more' }, hat
+      ? 'This fellow brought me all the way here. Won’t let me touch that little red woolly hat. Is it yours?'
+      : w.has('pa-seat') ? 'I heard that announcement and had a look under my seat. Two yellow eyebrows. I said, “Is this your stop?”'
+      : 'That voice said to look back. Good thing I did. There he was holding the door with his nose. I let him through.');
+    await d.look({ x: 13, y: 5 }, 0.6, { acting: 'scratch-ears' });
+    await d.say(null, hat ? 'Inside the hat, your name in backwards stitches. You bury your hands in the fur behind his ears. He smells of the woods.'
+      : 'You scratch behind his ears. “Next stop, Low Fell,” you tell him. At the word “stop” he stands on your foot.');
+    w.flag('yellow-dog');
+  }
   const sign = welcome(w.tale);
   if (sign && w.has('loft-chalk')) {
     const address = w.has('moved-street') ? 'Above the laundry on Eighth.' : 'Over on Plover Street.';
@@ -86,6 +103,10 @@ async function lendCar(d: Director, w: World): Promise<WorkCar> {
     await d.say(null, 'Pella’s picked out her partner. The broom. By the end of the first waltz they’ll have all the sawdust off the floor.');
     w.did('You gave Low Fell a dance hall in Car Two.');
   }
+  if (w.has('yellow-dog')) {
+    await d.look({ x: 8.28, y: 5.45 }, 0.46);
+    await d.say(null, yellowDog[car]);
+  }
   await d.look({ x: 8.4, y: 4 }, 0.98);
   return car;
 }
@@ -97,6 +118,7 @@ async function oneShift(d: Director, w: World) {
   const pupil = student(w);
   const crew: Bystander[] = [here(FLOWERS, 'flowers', 10, 3, w.has('one-each') ? 10 : 7, w.has('one-each') ? 4 : 6), here(MILLER, 'pella', 7, 5, 9, 4)];
   if (w.has('one-each')) crew.push({ ...here(BARBARA, 'barbara', 10, 4, 10, 3), holding: { off: 'truck-book' } });
+  if (w.has('yellow-dog')) crew.push(here(dog, 'yellow', 8, 5, 8, 6));
   if (pupil) crew.push(here(pupil, 'pupil', 12, 4, 9, 4));
   await d.crowd(crew);
   await d.showObject('flowers-case', true);
