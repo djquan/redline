@@ -18,7 +18,7 @@ export function willing(w: World): { id: string; name: string; arrival?: string;
     ...(julesHelps(w) ? [{ id: 'extra-jules', name: 'Jules Porter', arrival: 'Jules Porter, digging two red heels into the floor' }] : []),
     ...(violetHelps(w) ? [{ id: 'extra-violet', name: 'Violet Reed', arrival: 'Violet Reed, with newspaper ink on her fingers' }] : []),
     ...(w.has('street-peace') ? [{ id: 'extra-hob', name: 'Hob Arden', arrival: 'Hob Arden, with Carol Whitlock hanging on to his belt' }] : []),
-    ...(w.has('alighted') ? [{ id: 'wet-hat', name: 'The man in the wet hat', arrival: 'The man in the wet hat. He got off eleven years ago. He came back to help' }] : []),
+    ...(w.has('alighted') ? [{ id: 'wet-hat', name: 'The man in the wet hat', arrival: 'The man in the wet hat. He got off eleven years ago and thought he ought to come back and help' }] : []),
     ...(w.has('radio-air') ? [{ id: 'extra-lou', name: 'Lou Finch', arrival: 'Lou Finch, with one hand still on the fader' }] : []),
     ...(w.has('night-mail') ? [{ id: 'extra-rita', name: 'Rita Bell', arrival: 'Rita Bell, who used to do pianos' }] : []),
   ];
