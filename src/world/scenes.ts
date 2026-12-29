@@ -459,7 +459,7 @@ export const SCENES: Record<string, Scene> = {
     props: [
       ...[1, 4, 7, 10, 13, 16].map((x, i) => at('drawers', x, 0, 0, { variant: 1 + i * 30 })),
       ...[1, 4, 7, 10].map((y, i) => at('drawers', 0, y, 3, { variant: 181 + i * 30 })),
-      at('night-window', 8, 5), at('suitcase', 4, 3), at('cardboard-box', 4, 4), at('lantern', 2, 1),
+      at('night-window', 8, 5), at('suitcase', 4, 3, 0, { variant: 0 }), at('cardboard-box', 4, 4), at('lantern', 2, 1),
       at('chair', 9, 3), at('chair', 10, 3), at('parcel', 5, 6), at('payphone', 14, 8),
       at('granite-bench', 8, 11), at('suitcase', 17, 3), at('kiosk', 17, 5), at('cardboard-box', 17, 9),
       at('armchair', 2, 12), at('lamp', 1, 12), at('box', 16, 12), at('suitcase', 17, 12), at('lamp', 18, 12),
