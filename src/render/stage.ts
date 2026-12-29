@@ -31,7 +31,7 @@ import { followBell, hillLanding, lifeline, saucer } from './saucer';
 import { lostMinutes } from './grandfather';
 import { shedPlates } from './mudhook';
 import { millRace } from './low-fell';
-import { drivePress, inkGate } from './composing';
+import { crackWheel, drivePress, inkGate } from './composing';
 import { driversPin, shoePrint } from './chalk-railway';
 import { winners } from './recess';
 import { laundry, nameTape, signedStone } from './wash';
@@ -1452,6 +1452,7 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'press-cracked') { crackWheel(this.set, visible); return; }
     if (visible && name === 'sock-board' && !this.set.getObjectByName(name)) this.set.getObjectByName('cab-details')?.add(sockBoard());
     if (visible && name === 'postal-scale' && !this.set.getObjectByName(name)) this.set.add(postalScale());
     if (name.startsWith('welcome-')) {

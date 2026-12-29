@@ -110,13 +110,18 @@ async function matchbox(d: Director, w: World) {
   w.did('You printed a label for Drawer 148. Look for the printer’s fees in the file room.');
 }
 
+const printer = { ...SUTTER, acting: 'press-class' } as const;
+const sylvie = { ...SYLVIE, acting: 'press-class' } as const;
+const birdie = { ...GIRL, acting: 'press-class' } as const;
+const nico = { ...NICO, acting: 'press-children' } as const;
+
 async function cases(d: Director, w: World) {
   await d.crowd(byPress);
   await d.look({ x: 10, y: 2.5 }, 0.94, { acting: { pica: 'heel' } });
   await d.say(null, w.has('bay-fire') ? 'Sutter comes back in, checks the floor for scorch marks and starts up the press. With every stroke he raises one foot. A mouse is eating crumbs under his heel.'
     : 'There’s a man feeding the press a sheet at a time. With every stroke he raises one foot. A mouse is eating crumbs under his heel.');
-  await d.say(SYLVIE, 'Sutter. Take your hands off that machine.');
-  await d.say(SUTTER, 'In a minute. I’m printing the lunch menus. We’ve got twenty minutes before I have to put the new class through.');
+  await d.say(sylvie, 'Sutter. Take your hands off that machine.');
+  await d.say(printer, 'I’m still printing the lunch menus. You’ve got twenty minutes before I put the new class through.');
   for (;;) {
     await d.look({ x: 9, y: 3.7 }, 1.03);
     const at = await d.roam([
@@ -133,98 +138,101 @@ async function cases(d: Director, w: World) {
       await d.look({ x: 6.5, y: 5 }, 0.54, { acting: 'type-case' });
       await d.say(null, 'Thirty brass strips, one for each new pupil. The names are backwards. One is easy to read either way. ADA.');
       if (w.has('nico-heel')) {
-        await d.say(NICO, 'Now read the back. Go on. Press it into the clay like I did.');
+        await d.say(nico, 'Now read the back. Go on. Press it into the clay like I did.');
         await d.look({ x: 6.5, y: 5 }, 0.54, { acting: 'plate-address' });
         await d.say(null, 'The clay takes the shape of a signature. NILES BELL. Beneath it, a return address. File room, drawer 147.');
         w.flag('plate-address');
-      } else if (w.has('kept-proof') || w.has('rubbing')) {
-        await d.look({ x: 6.5, y: 5 }, 0.54, { acting: { proof: w.has('rubbing') ? 'rubbing' : 'back' } });
       }
-      await d.say(SYLVIE, 'That signature on Ada’s form… Dad hasn’t signed like that since I was ten. He broke his right hand. He’s used his left ever since.');
+      const showCopy = !w.has('plate-address') && (w.has('kept-proof') || w.has('rubbing'));
+      if (showCopy) await d.look({ x: 6.5, y: 5 }, 0.54, { acting: { proof: w.has('rubbing') ? 'rubbing' : 'back' } });
+      await d.say(showCopy ? SYLVIE : sylvie, 'That signature on Ada’s form… Dad hasn’t signed like that since I was ten. He broke his right hand. He’s used his left ever since.');
     } else if (at === 'tray') {
       w.flag('under-copy');
       await d.look({ x: 11.6, y: 5 }, 0.55, { acting: 'lunch-tray' });
       await d.say(null, 'Under the lunch menu, a blue list of allergies. The children have filled in an extra line under each name.');
-      await d.say(GIRL, 'That’s for our first supper back home. I put fresh pears. I don’t like the ones in syrup.');
-      await d.say(NICO, 'I put a dog. Nobody told me it was meant to be food.');
+      await d.say({ ...GIRL, acting: 'press-children' }, 'That’s for our first supper back home. I put fresh pears. I don’t like the ones in syrup.');
+      await d.say(nico, 'I put a dog. Nobody told me it was meant to be food.');
     } else {
       w.flag('press-lock');
       await d.look({ x: 10.5, y: 1.7 }, 0.73, { acting: 'press-locks' });
       await d.say(null, 'Two keyholes. One opens the lid. The other frees the wheel. A brass strip above the handle reads KEEP BOTH HANDS ON THE BRAKE.');
-      await d.say(GIRL, 'It’s like a tram. Take one hand off and it starts up again.');
+      await d.say({ ...GIRL, acting: 'press-children' }, 'It’s like a tram. Take one hand off and it starts up again.');
     }
   }
 }
 
 async function stop(d: Director, w: World) {
   await d.look({ x: 10, y: 3.2 }, 0.83);
-  await d.say(SUTTER, 'Miss Bell. You’re down for a house with a blue door. Your father is to meet you on the platform.');
-  await d.say(SYLVIE, 'My father’s at home with my daughter.');
-  await d.say(SUTTER, 'I was talking to the little one.');
+  await d.say(printer, 'Miss Bell. Blue front door, is that right? Your father’s to meet you on the platform.');
+  await d.say(sylvie, 'My father’s at home with my daughter.');
+  await d.say({ ...SUTTER, acting: 'press-turn' }, 'I was talking to the little one.');
   const evidence = w.has('kept-proof') || w.has('plate-address');
-  const answer = await d.choose(SUTTER, 'The class goes home tonight. I’ve been waiting a long time to tell them that.', [
-    ...only(evidence, { id: 'proof', text: w.has('kept-proof') ? 'Lay out Nico’s proof. “Whose signature is this?”' : 'Show him the back of Ada’s plate.' }),
-    ...only(w.has('rubbing'), { id: 'rubbing', text: 'Lay out the rubbing. “Who signed for Ada, Mr. Sutter?”' }),
-    ...only(w.has('under-copy'), { id: 'pears', text: 'Ask him what Birdie wants for supper.' }),
+  const answer = await d.choose(printer, 'I print thirty new names tonight, and these children finally get to go home.', [
+    ...only(evidence, { id: 'proof', text: w.has('kept-proof') ? 'Show Nico’s proof. “Who signed?”' : 'Show him the back of Ada’s plate.' }),
+    ...only(w.has('rubbing'), { id: 'rubbing', text: 'Show the rubbing. “Who signed for Ada?”' }),
+    ...only(w.has('under-copy'), { id: 'pears', text: '“What does Birdie want for supper?”' }),
     { id: 'listen', text: '“What if the next thirty families say no?”' },
     { id: 'tell-birdie', text: 'Let Birdie tell him who’s taking her place.' },
   ]);
   if (answer.id === 'pears') {
-    await d.say(SUTTER, 'Pears. And since you ask, I’ve found a dog for the Park boy. He’s in my office eating a shoe.');
-    await d.say(NICO, 'My other shoe?');
+    await d.say({ ...SUTTER, acting: 'press-shoe' }, 'Fresh pears. No syrup. And I found you a dog, Nico. He’s in my office eating a shoe.');
+    await d.say({ ...NICO, acting: 'press-shoe' }, 'My other shoe?');
     w.flag('parks-dog');
   } else if (answer.id === 'proof' || answer.id === 'rubbing') {
     if (answer.id === 'rubbing' || w.has('kept-proof')) {
       await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { proof: answer.id === 'rubbing' ? 'rubbing' : 'back' } });
     } else await d.look({ x: 10, y: 3.2 }, 0.83, { acting: 'plate-address' });
-    await d.say(SUTTER, 'Niles Bell. I cut it myself. Took three tries to get the glasses right. I can show you every signature I’ve forged in this building.');
+    await d.say(SUTTER, 'Niles Bell. I cut it myself. Took three tries to get the glasses right. I forged all thirty.');
     w.flag('admission');
   } else if (answer.id === 'tell-birdie') {
-    await d.say(GIRL, 'She’s called Ada. She’s my daughter. I’ve only just found out.');
+    await d.say(birdie, 'She’s called Ada. She’s my daughter. I’ve only just found out.');
     await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { pica: 'land' } });
     await d.say(null, 'Sutter looks from one Bell to the other. His raised foot comes down very slowly, beside the mouse.');
     w.flag('birdie-spoke');
-  } else await d.say(SUTTER, 'They did. Every one of them.');
-  await d.say(SUTTER, 'When our station fell in, a little girl drove a train down the main street and got us out. My brother was still in his bath. She let him bring it.');
-  await d.say(GIRL, 'You were the one who held the plug in.');
-  await d.say(SUTTER, 'That was forty years ago. Your teacher sends me a photograph every Christmas. The first year I got one I was younger than you.');
-  await d.say(SYLVIE, 'And forty years from now somebody else can stand here and do this for Ada.');
+  } else await d.say(printer, 'They did. All thirty. So I copied the signatures from the first trip.');
+  await d.say(printer, 'When our station fell in, a little girl drove a train down the main street and got us out. My brother was in the bath. She let him bring it.');
+  await d.say(birdie, 'You were the one who held the plug in.');
+  await d.say(printer, 'That was forty years ago. Every Christmas Miss Keene sends me a class photo. I used to be younger than you, Birdie.');
+  await d.say(sylvie, 'And forty years from now, who’ll print a way home for Ada?');
   await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { pica: 'crumb' } });
   await d.say(null, 'The last menu slides out. ' + (w.has('met-pica') ? 'Pica' : 'The mouse') + ' carries a crumb into the wall.');
-  const action = await d.choose(SUTTER, 'If I stop the press, those children have to go back to work. One new driver for every one who leaves.', [
-    ...only(w.has('press-lock') || w.has('delivered-ilyrene'), { id: 'brake-press', text: 'Hold the brake. Have Sutter give you the brass key.', why: 'Leave the press in working order' }),
+  const action = await d.choose(printer, 'One driver in, one out. Stop the press and Birdie’s back at the wheel.', [
+    ...only(w.has('press-lock') || w.has('delivered-ilyrene'), { id: 'brake-press', text: 'Hold the brake for Sutter.', why: 'Keep the press intact' }),
     ...only(w.has('admission') || w.has('birdie-spoke') || w.has('parks-dog'), {
-      id: 'help-stop', text: w.has('parks-dog') ? '“Bring the dog to class. We’ll save you a seat.”' : '“Come to the classroom with us. Tell them yourself.”',
-      why: 'Ask Sutter to stand with you',
+      id: 'help-stop', text: w.has('parks-dog') ? '“Come to class. Bring the dog.”' : '“Come to class. Tell them yourself.”',
+      why: 'Stop it together',
     }),
-    { id: 'lift-type', text: 'Take all thirty nameplates out of the press.', why: 'Stop the printing. Carry the plates with you.' },
-    { id: 'spoil', text: 'Tip the wash water into the ink.', why: 'Ruin the press for good. Leave the papers intact.' },
+    { id: 'lift-type', text: 'Take all thirty nameplates.', why: 'Carry Ada’s name with you' },
+    { id: 'spoil', text: 'Pour water into the ink.', why: 'Ruin the press. Spare the papers.' },
   ]);
   w.flag('stop-' + action.id);
   if (action.id === 'spoil') {
-    await d.say(null, 'You take the bucket in both hands. Sutter pulls a brass key off its string and tells you to get the lid open.');
+    await d.look({ x: 10.5, y: 1.7 }, 0.73, { acting: 'unlock-lid' });
+    await d.say(null, 'You take the bucket in both hands. Sutter takes the brass key from around his neck. He opens the lid for you.');
+    await d.showObject('press-cracked', true);
+    await d.look({ x: 11.5, y: 1 }, 0.62, { acting: 'last-turn' });
     await d.say(null, 'The first splash turns the ink to stone. The wheel comes round one last time and cracks clean through.');
   } else {
     if (action.id === 'help-stop') {
       w.flag('sutter-with');
       if (w.has('parks-dog')) {
-        await d.say(NICO, 'I can hold his leash. You’ll need both hands.');
-        await d.say(SUTTER, 'What for?');
-        await d.say(NICO, 'One to put up when you want to talk. One to put over your mouth till she calls on you.');
+        await d.say({ ...NICO, acting: 'press-shoe' }, 'I can hold his leash. You’ll need both hands.');
+        await d.say({ ...SUTTER, acting: 'press-shoe' }, 'What for?');
+        await d.say({ ...NICO, acting: 'press-shoe' }, 'One to put up when you want to talk. One to put over your mouth till she calls on you.');
       }
-      await d.say(SUTTER, 'She’s invited me every Christmas. I’ve always thought I’d come with good news.');
+      await d.say(printer, 'Miss Keene asks me every Christmas. I kept thinking I’d come when I had good news.');
     }
     await d.look({ x: 10.5, y: 1.7 }, 0.73, { acting: 'unlock-lid' });
-    await d.say(null, 'Sutter slips the key from around his neck. You turn it in the first lock. The lid lifts. Under it, thirty names waiting to go through.');
+    await d.say(null, 'Sutter slips the key from around his neck. He turns it in the first lock. The lid lifts. Thirty names waiting to go through.');
     await d.look({ x: 10.5, y: 1.7 }, 0.73, { acting: action.id === 'lift-type' ? 'lift-rack' : 'press-brake' });
     await d.say(null, action.id === 'lift-type' ? 'You lift the rack of names clear. Sutter puts his shoulder under the other end.' : 'You pull down the brake. Sutter turns the key in the second lock. The belt slips off the wheel.');
   }
   await d.showObject('press-stopped', true);
   w.flag('press-stopped');
-  await d.say(GIRL, w.has('paper-hurts') ? 'My elbow’s all right. See? It was just the machine.' : 'I can still feel my loose tooth. Is it meant to come out now?');
-  await d.say(SUTTER, 'Keep the key. It opens the file room downstairs too. The order I work from is in there. It says a pupil has to take the wheel.');
-  await d.say(NICO, w.has('plate-address') ? 'That’s the address on the back of Ada’s plate.' : 'I know where that is. They send the wrong letters down there.');
-  await d.say(null, 'Nico slips on the stairs. You catch him with one arm and grab the rail with the other. For a second you have the brass key between your teeth.');
+  await d.say(birdie, w.has('paper-hurts') ? 'My elbow’s all right. See? It was just the machine.' : 'I can still feel my loose tooth. Is it meant to come out now?');
+  await d.say({ ...SUTTER, acting: 'file-key' }, 'Keep the key. It opens the file room downstairs. Ask for the original rule. My copy says only a pupil can take the wheel.');
+  await d.say(nico, w.has('plate-address') ? 'File room, drawer 147. Just like the back of Ada’s plate.' : 'I know where that is. They send the wrong letters down there.');
+  await d.say(null, 'Nico’s bare foot slips on the top step. You catch him with one arm and grab the rail with the other. You’ve got the brass key between your teeth.');
   if (w.has('delivered-ilyrene')) {
     await d.look({ x: 9, y: 4 }, 0.52, { acting: 'key-in-glass' });
     await d.say(null, 'There’s your reflection in the classroom window. The brass key, your face, the clock behind you. Still ten past ten.');

@@ -16091,6 +16091,20 @@ test('play the chalk railway, miss, recover and finish both schoolyard favors on
   expect(t.flags).toEqual(expect.arrayContaining(['delivered-grukka', 'delivered-fizzwick', 'nico-heel', 'second-go']));
 });
 
+function receivedFileKey(page: Page) {
+  return page.evaluate(() => {
+    const { stage } = window.redline;
+    const key = stage.world.getObjectByName('file-room-key');
+    const hero = stage.units.get('you')?.actor;
+    if (!key?.visible || !hero?.root.visible || !stage.units.get('extra-sutter')?.actor.root.visible) return false;
+    const grip = hero.grip('main')!.getWorldPosition(key.position.clone());
+    const teeth = stage.project(key.localToWorld(key.position.clone().set(0, -0.62, 0)));
+    return key.getWorldPosition(key.position.clone()).distanceTo(grip) < 0.02
+      && document.elementFromPoint(teeth.x, teeth.y) === stage.renderer.domElement
+      && !stage.world.getObjectByName('sutter-cord');
+  });
+}
+
 test('sneak past the ink, stop the wheel and resume beside Sutter on a folding phone', async ({ page }) => {
   test.setTimeout(130_000);
   await page.setViewportSize({ width: 344, height: 695 });
@@ -16119,13 +16133,18 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   await reach(page, '.marker:has-text("Lift the blue")');
   await expect(page.locator('.dialogue')).toContainText('allergies');
   await expect.poll(() => readableInsert(page, 'allergy-list')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("I put a dog") .next');
+  await expect.poll(() => schoolCast(page, ['driver', 'nico'])).toBe(true);
   await page.setViewportSize({ width: 734, height: 631 });
   await reach(page, '.marker:has-text("Inspect the press")');
   await expect(page.locator('.dialogue')).toContainText('keyholes');
   await expect.poll(() => readableInsert(page, 'brake-warning')).toBe(true);
   await reach(page, '.marker:has-text("Confront Sutter")');
   await expect(page.locator('.speaker-name')).toHaveText('Amos Sutter');
-  expect(await page.evaluate(() => ['sutter', 'sylvie', 'nico', 'driver'].every(who => window.redline.stage.units.has('extra-' + who)))).toBe(true);
+  await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'sutter'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("little one") .next');
+  await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'sutter'])).toBe(true);
+  expect(await shown('sutter-cord')).toBe(true);
   await reach(page, '[data-choice=proof]');
   await expect.poll(() => readableInsert(page, 'proof-back')).toBe(true);
   await reach(page, '[data-choice=brake-press]');
@@ -16135,6 +16154,7 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   await expect.poll(() => readableInsert(page, 'wheel-label')).toBe(true);
   await reach(page, '.dialogue:has-text("loose tooth") .next');
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
+  await expect.poll(() => receivedFileKey(page)).toBe(true);
   expect(await shown('press-stopped')).toBe(true);
   const stopped = await wheel();
   await page.waitForTimeout(220);
@@ -16142,6 +16162,7 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
+  await expect.poll(() => receivedFileKey(page)).toBe(true);
   expect(await shown('press-stopped')).toBe(true);
   expect(await shown('ink-gate')).toBe(false);
   await reach(page, '.dialogue:has-text("key between your teeth") .next');
@@ -16213,10 +16234,43 @@ test('Birdie passes down the spare key and the party keeps the proof', async ({ 
   await advanceTo(page, '.dialogue:has-text("NILES BELL") .next');
   await expect.poll(() => readableInsert(page, 'plate-address')).toBe(true);
   await expect(page.locator('.dialogue')).toContainText('drawer 147');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('right hand');
+  await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'sutter'])).toBe(true);
   await reach(page, '.marker:has-text("Confront Sutter")');
   expect(await inHand()).toBe(false);
   await advanceTo(page, '[data-choice=proof]');
   await expect(page.locator('[data-choice=proof]')).toContainText('Nico’s proof');
+});
+
+test('spoiling the ink breaks the flywheel and leaves the brass key intact', async ({ page }) => {
+  await page.setViewportSize({ width: 736, height: 386 });
+  await openStory(page, 'composing', tale(['pip'], w => {
+    w.end('open');
+    w.tale.level = 8;
+  }), 13, { reduceMotion: false, pace: 2 });
+  await reach(page, '[data-choice=pay-paper]');
+  await reach(page, '.marker:has-text("Confront Sutter")');
+  await reach(page, '[data-choice=listen]');
+  await expect(page.locator('.dialogue')).toContainText('copied the signatures');
+  await reach(page, '[data-choice=spoil]');
+  await expect.poll(() => readableInsert(page, 'lid-label')).toBe(true);
+  await reach(page, '.dialogue:has-text("bucket") .next');
+  await expect(page.locator('.dialogue')).toContainText('cracks clean through');
+  const split = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const rim = stage.world.getObjectByName('loose-rim');
+    if (!rim?.parent?.visible || stage.world.getObjectByName('press-wheel')?.visible || rim.position.z < 0.6) return false;
+    const p = stage.project(rim.localToWorld(rim.position.clone().set(0, -0.7, 1.7)));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  });
+  await expect.poll(split).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(split).toBe(true);
+  await reach(page, '.dialogue:has-text("loose tooth") .next');
+  await expect.poll(() => receivedFileKey(page)).toBe(true);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('press-cracked')?.visible)).toBe(true);
 });
 
 test('Nico’s heel clue lets Birdie prove the forgery even after the blue copy is gone', async ({ page }) => {
@@ -20329,10 +20383,17 @@ test('Nico can invite Sutter and the dog even after giving up his proof', async 
   await expect(page.locator('.dialogue')).toContainText('allergies');
   await reach(page, '.marker:has-text("Confront Sutter")');
   await reach(page, '[data-choice=pears]');
+  await expect(page.locator('.dialogue')).toContainText('Fresh pears');
+  await expect.poll(() => schoolCast(page, ['nico', 'sutter'])).toBe(true);
+  await reach(page, '.dialogue:has-text("eating a shoe") .next');
+  await expect(page.locator('.dialogue')).toContainText('My other shoe');
+  await expect.poll(() => schoolCast(page, ['nico', 'sutter'])).toBe(true);
   await reach(page, '[data-choice=help-stop]:has-text("dog")');
   await expect(page.locator('.dialogue')).toContainText('leash');
+  await expect.poll(() => schoolCast(page, ['nico', 'sutter'])).toBe(true);
   await reach(page, '.dialogue:has-text("My elbow") .next');
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
+  await expect.poll(() => receivedFileKey(page)).toBe(true);
 });
 
 test('the whole party returns from the far phone to the west brake before combat and on reload', async ({ page }) => {

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { PressShot } from '../story/director';
+import { inkAndShoe } from './chalk-railway';
 import { release } from './assets';
 import { CAMERA_OFFSET } from './projection';
 import { swatch } from './wardrobe';
@@ -29,17 +31,77 @@ export function atTheBoard(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
   });
 }
 
+function duplicatorKey() {
+  const brass = swatch('duplicator-key'), gold = '#ffc450';
+  brass.panel(gold, 0.98, 0.065, 0.062, -0.04, 0, 0);
+  for (const x of [0.29, 0.41]) brass.panel(gold, 0.073, 0.16, 0.064, x, -0.062, 0);
+  brass.cord(gold, 0.041, [[-0.5, 0, 0], [-0.62, 0.12, 0], [-0.77, 0, 0], [-0.62, -0.12, 0], [-0.5, 0, 0]]);
+  return brass.finish();
+}
+
+/** Line up the two Miss Bells just as they stood at Etta’s board. */
+export function atThePress(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, shot: PressShot) {
+  const kids = shot === 'press-children', dog = shot === 'press-shoe';
+  const mother = kids || dog ? undefined : cast.get('extra-sylvie')?.actor;
+  const left = cast.get(dog ? 'extra-nico' : 'extra-driver')?.actor;
+  const right = cast.get(kids ? 'extra-nico' : 'extra-sutter')?.actor;
+  if (!left || !right) return;
+  const x = 20.1, z = 7.4, gap = mother ? 1.28 : 0.73;
+  const resetMother = mother?.takeMark(x - gap, z + gap, 1.54, { 'head.quaternion': e(-0.17, 0.025) });
+  const resetLeft = left.takeMark(x + (mother ? 0.31 : -gap), z + (mother ? 0.31 : gap), 1.35, {
+    'head.quaternion': e(kids ? -0.29 : -0.41, 0.07),
+  });
+  const resetRight = right.takeMark(x + gap, z - gap, 0.21, { 'head.quaternion': dog ? e(-0.03, -0.2) : e(-0.3, -0.09) });
+  const removeInk = kids || dog ? inkAndShoe(dog ? left : right) : undefined;
+  const nod = shot === 'press-turn' ? turn(right, 'head', e(-0.3, -0.09), e(0.12, -0.35)) : undefined;
+  const chain = !kids && !set.getObjectByName('press-stopped')?.visible ? keyOnCord() : undefined;
+  if (chain) right.root.getObjectByName('chest')!.add(chain);
+  let elapsed = 0;
+  at.set(x, kids ? 0.9 : 1.07, z);
+  return closeUp(cast, mother ? [mother, left, right] : [left, right], {
+    nameSide: 'above', framing: frame(mother ? 6.2 : 4.44, kids ? 3.32 : 3.9),
+    tick(dt, still) {
+      elapsed += dt;
+      nod?.(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.08, 0.59));
+    },
+    dispose() {
+      if (chain) { chain.removeFromParent(); release(chain); }
+      removeInk?.();
+      resetMother?.(); resetLeft(); resetRight();
+    },
+  });
+}
+
+function keyOnCord() {
+  const lanyard = swatch('sutter-cord');
+  lanyard.cord('#4b262d', 0.025, [[-0.37, 0.28, 0.34], [-0.24, 0.15, 0.5], [-0.14, -0.08, 0.59], [0.18, 0.12, 0.53], [0.32, 0.28, 0.35]]);
+  const loop = lanyard.finish(), key = duplicatorKey();
+  key.scale.setScalar(0.6);
+  key.position.set(-0.16, -0.39, 0.58);
+  key.rotation.z = -1.62;
+  loop.add(key);
+  return loop;
+}
+
+export function fileKey(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Performer) {
+  const printer = cast.get('extra-sutter');
+  if (!printer) return;
+  const item = new THREE.Group(), key = duplicatorKey();
+  item.name = 'file-room-key';
+  key.scale.setScalar(0.7);
+  key.position.set(0, -0.33, 0);
+  key.rotation.z = -1.56;
+  item.add(key);
+  return handOver(at, cast, set, printer.actor, hero.actor, item, 20.1, 7.4);
+}
+
 // Use the same reflection in the taxi mirror and an hour later in the window.
 export function keyInGlass(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Performer) {
   const actor = hero.actor, head = actor.root.getObjectByName('head');
   if (!head) return;
   const scale = actor.look.scale;
   const reset = actor.takeMark(65, 19, Math.PI / 4, { 'head.quaternion': e(-0.49) });
-  const brass = swatch('duplicator-key'), gold = '#ffc450';
-  brass.panel(gold, 0.98, 0.065, 0.062, -0.04, 0, 0);
-  for (const x of [0.29, 0.41]) brass.panel(gold, 0.073, 0.16, 0.064, x, -0.062, 0);
-  brass.cord(gold, 0.041, [[-0.5, 0, 0], [-0.62, 0.12, 0], [-0.77, 0, 0], [-0.62, -0.12, 0], [-0.5, 0, 0]]);
-  const key = brass.finish();
+  const key = duplicatorKey();
   key.position.set(0.065, 0.202, actor.look.features.includes('beard') ? 0.64 : 0.536);
   key.rotation.z = 0.15;
   head.add(key);

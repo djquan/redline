@@ -61,10 +61,65 @@ export function letterpress() {
 export function drivePress(g: THREE.Object3D) {
   const wheel = g.getObjectByName('press-wheel')!, head = g.getObjectByName('press-head')!, stop = g.getObjectByName('press-stopped')!;
   return (dt: number, still: boolean) => {
-    if (stop.visible) return;
+    if (stop.visible || !wheel.visible) return;
     if (!still) wheel.rotation.x += dt * 3.2;
     head.position.y = 0.49 * (1 + Math.cos(wheel.rotation.x));
   };
+}
+
+// Build the two parts only when the party spoils the ink. The break persists
+// behind the cast after the close-up, including on a reload mid-conversation.
+export function crackWheel(set: THREE.Object3D, broken: boolean) {
+  const wheel = set.getObjectByName('press-wheel');
+  if (!wheel?.parent) return;
+  wheel.visible = !broken;
+  const old = set.getObjectByName('press-cracked');
+  if (old) { old.visible = broken; return; }
+  if (!broken) return;
+  const hub = swatch('press-cracked'), loose = swatch('loose-rim');
+  const bronze = '#d3a14f', green = '#64a492', black = '#172637';
+  const cut = Math.PI * 0.875;
+  for (let i = 0; i < 8; i++) {
+    const theta = i * Math.PI / 4, part = i === 4 || i === 5 ? loose : hub;
+    part.panel(green, 0.21, 1.58, 0.16, 0, 1.08 * Math.sin(theta), -1.08 * Math.cos(theta)).rotation.x = theta - Math.PI / 2;
+  }
+  hub.round(black, 0.46, 0.46, 1.95, -0.16, 0, 0).rotation.z = Math.PI / 2;
+  hub.round(bronze, 0.21, 0.21, 0.42, 0.67, 0, 0).rotation.z = Math.PI / 2;
+  hub.round('#b32822', 0.2, 0.2, 0.49, 0.31, 1.54, 0).rotation.z = Math.PI / 2;
+  const base = hub.finish(), fragment = loose.finish();
+  for (const part of [base, fragment]) {
+    const span = part === base ? 1.5 : 0.5;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.87, 0.185, 8, 16 * span, Math.PI * span), mat(bronze));
+    rim.rotation.set(0, Math.PI / 2, part === base ? cut + Math.PI / 2 : cut);
+    rim.castShadow = rim.receiveShadow = true;
+    part.add(rim);
+  }
+  base.position.copy(wheel.position);
+  base.add(fragment);
+  wheel.parent.add(base);
+  shear(fragment, 1);
+}
+
+function shear(fragment: THREE.Object3D, t: number) {
+  fragment.position.set(0.41 * t, -0.57 * t * t, 0.64 * t);
+  fragment.rotation.set(-0.27 * t, -0.31 * t, 0.24 * t);
+}
+
+export function lastTurn(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  const hub = set.getObjectByName('press-cracked'), loose = hub?.getObjectByName('loose-rim');
+  if (!hub || !loose) return;
+  hub.getWorldPosition(at);
+  at.y -= 0.28;
+  let elapsed = 0;
+  return closeUp(cast, [], {
+    framing: frame(5.84, 5.68), featured: hub.parent ?? undefined,
+    tick(dt, still) {
+      elapsed = still ? 2 : elapsed + dt;
+      hub.rotation.x = -1.46 * (1 - THREE.MathUtils.smoothstep(elapsed, 0, 0.45));
+      shear(loose, THREE.MathUtils.smoothstep(elapsed, 0.39, 0.74));
+    },
+    dispose() { hub.rotation.x = 0; shear(loose, 1); },
+  });
 }
 
 /** Open type cases. The empty brass compartment is where the names used to be. */

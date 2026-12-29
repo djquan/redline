@@ -6,6 +6,20 @@ import { closeUp, e, frame, turn, type Performer } from './performance';
 import { looseFind } from './worn';
 import { swatch } from './wardrobe';
 
+export function inkAndShoe(child: Performer['actor']) {
+  const shoe = sneaker('nico-left', '#cd5328');
+  shoe.rotation.x = -2.374;
+  child.root.getObjectByName('footl')!.add(shoe);
+  const stain = swatch('printers-ink');
+  stain.oval('#261c3e', 0.139, 0.2, 0.148, 0, 0.13, 0);
+  stain.oval('#392446', 0.095, 0.09, 0.083, -0.068, 0, 0.049);
+  const ink = stain.finish();
+  child.root.getObjectByName('lowerarmr')!.add(ink);
+  return () => {
+    for (const prop of [ink, shoe]) { prop.removeFromParent(); release(prop); }
+  };
+}
+
 /** Carry the three figures from the gap to the far side of the fence. */
 export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'chalk-pair' | 'chalk-song' | 'chalk-gap' | 'ink-warning') {
   const bay = shot === 'ink-warning', nico = bay || shot === 'chalk-gap', singing = shot === 'chalk-song';
@@ -20,18 +34,7 @@ export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
     'head.quaternion': e(-0.38, 0.07),
   });
   const right = child.takeMark(x + gap, z - gap, 0.21, { 'head.quaternion': e(-0.3, -0.09) });
-  const wardrobe: THREE.Group[] = [];
-  if (nico) {
-    const shoe = sneaker('nico-left', '#cd5328');
-    shoe.rotation.x = -2.374;
-    child.root.getObjectByName('footl')!.add(shoe);
-    const stain = swatch('printers-ink');
-    stain.oval('#261c3e', 0.139, 0.2, 0.148, 0, 0.13, 0);
-    stain.oval('#392446', 0.095, 0.09, 0.083, -0.068, 0, 0.049);
-    const ink = stain.finish();
-    child.root.getObjectByName('lowerarmr')!.add(ink);
-    wardrobe.push(ink, shoe);
-  }
+  const removeInk = nico ? inkAndShoe(child) : undefined;
   const glance = turn(girl, 'head', e(-0.38, 0.07), e(-0.57, -1.21));
   const reply = turn(child, 'head', e(-0.3, -0.09), e(-0.51, -0.37));
   at.set(x + (bay ? 0.57 : 0), mother ? 1.07 : 0.88, z);
@@ -45,7 +48,7 @@ export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
       reply(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.34, 0.79));
     },
     dispose() {
-      for (const prop of wardrobe) { prop.removeFromParent(); release(prop); }
+      removeInk?.();
       left?.(); middle(); right();
     },
   });
