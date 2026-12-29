@@ -1097,16 +1097,21 @@ export class App {
         const shot = cut && 'photograph' in cut ? { print: await orLeave(instantPhoto(cut.photograph, cut.location)) }
           : cut && 'acting' in cut ? cut.acting : who?.acting;
         const act = shot && this.stage.perform(shot, this.world!.you.id);
+        let insert: { dispose(): void } | undefined;
         try {
           await orLeave(this.dialogue.say(who, lines, noted(), this.world!.notices(), line => {
             act?.page?.(line);
             if (!cut || 'keepsakes' in cut || 'acting' in cut || 'photograph' in cut) return;
             if ('shots' in cut) { street?.show(cut.shots[line - 1] ?? null); return; }
+            // A one-page memory shares the narration’s save point.
+            insert?.dispose();
+            insert = cut.insert?.line === line ? this.stage.perform(cut.insert.shot, this.world!.you.id) : undefined;
             if (line !== cut.line) return;
             this.stage.survey(cut.at, cut.wide);
             if (cut.reveal) this.storyObject(cut.reveal, true);
           }));
         } finally {
+          insert?.dispose();
           street?.dispose();
           act?.dispose();
           if (morning && gifts) {

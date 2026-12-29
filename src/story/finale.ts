@@ -91,7 +91,7 @@ export const LAST_TRAIN: Chapter = {
     await returnPhone(d, w);
     await serveDenise(d, w);
     if (w.has('denise-trusts')) await placed(d, w);
-    if (!w.has('hands')) { w.flag('hands'); await d.say({ ...DENISE, acting: 'gray-coat' }, w.full ? 'One seat left. That makes it an express. Once it gets going, there’s no holding those doors.' : 'We lost eleven minutes once over a kid’s mitten. Whole family held the doors while he went back for it. Get four people to pull with you and I can’t close those doors.'); }
+    if (!w.has('hands')) { w.flag('hands'); await d.say({ ...DENISE, acting: 'gray-coat' }, w.full ? 'One seat left. That makes it an express. Once it gets going, there’s no holding those doors.' : 'We lost eleven minutes once over a kid’s mitten. Whole family lined up to hold the doors while he ran back for it. Get four people to pull with you and I can’t shut them.'); }
     const remaining = w.seats;
     if (w.has('cause') && !w.full) await fillIt(d, w);
     if (!w.has('platform-blood') && (w.has('red-sneaker') || w.has('boarding-call'))) await meetJules(d, w, remaining - w.seats);
@@ -413,8 +413,9 @@ async function faces(d: Director, w: World) {
 
 /** Hessa knows the voice, and Brannoch finds out how long you've known it. */
 async function theVoice(d: Director, w: World) {
-  await d.say(HESSA, 'That’s her, by the door. That’s the voice that said drop it.');
-  await d.say(as('maren'), 'Yes.');
+  const captain = as('maren');
+  await d.say({ ...HESSA, to: captain, acting: 'at-the-bridge' }, w.has('hessa-forgave') ? 'You did shout. Good girl. Does he know I asked you to?' : 'I’d know that voice anywhere. “Drop it.” You were the girl at the gate.');
+  await d.say({ ...captain, to: HESSA, acting: 'at-the-bridge' }, w.has('hessa-forgave') ? 'I’ll tell him. Bran, I gave the order.' : 'Yes. I gave the order.');
   if (w.has('bridge') && !w.has('bridge-told')) {
     const love = w.bond('maren').heart === 'together';
     await d.say(null, 'Brannoch doesn’t look at Maren. He’s looking at you.');
@@ -489,8 +490,8 @@ export const DOORS: Chapter = {
       ...crowd(28 - familiar.length - waiting.length - sisters.length, [10, 4, 12, 5], facing, true)
         .map((person, i) => ({ ...person, id: 'extra-rider-' + i })),
     ]);
-    await d.look({ x: 9, y: 6 }, 1.25, { line: 5, at: { x: 5.81, y: 3.38 }, wide: 0.48 });
-    await d.say(null, 'It smells like rain on coats. All the way down the aisle, people are turning to look at you.', 'You know these hands. They passed you over their heads to a crack of torchlight. Four of them held the doors apart while you crawled out onto the stone steps at Thornwood.', '“Go and get help,” somebody called after you. “Please.”', 'You remember borrowing a pencil from Hob. There was just room on the notice for the last word.', w.full ? 'There’s one empty seat. There’s a paper cup beside it, still warm.' : 'Among all those people standing, here and there an empty seat. Nobody’s even put a bag down. There’s a paper cup beside yours, still warm.');
+    await d.look({ x: 9, y: 6 }, 1.25, { line: 5, at: { x: 5.81, y: 3.38 }, wide: 0.48, insert: { line: 4, shot: 'borrowed-pencil' } });
+    await d.say(null, 'It smells like rain on coats. All the way down the aisle, people are turning to look at you.', 'You know these hands. They passed you overhead toward a crack of torchlight. Four people held the doors apart while you crawled out onto the stone steps at Thornwood.', '“Go and get help,” somebody called after you. “Please.”', 'By the time you reached the Kettle you’d forgotten all but that last word. You borrowed Hob’s red pencil and wrote it on Vane’s notice.', w.full ? 'There’s one empty seat. There’s a paper cup beside it, still warm.' : 'Nobody’s put so much as a bag on the empty seats. Beside yours, a paper cup. The coffee’s still warm.');
     await d.look({ x: 10.3, y: 6.25 }, 0.84);
     await faces(d, w);
     await passItOn(d, w);

@@ -10839,6 +10839,47 @@ const readableInsert = (page: Page, name: string) => page.evaluate(key => {
   return true;
 }, name);
 
+test('the red pencil brings back the plea at the Kettle before the reserved seat', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'doors', tale(['maren', 'brannoch']), 7, { largeText: true });
+  const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+  for (const resume of [false, true]) {
+    if (resume) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(talk).toContainText('rain on coats');
+    await advanceTo(page, '.dialogue:has-text("Go and get help") .next');
+    await next.tap();
+    await expect(talk).toContainText('Hob’s red pencil');
+    for (const [width, height] of [[344, 545], [751, 390], [704, 850]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => readableInsert(page, 'hob-notice')).toBe(true);
+    }
+  }
+  await next.tap();
+  await expect(talk).toContainText('paper cup');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const cup = stage.world.getObjectByName('paper-cup')!;
+    const p = stage.project(cup.getWorldPosition(cup.position.clone()));
+    return !stage.world.getObjectByName('kettle-plea') && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("girl at the gate") .next');
+  await expectCastInView(page, ['maren', 'hessa', 'wren']);
+  await next.tap();
+  await expect(talk).toContainText('I gave the order');
+  await expectCastInView(page, ['maren', 'hessa', 'wren']);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const child = stage.units.get('wren')!.actor.root;
+    const point = (name: string) => stage.project(child.getObjectByName(name)!.getWorldPosition(child.position.clone()));
+    const fringe = stage.world.getObjectByName('scarf-end')!;
+    const tip = stage.project(fringe.getWorldPosition(child.position.clone()));
+    return Math.abs(tip.y - point('handr').y) < 2 && tip.y > point('head').y + 6;
+  })).toBe(true);
+});
+
 for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture']] as const) {
   test(`Biscuit's collar leaves the bench and comes back on the dog at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });

@@ -127,21 +127,21 @@ export function okafors(reply: boolean, at: THREE.Vector3, cast: Cast, set: THRE
   });
 }
 
-type Family = 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm';
+type Family = 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'at-the-bridge' | 'come-here' | 'on-her-palm';
 
 export function emberhands(beat: Family, at: THREE.Vector3, cast: Cast, set: THREE.Object3D): Performance | undefined {
   const wife = cast.get('hessa')?.actor, child = cast.get('wren')?.actor;
   if (!wife || !child) return;
   const traces = beat === 'on-her-palm';
-  const captain = traces || beat === 'come-here';
+  const captain = traces || beat === 'come-here' || beat === 'at-the-bridge';
   const guest = beat === 'flash-of-red' ? undefined : captain ? cast.get('maren')?.actor
     : (cast.get('brannoch') ?? cast.get('extra-late-brannoch'))?.actor;
   const reset = [
     wife.takeMark(17.58, 8.97, 0.04, traces ? {
       'upperarmr.quaternion': e(2.24, 0, 0.89), 'lowerarmr.quaternion': e(0.11, 0, -0.26),
     } : {}),
-    child.takeMark(18.57, 8.61, -0.68, {
-      'head.quaternion': e(-0.37, -0.32), 'upperarmr.quaternion': e(1.48, 0, 0.72),
+    child.takeMark(18.57, 8.61, -0.11, {
+      'head.quaternion': e(-0.37, -0.64),
     }),
   ];
   if (guest) {
@@ -156,6 +156,7 @@ export function emberhands(beat: Family, at: THREE.Vector3, cast: Cast, set: THR
       guest.root.position.add(hand.setY(0));
     }
   }
+  reachWith(child, 'r', new THREE.Vector3(-1, -0.62, 0.07))(new THREE.Vector3(18.11, 0.57, 8.94));
   const scarf = holdScarf(wife, child, set);
   const look = turn(wife, 'head', e(-0.08, -0.48), traces ? e(0.28, -0.42) : e(0.31, 1.02, -0.08));
   const nod = guest && turn(guest, 'head', e(0, 0.45), traces ? e(0.25, 0.21) : e(0.21, 0.39, -0.13));
@@ -169,9 +170,9 @@ export function emberhands(beat: Family, at: THREE.Vector3, cast: Cast, set: THR
     tick(dt, still) {
       t = still ? 3 : t + dt;
       look(traces || line === 2 ? smoothstep(t, 0.06, 0.64) : 0);
-      nod?.(traces || beat === 'the-other-cup' ? smoothstep(t, 0.13, 0.92) : 0);
+      nod?.(traces || beat === 'the-other-cup' || beat === 'at-the-bridge' ? smoothstep(t, 0.13, 0.92) : 0);
       if (traces) write(0.5 + 0.5 * Math.sin(Math.min(1, t / 2.42) * 8 * Math.PI));
-      else wave(!guest || (captain && line === 1) ? smoothstep(t, 0.12, 0.74) : 0);
+      else wave(!guest || (beat === 'come-here' && line === 1) ? smoothstep(t, 0.12, 0.74) : 0);
       scarf.tick();
     },
     dispose() { scarf.dispose(); for (const leave of reset) leave(); },

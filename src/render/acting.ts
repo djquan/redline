@@ -559,7 +559,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       return player && missedDinner(shot === 'missed-dinner', at, cast, player.actor, set);
     case 'cousins': case 'two-notes': return bellAnswer(shot === 'two-notes', at, cast);
     case 'honest-hat': case 'know-you': return abernathy(shot === 'know-you', at, cast);
-    case 'flash-of-red': case 'there-you-are': case 'the-other-cup': case 'come-here': case 'on-her-palm':
+    case 'flash-of-red': case 'there-you-are': case 'the-other-cup': case 'at-the-bridge': case 'come-here': case 'on-her-palm':
       return emberhands(shot, at, cast, set);
     case 'len': case 'violet': case 'between-seats': return reeds(shot, at, cast);
     case 'by-window': case 'a-story': case 'sisters': return atWindow(shot, at, cast);

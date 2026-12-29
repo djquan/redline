@@ -105,7 +105,7 @@ import { markedSeat, openReward, pencilCase } from './autograph';
 import type { Keepsake, Sitter } from './milo';
 import { treasure } from './treasure';
 import { lapBook, lectureDesk, rainWindows } from './lecture';
-import { innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
+import { borrowedPencil, innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
 import { woodland } from './woodland';
 import { issueTicket } from './moon-ticket';
 import { moonlight } from './moonlight';
@@ -1127,6 +1127,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (shot === 'borrowed-pencil') return this.insert(borrowedPencil());
     if (typeof shot === 'object' && 'bellCup' in shot) return this.insert(cupInHand(shot.bellCup, !!shot.picnic));
     if (typeof shot === 'object' && 'mileSignal' in shot) {
       const mila = this.units.get('extra-mila'), rider = this.units.get(hero);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { footprintOf, type Placed } from '../world/props';
 import { ridersHand } from './handwriting';
+import { closeup } from './closeup';
 import { UNIT } from './ground';
 import { littleCrown } from './coronation';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
@@ -31,6 +32,36 @@ function broadside() {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   return new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.45 });
+}
+
+/** The strip of the Kettle door the passenger remembers from the train. */
+export function borrowedPencil() {
+  const memory = new THREE.Group();
+  memory.name = 'kettle-plea';
+  const paper = broadside();
+  paper.emissiveIntensity = 0.62;
+  const oak = mat('#562817'), rim = mat('#381c1a'), red = mat('#c72426'), gold = mat('#ffc472');
+  box(memory, 3.82, 3.11, 0.1, 0, -1.555, -0.2, rim);
+  for (let i = -2; i <= 2; i++) box(memory, 0.73, 3.06, 0.14, i * 0.75, -1.53, -0.09, oak);
+  const sheet = new THREE.Group();
+  sheet.rotation.z = -0.08;
+  memory.add(sheet);
+  box(sheet, 3.14, 2.75, 0.04, 0, -1.375, 0.08, paper).name = 'hob-notice';
+  box(sheet, 0.16, 0.13, 0.06, 0, 1.12, 0.12, rim);
+  const pencil = new THREE.Group();
+  pencil.name = 'borrowed-pencil';
+  cyl(pencil, 0.076, 0.076, 1.26, 0, 0.26, 0, red, 6);
+  cyl(pencil, 0.076, 0.022, 0.19, 0, 0.07, 0, gold, 6);
+  cyl(pencil, 0.022, 0.003, 0.07, 0, 0, 0, red, 6);
+  cyl(pencil, 0.075, 0.075, 0.01, 0, 1.52, 0, gold, 6);
+  pencil.rotation.z = -2.59;
+  sheet.add(pencil);
+  return closeup(memory, true, (t, lift) => {
+    memory.rotation.set(0.03, -0.08 + 0.04 * lift, 0.024);
+    const away = THREE.MathUtils.smoothstep(t, 0.23, 0.95);
+    pencil.position.set(1.04 + 0.13 * away, -0.52 - 0.13 * away, 0.19 + 0.16 * away);
+    pencil.rotation.x = -0.64 - 0.22 * away;
+  });
 }
 
 /** A little of Tollgate beyond the leaded windows, seen through the actual stone arches. */
