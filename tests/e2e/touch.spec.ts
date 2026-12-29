@@ -20570,6 +20570,50 @@ async function expectMachine(page: Page, body: string, label: string) {
   }, body)).toEqual({ visible: true, facing: true, label });
 }
 
+for (const [route, phrase, prop] of [
+  ['blue', 'diving bell', 'brass-bell'],
+  ['green', 'white root', 'walking-root'],
+  ['orange', 'red lever', 'sideways-lift'],
+] as const) for (const still of [true, false]) test('the second line carries you · ' + route + (still ? ' still' : ' in motion'), async ({ page }) => {
+  await page.setViewportSize(still ? { width: 344, height: 663 } : { width: 747, height: 388 });
+  await openStory(page, 'long-distance', tale(['maren', 'pip', 'brannoch'], w => {
+    w.tale.level = 10; w.end('forward');
+    if (still) w.tale.you = { ...PREMADES[1]!, id: 'you', name: 'Tam Ashby' };
+    for (const flag of ['drained', 'spillway-silver', 'spillway-' + route, 'cross-silver', 'spent-key', 'glass-key', 'lock-open', 'em-called', 'esther-out']) w.flag(flag);
+  }), 193, { reduceMotion: still, largeText: true, pace: 1.5 });
+  await advanceTo(page, `.dialogue:has-text("${phrase}") .next`);
+  const ride = () => page.evaluate(name => {
+    const { stage } = window.redline;
+    const vehicle = stage.world.getObjectByName(name);
+    if (!vehicle?.visible) return null;
+    const you = stage.units.get('you')!.actor;
+    const head = you.root.getObjectByName('head')!;
+    const knob = vehicle.getObjectByName('red-lever');
+    const grip = you.grip('off')!;
+    const gap = knob && grip.getWorldPosition(head.position.clone()).distanceTo(knob.getWorldPosition(head.position.clone()));
+    const p = stage.project(head.getWorldPosition(head.position.clone()));
+    return { gap, visible: you.root.visible && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS',
+      x: you.root.position.x, y: you.root.position.y, z: you.root.position.z };
+  }, prop);
+  await expect.poll(ride).not.toBeNull();
+  if (!still) {
+    const start = await ride();
+    await expect.poll(async () => {
+      const current = await ride();
+      return current && start ? Math.hypot(current.x - start.x, current.y - start.y, current.z - start.z) : 0;
+    }, { intervals: [40] }).toBeGreaterThan(0.55);
+  }
+  await expect.poll(async () => (await ride())?.visible).toBe(true);
+  if (route === 'orange') await expect.poll(async () => (await ride())?.gap ?? Infinity).toBeLessThan(0.16);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText(phrase);
+  await expect.poll(async () => (await ride())?.visible).toBe(true);
+  await reach(page, '.dialogue:has-text("Behind the glass") .next');
+  await expect.poll(ride).toBeNull();
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('ride-' + route);
+});
+
 test('the last spark carries the camera across the flooded channel before the phone goes dark', async ({ page }) => {
   await page.setViewportSize({ width: 744, height: 412 });
   await openStory(page, 'long-distance', tale(['pip'], w => {

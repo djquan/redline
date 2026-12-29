@@ -23,7 +23,7 @@ export const spareLine = (w: World) => TRANSFERS.find(l => w.has('spillway-' + l
 const backWay: Record<Line, string> = {
   blue: 'Fin sends down a diving bell on the end of the hose. You can feel Em talking through the bolts in the floor. When the bell opens, you’re on dry land.',
   green: 'A white root as thick as a train slides under the cable. You step on. Between one footfall and the next it grows all the way to Farragut North.',
-  orange: 'Vera sends the lift down to meet you. A lever marked LONG DISTANCE takes you sideways so fast you have to sit down.',
+  orange: 'Vera sends down a lift marked LONG DISTANCE. You give the red lever a shove. The lift goes sideways. Your stomach goes up.',
   silver: 'You put Joe’s key in the slot under the phone. One minute goes by in a rush, carrying you with it along twenty miles of wire.',
 };
 
@@ -41,7 +41,7 @@ async function inside(d: Director, w: World) {
     if (route === 'silver') {
       w.flag('spent-key');
       await d.look({ x: 6.5, y: 3.5 }, 0.6, { acting: 'twenty-miles' });
-    }
+    } else await d.look({ x: 10.5, y: 3.2 }, 0.72, { acting: { ride: route } });
   }
   await d.say(null, route ? backWay[route] : 'The wall folds into two neat halves and you pass through.');
 }
