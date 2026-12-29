@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { MATES } from '../../src/story/companions';
+import { fileCard, newsFromEm } from '../../src/story/return-post';
 import { flirty, read } from './reader';
 
 for (const [seed, mate, first, second] of [
@@ -19,6 +20,9 @@ for (const [seed, mate, first, second] of [
       expect(a.tale.flags).toContain((key ? 'early-' : 'here-') + mate);
       expect(a.tale.flags.filter(f => f === 'hour-' + first || f === 'hour-' + second)).toEqual(key ? ['hour-' + key] : []);
       expect(a.lines.join(' ').includes('hour in the glass')).toBe(!!key);
+      const card = fileCard({ returns: [] }, b.tale)!;
+      expect(card.hour).toBe(key || undefined);
+      expect(newsFromEm(card).enclosure?.from.toLowerCase()).toBe(key ? mate : undefined);
     }
   });
 }

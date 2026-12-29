@@ -23527,6 +23527,9 @@ for (const [m, key, reply, width, height] of [
       w.bond(m).heart = 'together';
       w.flag('early-' + m);
       w.flag('birthday-list');
+      if (key === 'press' || key === 'weather') {
+        for (const flag of ['wire-post', 'loft-quilt', 'em-family', 'city-flats']) w.flag(flag);
+      }
     }), 7, { largeText: true, reduceMotion: key !== 'wind', pace: key === 'wind' ? 1.25 : 12 });
     await reach(page, width < 400 ? '[data-choice=stay-minute]' : '[data-choice=send-sign]');
     await reach(page, '[data-choice=car-dance]');
@@ -23584,5 +23587,48 @@ for (const [m, key, reply, width, height] of [
     await page.locator('.dialogue .next').tap();
     await expect(page.getByRole('dialog', { name: 'Journey complete' })).toBeVisible();
     expect((await saved(page)).tale.flags).toContain('hour-' + key);
+    if (key === 'press' || key === 'weather') {
+      await page.locator('.modal [data-answer=post]').tap();
+      const note = page.locator('.night-mail[open] .hour-note');
+      await expect(note).toContainText(key === 'press' ? 'regulations' : 'umbrella');
+      await expect(note).toHaveAttribute('data-from', m);
+      await page.reload();
+      await page.getByRole('button', { name: 'Dead Letters' }).tap();
+      await page.locator('.night-mail summary').tap();
+      await expect(note).toHaveAttribute('data-from', m);
+    }
+  });
+}
+
+for (const [width, height] of [[344, 570], [750, 390]] as const) {
+  test('Messages tucked under Em’s signature · ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const book = fresh();
+    book.settings.largeText = true;
+    const letters = [
+      ['maren', 'press', 'regulations', 'gangway', 'open'],
+      ['brannoch', 'refill', 'two sugars', 'rope', 'open'],
+      ['grukka', 'count', 'Six', 'cab', 'relieved'],
+      ['pip', 'wind', 'three inches', 'births', 'seated'],
+      ['fizzwick', 'play', 'elbow', 'reply', 'forward'],
+      ['ilyrene', 'weather', 'umbrella', 'erasure', 'dean'],
+    ] as const;
+    book.returns = letters.map(([guest, hour, , word, end]) => ({
+      guest, hour, end, word, to: 'Tam Ashby', desk: 'post', room: 'lantern', city: 'divide', sign: 'friends', drove: true,
+    }));
+    await open(page);
+    await page.evaluate(s => localStorage.setItem('redline.save.v1', JSON.stringify(s)), book);
+    await page.reload();
+    await page.getByRole('button', { name: 'Dead Letters' }).tap();
+    await page.locator('.night-mail summary').tap();
+    for (const [i, [guest, , phrase]] of letters.entries()) {
+      if (i) await page.locator('.night-mail').getByRole('button', { name: 'Next' }).tap();
+      const slip = page.locator('.post-stack .hour-note');
+      await expect(slip).toContainText(phrase);
+      await expect(slip).toHaveAttribute('data-from', guest);
+      await slip.scrollIntoViewIfNeeded();
+      await expect(slip).toBeInViewport({ ratio: 0.9 });
+      expect(await slip.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
   });
 }

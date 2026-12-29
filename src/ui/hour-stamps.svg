@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 60" fill="none" stroke="#244059" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Maren’s heartsease -->
+  <g transform="translate(1 1)">
+    <path d="M32 22Q35 35 24 52M29 43Q14 46 10 33Q26 33 29 43ZM26 47Q45 49 48 34Q33 34 26 47Z" fill="#b3c6ab"/>
+    <path d="M31 9C21-1 12 8 18 15C7 13 7 29 21 25C11 37 32 42 33 30C45 40 54 25 42 22C55 13 43 1 31 9Z" fill="#c6b6d6"/>
+    <path d="M28 19L22 17M35 19L39 16M31 24L29 29"/>
+    <circle cx="31" cy="21" r="4" fill="#ecc25d"/>
+  </g>
+  <!-- Brannoch’s tea -->
+  <g transform="translate(60)">
+    <path d="M10 25Q13 47 22 47H31Q41 44 41 25" fill="#bbd8d0"/>
+    <ellipse cx="25.5" cy="25" rx="15.5" ry="4.4" fill="#be8b65"/>
+    <path d="M41 30C54 20 56 44 37 40M8 47Q29 57 49 46M21 17C27 13 16 11 22 6M31 16C38 12 29 11 34 5M14 35Q29 39 39 34"/>
+  </g>
+  <!-- Grukka’s small swimmer -->
+  <g transform="translate(120)">
+    <path d="M10 38Q7 28 13 21C4 11 19 5 21 15Q29 11 38 15C45 5 54 17 46 22Q52 30 48 38Q29 46 10 38Z" fill="#c4997c"/>
+    <path d="M29 31C17 23 14 37 26 37L29 35C40 42 47 27 34 28Z" fill="#f9e5bf"/>
+    <path d="M26 28Q30 33 34 28Z" fill="#244059"/>
+    <path d="M21 24L21 25M38 24V25M16 31L6 29M16 34L5 36M43 32L54 30M44 35L54 37M4 42Q13 47 20 44T38 44Q46 49 55 43M20 50Q28 54 39 50"/>
+  </g>
+  <!-- Pip’s wind-up engine -->
+  <g transform="translate(180)">
+    <path d="M7 39V23H32V15H49V39Z" fill="#d47b71"/>
+    <path d="M12 23L10 13H19L17 23M29 15H52M5 39H53M26 22V14C18 13 22 5 26 11C29 5 36 12 27 14M4 50H55"/>
+    <path d="M37 20H44V27H37Z" fill="#fff1c2"/>
+    <g fill="#e9bd6b"><circle cx="14" cy="42" r="5"/><circle cx="27" cy="42" r="5"/><circle cx="42" cy="41" r="7"/></g>
+  </g>
+  <!-- Fizzwick’s lute -->
+  <g transform="translate(240)">
+    <path d="M31 18Q16 17 10 31C-1 55 35 59 37 29L48 13L42 9Z" fill="#e8b976"/>
+    <circle cx="24" cy="31" r="5" fill="#805655"/>
+    <path d="M13 36L22 43M18 39L44 10M40 6L51 14M37 10L48 18M37 46Q43 49 46 42M44 50Q50 51 53 45M9 20Q7 14 15 13M5 14Q6 8 12 7"/>
+  </g>
+  <!-- Ilyrene’s weather -->
+  <g transform="translate(300)">
+    <path d="M14 32C3 30 5 17 16 19C18 4 39 5 41 20C56 16 59 31 46 32Z" fill="#c2d3e1"/>
+    <path d="M21 24Q21 18 27 17M14 43L17 39L20 43M17 40V49M28 39L31 35L34 39M31 36V46M41 44L44 40L47 44M44 41V51"/>
+  </g>
+</svg>

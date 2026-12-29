@@ -1,3 +1,4 @@
+import { hourNote, keptHour } from './hour-post';
 import { carNews, workCars, type WorkCar } from './work-car';
 import { hillNews, loads, markedLoad, type Load } from './hill-map';
 import { isMate, MATES, type Mate } from './companions';
@@ -17,6 +18,7 @@ export interface ReturnCard {
   city: keyof typeof streets;
   sign: keyof typeof signatures;
   guest?: Mate;
+  hour?: string;
   drove: boolean;
   hill?: Load;
   car?: WorkCar;
@@ -74,6 +76,7 @@ export function newsFromEm(card: ReturnCard) {
     front: [news[desk], upstairs[room]],
     back,
     signed: signatures[sign] + ',',
+    enclosure: guest && card.hour ? hourNote(guest, card.hour) : undefined,
   };
 }
 
@@ -91,7 +94,8 @@ export function validReturnCard(c: ReturnCard): boolean {
     && (c.dog === undefined || (c.dog === true && c.car !== undefined))
     && (c.hill === undefined || loads.includes(c.hill))
     && (c.height === undefined || c.height === 'door' || c.height === 'ribbon')
-    && (c.guest === undefined || isMate(c.guest)) && typeof c.drove === 'boolean';
+    && (c.guest === undefined || isMate(c.guest))
+    && (c.hour === undefined || (!!c.guest && !!hourNote(c.guest, c.hour))) && typeof c.drove === 'boolean';
 }
 
 /** The latest card for each of the eighteen last choices stays on file. */
@@ -104,11 +108,12 @@ export function fileCard(book: { returns: ReturnCard[] }, t: Tale) {
   const sign = (Object.keys(signatures) as ReturnCard['sign'][]).find(key => has('em-' + key));
   if (!desk || !room || !city || !sign) return;
   const guest = MATES.find(m => has('early-' + m) && t.bonds[m].standing !== 'dead');
+  const hour = guest && keptHour(guest, t.flags);
   const height = has('height-door') ? 'door' : has('height-ribbon') ? 'ribbon' : undefined;
   const car = has('relief-shift') && workCars.find(key => has('car-' + key));
   const hill = has('map-aboard') && markedLoad(t);
   const card: ReturnCard = { end, word: word.id, to: t.you.name, desk, room, city, sign,
-    ...(guest && { guest }), drove: has('drove-one'), ...(height && { height }), ...(hill && { hill }),
+    ...(guest && { guest }), ...(hour && { hour }), drove: has('drove-one'), ...(height && { height }), ...(hill && { hill }),
     ...(car && { car }), ...(car && has('yellow-dog') && { dog: true }) };
   book.returns = [card, ...book.returns.filter(c => c.word !== card.word)];
   return card;

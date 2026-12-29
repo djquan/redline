@@ -15,6 +15,8 @@ export function fromEm(card: ReturnCard, full = false) {
       h('div', { class: 'post-sign' }, note.signed, ' ', h('b', {}, 'Em')),
       full && h('div', { class: 'post-back' },
         h('p', {}, h('b', {}, 'P.S. '), note.back[0]), note.back.slice(1).map(line => h('p', {}, line))),
+      full && note.enclosure && h('aside', { class: 'hour-note', 'data-from': card.guest },
+        note.enclosure.text, h('b', {}, note.enclosure.from)),
       h('div', { class: 'post-foot' }, h('span', {}, '8:47 · ' + ENDINGS[card.end]), h('b', {}, '10:11 · ' + word.title)),
       full && h('div', { class: 'post-memory' }, h('b', {}, word.text), h('p', {}, word.answer))));
 }

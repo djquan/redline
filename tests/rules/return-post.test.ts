@@ -114,3 +114,41 @@ test.each([
     expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...saved, ...change }] }))).toThrow();
   }
 });
+
+for (const [mate, first, second, line, alternate] of [
+  ['maren', 'press', 'sow', 'regulations', 'footprints'],
+  ['brannoch', 'cold', 'refill', 'tea leaf', 'two sugars'],
+  ['grukka', 'count', 'sneeze', 'six', 'thunder'],
+  ['pip', 'keep', 'wind', 'receipt', 'three inches'],
+  ['fizzwick', 'rest', 'play', 'applause', 'elbow'],
+  ['ilyrene', 'kiss', 'weather', 'six', 'umbrella'],
+] as const) {
+  test(mate + ' slips a note into the birthday post, even if the hero is stuck on the train', () => {
+    const { book, t } = post();
+    t.ending = 'seated';
+    t.flags.push('last-word-births', 'early-' + mate);
+    expect(newsFromEm(fileCard(book, t)!).enclosure).toBeUndefined();
+    for (const [key, phrase] of [[first, line], [second, alternate]] as const) {
+      t.flags.push('hour-' + key);
+      fileCard(book, t);
+      const saved = importSave(JSON.stringify(book));
+      expect(saved.returns).toHaveLength(1);
+      const card = saved.returns[0]!;
+      expect(card.hour).toBe(key);
+      expect(newsFromEm(card).enclosure?.text.toLowerCase()).toContain(phrase);
+      expect(newsFromEm(card).enclosure?.from.toLowerCase()).toBe(mate);
+      t.flags.pop();
+    }
+  });
+}
+
+test('an enclosure cannot belong to a different guest, or to nobody', () => {
+  const { book, t } = post();
+  t.flags.push('last-word-gangway', 'early-ilyrene', 'hour-kiss');
+  const card = fileCard(book, t)!;
+  for (const invalid of [{ guest: 'maren' }, { guest: undefined }, { hour: 'wind' }, { hour: 'constructor' }, { hour: ['kiss'] }]) {
+    const raw = JSON.stringify({ ...book, returns: [{ ...card, ...invalid }] });
+    expect(parse(raw).returns).toEqual([]);
+    expect(() => importSave(raw)).toThrow();
+  }
+});

@@ -58,6 +58,8 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 
 **Pack → Story** keeps the little things you can’t equip. Check back after you’ve helped someone. The slip for your first wages changes when you meet the person at the other end of the thread. At the end of Act I, Hob may ask which stories to read aloud. **The Kettle ledger** keeps every page, even if you save the reading for later.
 
+If your sweetheart asks you to come early to Em’s supper, you can make a date or take a walk together on the spot. Keep the date and you’ll find a note from them with your last postcard.
+
 After chapter 52, choose **Read the back** for news from Union Market. You can reopen it in **Dead Letters → Postcards from Em**. Each Act I ending gives you two ways to finish the journey. The game keeps your newest postcard for each of those 18 choices. Repeating one updates its news and addressee. The first letter stays addressed to the original hero.
 
 For the full route guide, including the consequences of each choice at the hearing, see [The story](story.md). It spoils all four acts.
