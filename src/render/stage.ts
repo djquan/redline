@@ -1,3 +1,4 @@
+import { workCar } from '../story/work-car';
 import { showProof } from './proof';
 import { permissionSlip } from './permission';
 import { inHand, postalScale } from './postage';
@@ -7,7 +8,7 @@ import { whalePage } from './pearl';
 import { CastSign, signCenters } from './class-magic';
 import { post } from './sixpence';
 import { cyl, glow } from './solids';
-import { type Cab, dressCars, seatDrivers, takingTheStrain } from './school-train';
+import { type Cab, dressCars, lendCarriage, seatDrivers, takingTheStrain } from './school-train';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { marketLift, schoolBag } from './market-lift';
@@ -1394,6 +1395,14 @@ export class Stage {
       return;
     }
     if (name === 'flowers-open') { void this.openFlowers(false); return; }
+    if (visible && name.startsWith('car-')) {
+      const use = workCar(name);
+      if (use) {
+        const car = this.set.getObjectByName('motor-2');
+        if (car) lendCarriage(car, use);
+        return;
+      }
+    }
     if (visible && (name === 'adult-board' || name === 'dashboard-pears')) {
       const train = this.set.getObjectByName('school-train');
       if (train) dressCars(train, name);

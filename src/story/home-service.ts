@@ -1,3 +1,4 @@
+import { workCar, type WorkCar } from './work-car';
 import { windowSign } from './window-sign';
 import { welcome } from './welcome';
 import { firstName, MATES } from './companions';
@@ -59,6 +60,31 @@ async function lastCall(d: Director, w: World) {
   w.flag('first-arrival');
 }
 
+async function lendCar(d: Director, w: World): Promise<WorkCar> {
+  await d.look({ x: 7.5, y: 4.7 }, 0.79);
+  const use = await d.choose(MILLER, 'They’re letting us keep Car Two at Low Fell till the village dries out. If we take the seats out, what could we put in?', [
+    { id: 'car-kitchen', text: 'A kitchen. Feed everyone who comes to help.' },
+    { id: 'car-repairs', text: 'A repair shop. See what we can save from the flood.' },
+    { id: 'car-dance', text: 'Nothing. That’s a perfectly good dance floor.' },
+  ]);
+  const car = workCar(use.id)!;
+  w.flag(use.id);
+  await d.showObject(`car-${car}`, true);
+  await d.look({ x: 6.55, y: 0.82 }, 0.53);
+  if (car === 'kitchen') {
+    await d.say(null, 'Pella hangs a ladle out of the window. Before she can get the stove aboard, six people have joined the queue.');
+    w.did('You fitted out Car Two as a kitchen for Low Fell.');
+  } else if (car === 'repairs') {
+    await d.say(null, 'The clockmaker offers his tools in exchange for the first repair. His kitchen chair. He’s tired of eating uphill.');
+    w.did('You opened a repair shop on Car Two for the people of Low Fell.');
+  } else {
+    await d.say(null, 'Pella’s picked out her partner. The broom. By the end of the first waltz they’ll have all the sawdust off the floor.');
+    w.did('You gave Low Fell a dance hall in Car Two.');
+  }
+  await d.look({ x: 8.4, y: 4 }, 0.98);
+  return car;
+}
+
 async function oneShift(d: Director, w: World) {
   await d.scene('runout', 'night', 'solo');
   await d.showObject('adult-board', true, false);
@@ -97,6 +123,7 @@ async function oneShift(d: Director, w: World) {
     w.flag('flowers-home');
   }
   await lastDelivery(d, w);
+  const car = await lendCar(d, w);
   if (w.has('sent-launch')) await d.say(FLOWERS, 'Those boatmen got her loose. They’ve made a start on the bridge, too. What do you feed a turtle that size?');
   else if (w.has('ferry-river')) await d.say(FLOWERS, 'She didn’t charge the boats a penny. Went round after and collected a lettuce from each.');
   else if (w.has('ferry-hill')) await d.say(MILLER, 'We’re going to build the new platform a bit higher up. Leave her a gap to come and go as she likes.');
@@ -122,6 +149,7 @@ async function oneShift(d: Director, w: World) {
   await d.scene('runout', 'night', 'none');
   await d.showObject('adult-board', true, false);
   await d.showObject('last-brake', true, false);
+  await d.showObject(`car-${car}`, true, false);
   await d.showObject('board-relief', true);
   await d.look({ x: 19, y: 2.2 }, 1.09);
   await d.cue('all-clear');

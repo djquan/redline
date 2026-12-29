@@ -17045,6 +17045,8 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
       await line.locator('.next').tap();
       expect(await turn()).toBeUndefined();
     }
+    const car = end === 'forward' ? 'dance' : note ? 'repairs' : 'kitchen';
+    await reach(page, '[data-choice=car-' + car + ']');
     await reach(page, '.dialogue:has-text("same pane of glass") .next');
     const choice = page.locator('[data-choice=' + way.id + ']');
     for (let n = 0; n < 6 && !await choice.isVisible(); n++) {
@@ -17086,6 +17088,7 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     await modal.locator(note ? '[data-answer=post]' : '[data-answer=home]').tap();
     if (note) {
       await expect(page.locator('.night-mail[open]')).toContainText(way.answer);
+      await expect(page.locator('.post-back')).toContainText(car === 'dance' ? 'waltz' : 'wedding ring');
       if (end === 'open') await expect(page.locator('.post-back')).toContainText('Pip came early');
       await page.locator('.post-office [data-back]').tap();
     }
@@ -21249,6 +21252,9 @@ for (const [load, place, handover, width, height] of [
   await reach(page, '[data-choice=send-sign]');
   await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
   await reach(page, '.dialogue:has-text("first page of the book") .next');
+  const car = load === 'plates' ? 'repairs' : load === 'flock' ? 'dance' : 'kitchen';
+  await page.locator('[data-choice=car-' + car + ']').tap();
+  await line.locator('.next').tap();
   await expect(line).toContainText('Pella unfolds your map');
   await expect.poll(() => readableInsert(page, map)).toBe(true);
   await line.locator('.next').tap();
@@ -21620,6 +21626,7 @@ for (const [pupil, width, height] of [['student', 360, 678], ['mother', 770, 412
     await reach(page, '[data-choice=send-sign]');
     await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
     expect(await carLoad(page)).toEqual({ pears: 0, bitten: false, adults: 0, children: 0, signs: 6 });
+    await reach(page, '[data-choice=car-kitchen]');
     const off = pupil === 'mother' ? 'Grown-ups' : 'You take the work party';
     await reach(page, pupil === 'mother' ? '.dialogue:has-text("Everybody out") .next' : '.dialogue:has-text("Car One’s yours") .next');
     const check = async () => {
@@ -22019,6 +22026,7 @@ for (const [sign, memory, answer, result, width, height] of [
     await openStory(page, 'home-service', trip, 7, opts);
     const note = sign === 'moon';
     await reach(page, note ? '[data-choice=stay-minute]' : '[data-choice=send-sign]');
+    await reach(page, '[data-choice=car-dance]');
     await reach(page, '[data-choice=gangway]');
     await reach(page, '.dialogue:has-text("' + (note ? 'sticky along one edge' : 'circle of mist') + '") .next');
     await expect(line).toContainText(result);
@@ -22121,4 +22129,35 @@ test('Nico copies the signature before returning the proof and keeps the drawing
   const state = (await saved(page)).tale.flags;
   expect(state).toEqual(expect.arrayContaining(['proof-returned', 'rubbing']));
   expect(state).not.toContain('kept-proof');
+});
+
+for (const [car, line, width, height] of [
+  ['kitchen', 'ladle', 350, 621], ['repairs', 'clockmaker', 730, 372], ['dance', 'sawdust', 710, 840],
+] as const) test('Car Two · ' + car, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'home-service', tale(['maren'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('em-home'); w.flag('pupil-mother');
+  }), 92, { reduceMotion: car !== 'dance', largeText: true });
+  await reach(page, '[data-choice=send-sign]');
+  await reach(page, '.dialogue:has-text("first page of the book") .next');
+  await expect(page.locator('.dialogue')).toContainText('Car Two');
+  await page.locator('[data-choice=car-' + car + ']').tap();
+  const check = async () => {
+    await expect(page.locator('.dialogue')).toContainText(line);
+    await expect.poll(() => page.evaluate(key => {
+      const stage = window.redline.stage;
+      const obj = stage.world.getObjectByName('work-car-' + key);
+      if (!obj || obj.parent?.name !== 'motor-2') return false;
+      const p = stage.project(obj.getWorldPosition(obj.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    }, car)).toBe(true);
+  };
+  await check();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await check();
+  await reach(page, '.dialogue:has-text("Everybody out") .next');
+  await expect(page.locator('.dialogue')).toContainText('Grown-ups');
+  expect(await page.evaluate(key => window.redline.stage.world.getObjectByName('work-car-' + key)?.parent?.name, car)).toBe('motor-2');
+  expect((await saved(page)).tale.flags).toContain('car-' + car);
 });

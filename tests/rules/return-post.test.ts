@@ -50,7 +50,7 @@ test('legacy saves need no cards, bad cards are dropped locally and rejected at 
   const c = fileCard(book, t)!;
   for (const returns of [null, {}, [c, null], [c, c], ...[{ word: 'weather' }, { end: 'unknown' }, { to: '' },
     { guest: 'constructor' }, { sign: 'constructor' }, { city: ['flats'] }, { room: 'tower' }, { desk: 'telephone' },
-    { drove: 1 }].map(changes => [c, { ...c, word: 'rope', ...changes }])]) {
+    { drove: 1 }, { car: 'constructor' }, { car: ['dance'] }].map(changes => [c, { ...c, word: 'rope', ...changes }])]) {
     const raw = JSON.stringify({ ...book, returns });
     expect(() => importSave(raw)).toThrow();
     expect(parse(raw).returns).toEqual(Array.isArray(returns) ? [c] : []);
@@ -81,4 +81,19 @@ test.each([
   for (const hill of ['constructor', ['seed'], 1]) {
     expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...card, hill }] }))).toThrow();
   }
+});
+
+test.each([
+  ['kitchen', 'soup'], ['repairs', 'wedding ring'], ['dance', 'waltz'],
+])('the %s car travels in Em’s mail beside the news from the hill', (car, news) => {
+  const { book, t } = post();
+  t.flags.push('last-word-rope', 'high-seed', 'map-aboard', 'car-' + car);
+  expect(fileCard(book, t)?.car).toBeUndefined();
+  t.flags.push('relief-shift');
+  fileCard(book, t);
+  const saved = importSave(JSON.stringify(book)).returns[0]!;
+  expect(saved.car).toBe(car);
+  const message = newsFromEm(saved).back.join(' ');
+  expect(message).toContain('Early Sunday');
+  expect(message).toContain(news);
 });

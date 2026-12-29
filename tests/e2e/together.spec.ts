@@ -1130,7 +1130,7 @@ test('a guest at the last stop gets Em’s postcard while keeping their own stor
     for (const flag of ['wire-post', 'em-friends', 'loft-directory', 'city-divide', 'em-home', 'pupil-student']) w.flag(flag);
   }, 'crypt');
   const both = [host, friend];
-  for (const choice of ['send-sign', 'company']) {
+  for (const choice of ['send-sign', 'car-dance', 'company']) {
     await Promise.all(both.map(page => pages(page, () => page.locator('[data-choice=' + choice + ']').isVisible())));
     await host.locator('[data-choice=' + choice + ']').click();
   }
@@ -1141,6 +1141,7 @@ test('a guest at the last stop gets Em’s postcard while keeping their own stor
   }));
   await friend.locator('[data-answer=post]').click();
   await expect(friend.locator('.night-mail[open]')).toContainText('Your pupil');
+  await expect(friend.locator('.night-mail[open]')).toContainText('waltz');
   expect((await saved(friend)).chapter).toBe('crypt');
   expect(new URL(friend.url()).hash).toBe('');
   expect(new URL(friend.url()).search).toBe('?seed=9');

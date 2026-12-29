@@ -212,7 +212,7 @@ To fight instead, cut the tape. Open **Shock** under the round number to see who
 
 **51. The Night Porter.** Help Em settle in above the market. A lantern will guide arrivals, a quilt gives a late traveler a bed, and a directory can match people with rooms or work. Decide who Em can put down as an emergency contact.
 
-**52. The Way Back.** Say goodbye to Em. Look for the man with the suitcase, then see the school train leave for Low Fell with adults at the controls. Return to the 8:47. You still have to live with what you did in chapter 13. This time you choose what to do the next morning.
+**52. The Way Back.** Say goodbye to Em. Look for the man with the suitcase, then see the school train leave for Low Fell with adults at the controls. Pella can keep Car Two until the village dries out. Turn it into a kitchen, a repair shop or a dance hall. Read the back of Em’s postcard to see how the village used it. Return to the 8:47. You still have to live with what you did in chapter 13. This time you choose what to do the next morning.
 
 ## Postcards from Em
 

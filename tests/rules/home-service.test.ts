@@ -31,11 +31,12 @@ for (const end of Object.keys(trips) as End[]) {
   const { seed, luck, lean, visit } = trips[end];
   const { ways } = LAST_STOPS[end];
   for (const [i, word] of ways.entries()) test(end + ' · ' + word.title + ' from the tavern to level ten', async () => {
+    const car = end === 'forward' ? 'dance' : i ? 'repairs' : 'kitchen';
     function travel(quit: number) {
       return read(seed, { fullCampaign: true, luck, quit, ...(visit ? { visit } : {}),
         lean: (cs, w) => {
           if (!w.tale.ending) return lean?.(cs, w);
-          const choices = [i ? 'stay-minute' : 'send-sign', i ? 'coat-mark' : 'coat-aboard', i ? 'her-choice' : 'student'];
+          const choices = ['car-' + car, i ? 'stay-minute' : 'send-sign', i ? 'coat-mark' : 'coat-aboard', i ? 'her-choice' : 'student'];
           return w.has('relief-shift') ? word.id : choices.find(id => cs.some(c => c.id === id));
         } });
     }
@@ -50,6 +51,9 @@ for (const end of Object.keys(trips) as End[]) {
     const card = fileCard({ returns: [] }, t)!;
     expect(validReturnCard(card)).toBe(true);
     expect(card.word).toBe(word.id);
+    expect(card.car).toBe(car);
+    expect(t.flags).toContain('car-' + car);
+    expect(a.lines.join(' ')).toContain(car === 'kitchen' ? 'ladle' : car === 'repairs' ? 'clockmaker' : 'sawdust');
     expect(a.lines).toContain(word.answer);
     expect(t.flags).toEqual(expect.arrayContaining(['nine-today', 'em-home', 'first-arrival', 'relief-shift']));
     expect(t.flags.includes('drove-one')).toBe(!i);
