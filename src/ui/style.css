@@ -1021,7 +1021,10 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 .news.winnings { align-items: center; gap: 6px 14px; color: #c4c6d2; }
 .purse-gain { display: flex; align-items: center; gap: 6px; color: #ffdf98; font-size: 14px; }
 .purse-gain .find-art { width: 24px; height: 24px; padding: 0; border: 0; background: none; }
+.winnings .view-drop { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-color: var(--tier); }
+.winnings .view-drop::after { content: ""; position: absolute; inset: 0; }
 .winnings .drop {
+  position: relative;
   --tier: #91d9c9; flex: 1 1 315px; display: flex; align-items: center; gap: 10px; min-width: 0;
   background: linear-gradient(95deg, #273c41, #292c37 70%); border-left: 3px solid var(--tier);
   padding: 8px 10px; border-radius: 3px; font: 400 14px/1.27 var(--sign); color: var(--bone);

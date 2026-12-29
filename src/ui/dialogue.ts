@@ -31,20 +31,26 @@ export function choice(c: Choice, party: Creature[], go: () => void, cost = ''):
 /** How a roll went, with the arithmetic. */
 export const rolled = (by: Creature, { skill, dc }: NonNullable<Choice['check']>, die: number, passed: boolean) => `${by.name} rolls ${titleCase(skill)}: ${die} ${signed(by.skills[skill])} = ${die + by.skills[skill]} against ${dc}. ${passed ? 'Success' : 'Failure'}.`;
 
-function notice(entry: Notice) {
+type ViewFind = (id: string, source: HTMLButtonElement) => void;
+
+function notice(entry: Notice, view?: ViewFind) {
   if (typeof entry === 'string') return h('li', {}, entry);
   if (entry.kind === 'battle') return h('li', { class: 'purse-gain' }, findArt('silver'), entry.text);
   const { id, stamp } = entry.item, { name, text } = BOONS[id]!;
   const tier = quality(id);
   return h('li', { class: 'drop', 'data-drop': id, 'data-tier': tier },
-    findArt(id), h('div', {},
-      h('div', { class: 'drop-title' }, h('b', {}, name), h('small', {}, tier, ' · Equip in Pack')),
+    view ? h('button', { class: 'view-drop', 'aria-label': 'View ' + name, onclick: (ev: MouseEvent) => {
+      ev.stopPropagation();
+      view(id, ev.currentTarget as HTMLButtonElement);
+    } }, findArt(id)) : findArt(id), h('div', {},
+      h('div', { class: 'drop-title' }, h('b', {}, name), h('small', {}, tier, view ? ' · View in Pack' : ' · Equip in Pack')),
       h('p', {}, text),
       stamp && h('p', { class: 'drop-stamp' }, impression(stamp), h('b', {}, STAMPS[stamp].name), ' · ', STAMPS[stamp].text)));
 }
 
 /** The conversation panel. The preview and roll both use the party member chosen by bestAt. */
 export class Dialogue {
+  viewFind?: ViewFind;
   readonly root = h('section', { class: 'dialogue', hidden: true, 'aria-live': 'polite' });
   // Measuring with the jump hidden changes the observed panel. Let the
   // resize delivery finish first, especially when a set hint wraps or shrinks.
@@ -98,9 +104,9 @@ export class Dialogue {
     const loot = news.some(n => typeof n !== 'string');
     const messages = news.filter(n => typeof n === 'string');
     const updates = loot
-      ? h('ul', { class: 'news winnings' }, news.filter(n => typeof n !== 'string').map(notice),
+      ? h('ul', { class: 'news winnings' }, news.filter(n => typeof n !== 'string').map(n => notice(n, this.viewFind)),
           messages.length > 0 && h('li', { class: 'other-news' }, messages.map(message => h('span', {}, message))))
-      : news.length > 0 && h('ul', { class: 'news' }, news.map(notice));
+      : news.length > 0 && h('ul', { class: 'news' }, news.map(n => notice(n)));
     this.fitReplies.disconnect();
     const list = h('div', { class: 'choices' }, controls);
     const replies = controls.filter(el => el.hasAttribute('data-choice'));

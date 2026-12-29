@@ -1032,6 +1032,13 @@ export class App {
       if (reading) reading.pack = view;
       return view.root;
     };
+    this.dialogue.viewFind = (id, source) => {
+      const closed = over(inventory);
+      const button = this.screen.querySelector<HTMLButtonElement>(`.pack [data-inspect="${id}"]`);
+      button?.scrollIntoView({ block: 'center' });
+      button?.focus({ preventScroll: true });
+      void closed.then(() => source.focus({ preventScroll: true }));
+    };
     const exit = () => this.offerExit('Leave story', () => this.quit?.(),
       h('button', { onclick: () => void over(recap) }, 'The story so far'),
       h('button', { class: 'open-pack', title: 'Inventory and character sheets', onclick: () => void over(inventory) }, 'Pack'));
