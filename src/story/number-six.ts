@@ -27,7 +27,7 @@ export const BLUE_DOOR: Chapter = {
   lead: w => w.has('plover-under') ? 'Follow the little staircase to the back of Number Six.' : 'Get Ada past the survey crew and home to her mother.',
   async play(d, w) {
     await d.scene('plover', 'dusk');
-    const ada = here(ADA, 'ada', 8, 3, 11, 0), boss = here(ALBA, 'alba', 11, 2, 8, 3);
+    const ada = here(ADA, 'ada', 9, 2, 11, 0), boss = here(ALBA, 'alba', 11, 2, 9, 2);
     const neighbors = [here({ name: 'A night nurse', look: { ...TRAVELLER, cloth: '#638fac', features: ['glasses'] } }, 'nurse', 5, 1, 9, 1),
       here({ name: 'A neighbor', look: { ...WORKER, cloth: '#df692c', features: ['beard'] } }, 'mir', 7, 2, 11, 2)];
     const crowd = [ada, boss, ...neighbors];
@@ -35,12 +35,14 @@ export const BLUE_DOOR: Chapter = {
     await d.crowd([...crowd, rig]);
     await d.look({ x: 10.6, y: 0.3 }, 0.79);
     await d.say(null, 'Six houses left on Plover Street. The seventh is a hole in the road.');
-    await d.say(ADA, 'Anchovy! You rotten old thing. Here, look. I brought somebody.');
-    await d.say(ALBA, 'Stay behind the yellow line, please. I’ve already had to fish your cat out twice.');
+    const stoop = { x: 10, y: 0.9 };
+    await d.look(stoop, 0.62, { line: 1, at: stoop, wide: 0.62 });
+    await d.say(ADA, 'Anchovy! You rotten old thing. See the cat on the step? That’s my house.');
+    await d.say({ ...ALBA, to: ADA }, 'Stay behind the yellow line, please. I’ve already had to fish your cat out twice.');
     if (w.has('green-radio')) await d.say(null, 'The voice from the car radio. The woman who ordered the trucks.');
     await d.say(ALBA, 'Alba Vidal, Transit Authority. I’m trying to get these people out. There’s a train coming up through the street.');
-    const question = await d.choose(ALBA, 'Can I put you down for a truck?', [
-      { id: 'through', text: 'Through the street?' },
+    const question = await d.choose(ALBA, 'Do you need a moving truck? I’ve got one left.', [
+      { id: 'through', text: 'A train coming up through the street?' },
       { id: 'where', text: 'Where are you taking the tenants?' },
       ...only(w.has('plover-knock'), { id: 'tenants', text: 'Sylvie Bell asked me to call the tenants together.', why: 'Three knocks under the door' }),
       ...only(w.has('plover-under'), { id: 'under', text: 'Quietly take Ada down the steps under the street.', why: 'Pip’s brass key' }),
@@ -59,9 +61,9 @@ export const BLUE_DOOR: Chapter = {
         await d.say(ALBA, 'Yes. Vertically. A week ago I could stand up straight in the tunnel. Now I have to crawl.');
       }
       await d.say(ALBA, 'Mrs Bell won’t go. Says her kid won’t know where to find her.');
-      await d.say(ADA, 'Excuse me.');
+      await d.say({ ...ADA, to: ALBA }, 'Excuse me.');
       await d.say(null, 'Alba looks at Ada. Then at the photograph clipped to the top of her list.');
-      await d.say(ALBA, 'Oh, thank God. I’ve had four crews out looking for you.');
+      await d.say({ ...ALBA, to: ADA }, 'Oh, thank God. I’ve had four crews out looking for you.');
       await d.look(rig.at, 0.63, { acting: { rig: 'bite' } });
       await d.say(null, 'The shovel catches a kitchen beam. Six houses jump. Red clay squeezes out of the hinge.');
       const job = await d.choose({ ...ALBA, acting: { rig: 'blocked' } }, 'The machine’s already got the foundations in its teeth. Help me stop it before you go in.', [
@@ -136,24 +138,30 @@ const arrival = [
 async function breakfast(d: Director, w: World) {
   await d.say(null, 'Somebody knocks. Sylvie dries her hands and goes to answer it.');
   await d.crowd(arrival);
-  await d.say(SYLVIE, 'Dad?');
-  await d.say(NILES, 'I went the long way round.');
-  await d.say(null, 'He has his hat in both hands. There is a paper napkin tucked in his collar.');
+  // Hold the two of them in the same shot until Sylvie turns to the party.
+  const family = async (who: Speaker, to: Speaker, line: string) => {
+    const at = { x: 7, y: 3.5 };
+    await d.look(at, 0.56, { line: 1, at, wide: 0.56 });
+    await d.say({ ...who, to }, line);
+  };
+  await family(SYLVIE, NILES, 'Dad?');
+  await family(NILES, SYLVIE, 'I went the long way round.');
+  await d.say(null, 'Eight years since she last saw him. He’s still got a paper napkin tucked in his collar.');
   const hand = await d.choose(SYLVIE, 'Did he tell you what he did?', [
-    { id: 'deed', text: 'He signed the house away. He came back to put it right.' },
+    { id: 'deed', text: 'He signed away the house for one more year of life. It’s back in the family now.' },
     { id: 'explain', text: 'Niles, she ought to hear it from you.' },
     { id: 'space', text: 'Go and help Ada make breakfast.' },
   ]);
   if (hand.id === 'deed') {
     w.flag('told-sylvie');
     await d.say(SYLVIE, 'I was the one who took him to the appointment. I sat outside in the car. I knew about the house.');
-    await d.say(NILES, 'You said you’d be all right.');
-    await d.say(SYLVIE, 'I said we could rent.');
+    await family(NILES, SYLVIE, 'You said you’d be all right.');
+    await family(SYLVIE, NILES, 'I said we could rent.');
   } else if (hand.id === 'explain') {
     w.flag('niles-apology');
-    await d.say(NILES, 'I got scared, love. I thought if I had a year I could teach you everything. Put a lock on a door. Get a baby to sleep.');
-    await d.say(SYLVIE, 'I had to learn those anyway.');
-    await d.say(NILES, 'I know. I’m sorry.');
+    await family(NILES, SYLVIE, 'I got scared, love. I traded the house for another year with you. Time to show you how to fit a lock. How to get a baby to sleep.');
+    await family(SYLVIE, NILES, 'I learned to do both, Dad. I wanted you there.');
+    await family(NILES, SYLVIE, 'I know. I’m sorry.');
   } else {
     w.flag('made-breakfast');
     await d.say(ADA, 'She likes the heel. And you have to cut it on the slant. Otherwise it’s just bread.');
@@ -161,7 +169,7 @@ async function breakfast(d: Director, w: World) {
     if (w.has('orange-song')) await d.say(null, 'Ada sings the low part while she waits for the toast to pop. Her mother comes in half a beat late.');
   }
   await atBreakfast(d, w, NILES, SYLVIE);
-  await d.say(SYLVIE, 'Ada, get your granddad a cup. The heavy one, with the handles.');
+  await d.say({ ...SYLVIE, to: ADA }, 'Ada, get your granddad a cup. The heavy one, with the handles.');
   await d.crowd([
     { ...here(NILES, 'niles', 6, 5, 11, 5), seated: 'bench' },
     { ...here(SYLVIE, 'sylvie', 11, 5, 6, 5), seated: 'bench' },
@@ -177,9 +185,9 @@ async function mendCup(d: Director, w: World) {
   await d.showObject('handle-broken', false);
   await d.look(at, 0.59, { acting: { bellCup: 'broken' } });
   await d.say(null, 'The little handle comes off in Ada’s fingers. She closes her fist round it and looks at her mother.');
-  await d.say(NILES, 'Third time that ear’s come off. See the holes I drilled?');
-  await d.say(ADA, 'How did you break your cup?');
-  await d.say(NILES, 'Your mother threw it out of her high chair.');
+  await d.say({ ...NILES, to: ADA }, 'Third time that ear’s come off. See the holes I drilled?');
+  await d.say({ ...ADA, to: NILES }, 'How did you break your cup?');
+  await d.say({ ...NILES, to: ADA }, 'Your mother threw it out of her high chair.');
   const smith = w.along('brannoch');
   if (smith) await d.say(as('brannoch'), 'I’ve got the wire. Here, little miss. Hold the ends apart for me.');
   else await d.say(null, 'Ada fishes a coil of copper wire out of the drawer under the breadboard.');
@@ -263,15 +271,15 @@ export const HEAVY_CUP: Chapter = {
     await d.regroup(places);
     await d.showObject('fourth-chair', true);
     await d.look({ x: 9, y: 5.5 }, 0.84);
-    await d.say(SYLVIE, 'When I was a driver the worst thing that could happen was somebody losing their stop. Imagine riding home one night and your station just isn’t there.');
-    await d.say(SYLVIE, 'The train can’t put you down. There’s nowhere for you to go. So you stay on. We’ve got people who’ve been riding since before I was born.');
-    if (w.tale.ending === 'dark') await d.say(SYLVIE, 'I know about the forty-one thousand. This is a different train. We’ve been trying to reach this one for sixty years.');
-    await d.say(NILES, 'They’re going to build a station right here. Get those people out.');
-    await d.say(SYLVIE, 'And where do we get off, Dad? What happens to the next train that comes looking for Plover Street?');
-    const ask = await d.choose(SYLVIE, 'The Authority wants the whole block gone by tomorrow. There’s a hearing tonight at the market.', [
-      { id: 'houses', text: 'I’ll speak for the street.' },
-      { id: 'riders', text: 'The riders have waited long enough. Let me find you a place.' },
-      { id: 'count', text: 'Who’s speaking for the people on the train?' },
+    await d.say(SYLVIE, 'Worst part of driving? You call the next stop. You hear people getting up behind you. Then you round the bend and the station’s gone.');
+    await d.say(SYLVIE, 'You can’t let them out in a tunnel. Some of the people on that train under our floor have been waiting to get off for sixty years.');
+    if (w.tale.ending === 'dark') await d.say(SYLVIE, 'I know about the forty-one thousand. This is a different train.');
+    await d.say({ ...NILES, to: SYLVIE }, 'So let them build a station here. Get those people out.');
+    await d.say({ ...SYLVIE, to: NILES }, 'And where do we get off, Dad? They’d have to tear down all six houses. Thirty families.');
+    const ask = await d.choose(SYLVIE, 'The hearing’s tonight at Union Market. By tomorrow our street could be gone.', [
+      { id: 'houses', text: 'I’ll speak for the street. Let’s save the houses.' },
+      { id: 'riders', text: 'The riders have waited long enough. Getting them out comes first.' },
+      { id: 'count', text: 'Who’s speaking for the people on the train? I want them heard.' },
     ]);
     w.flag('pledge-' + ask.id);
     if (ask.id === 'count') await d.say(SYLVIE, 'Find the Unclaimed. If anyone can get a message on board, they can.');

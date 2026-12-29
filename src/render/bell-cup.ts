@@ -5,19 +5,19 @@ import { swatch } from './wardrobe';
 
 const milk = '#fff0bf', brass = '#d29040', indigo = '#17468a', wool = '#e33136';
 
-// The train is painted all the way round. Sylvie used to roll it along the floor.
+// One engine and three carriages. Repeat the decal three times around the cup.
 function railway(g: CanvasRenderingContext2D) {
-  g.fillStyle = '#225592'; g.fillRect(0, 0, 1536, 400);
+  g.fillStyle = '#225592'; g.fillRect(0, 0, 512, 400);
   for (const y of [37, 335]) {
-    g.fillStyle = milk; g.fillRect(0, y, 1536, 12);
-    g.fillStyle = '#ffb842'; g.fillRect(0, y + 18, 1536, 6);
+    g.fillStyle = milk; g.fillRect(0, y, 512, 12);
+    g.fillStyle = '#ffb842'; g.fillRect(0, y + 18, 512, 6);
   }
   const dot = (x: number, y: number, r: number, c: string) => {
     g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   };
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 4; i++) {
     const x = i * 128 + 64;
-    const engine = i % 4 === 2;
+    const engine = i === 2;
     g.fillStyle = '#ffcb53'; g.fillRect(x - 56, 202, 112, 61);
     if (engine) {
       g.fillStyle = '#df3d2f'; g.fillRect(x - 48, 149, 50, 94);
@@ -33,20 +33,38 @@ function railway(g: CanvasRenderingContext2D) {
       dot(x + dx, 266, 21, '#261f3a'); dot(x + dx, 266, 12, milk);
     }
   }
-  g.fillStyle = '#ffca5c'; g.fillRect(0, 287, 1536, 7);
-  const shade = g.createLinearGradient(0, 0, 1536, 0);
-  shade.addColorStop(0.245, '#10081eda'); shade.addColorStop(0.431, '#ffffff27');
-  shade.addColorStop(0.53, '#00000000'); shade.addColorStop(0.76, '#090925c4');
-  g.fillStyle = shade; g.fillRect(0, 0, 1536, 400);
+  g.fillStyle = '#ffca5c'; g.fillRect(0, 287, 512, 7);
 }
 
-function ear(kind: CupHandle) {
+function paintedTrain() {
+  const side = new THREE.CylinderGeometry(0.812, 0.698, 1.443, 48, 1, true, -Math.PI);
+  const paint = printedFace('painted-train', side, 512, 400, railway);
+  const decal = paint.material.map!;
+  decal.wrapS = THREE.RepeatWrapping;
+  decal.repeat.x = 3;
+  // Keep the glaze and window reflection continuous across the repeats.
+  const normals = side.getAttribute('normal'), tint = [];
+  for (let i = 0; i < normals.count; i++) {
+    const z = Math.max(0, normals.getZ(i));
+    const rim = 0.12 + 0.88 * z ** 1.5;
+    const glint = z * 0.8 * Math.exp(-110 * (normals.getX(i) + 0.45) ** 2);
+    tint.push(rim + glint, rim + glint, rim + glint + 0.08 * (1 - z));
+  }
+  side.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  paint.material.vertexColors = true;
+  return paint;
+}
+
+function ear(kind: CupHandle, detail: boolean) {
   const { cord, round, finish } = swatch('handle-' + kind);
   if (kind === 'loop') {
     cord(wool, 0.118, [[0.725, 0.588, 0], [1.42, 0.539, 0], [1.55, 0.26, 0], [1.47, -0.418, 0], [0.68, -0.573, 0]]);
     for (let i = 0; i < 5; i++) round('#ff7b4e', 0.123, 0.123, 0.032, 1.547 - i * 0.014, 0.203 - i * 0.122, 0).rotation.z = -0.14;
   } else {
     cord(milk, 0.095, [[0.76, 0.394, 0], [1.127, 0.354, 0], [1.161, 0.051, 0], [1.006, -0.275, 0], [0.72, -0.305, 0]]);
+    if (detail && kind === 'broken') for (const [x, y] of [[0.85, 0.394], [0.81, -0.305]] as const) {
+      round('#682d15', 0.041, 0.041, 0.024, x, y, 0.092).rotation.x = Math.PI / 2;
+    }
   }
   if (kind !== 'broken') for (const y of kind === 'loop' ? [0.58, -0.56] : [0.394, -0.303]) {
     for (const dx of [0, 0.073]) round(brass, 0.13, 0.13, 0.055, 0.815 + dx, y, 0).rotation.z = Math.PI / 2;
@@ -54,14 +72,20 @@ function ear(kind: CupHandle) {
   return finish();
 }
 
-function mug(party: boolean) {
-  const { round, oval, cord, finish } = swatch('breakfast-cup');
+function mug(place: 'table' | 'breakfast' | 'birthday') {
+  const { round, oval, panel, cord, finish } = swatch('breakfast-cup');
   round(indigo, 0.8, 0.681, 1.51, 0, 0, 0);
   round(milk, 0.832, 0.835, 0.097, 0, 0.764, 0);
   round(indigo, 0.706, 0.721, 0.12, 0, -0.782, 0);
   round(milk, 0.732, 0.717, 0.065, 0, -0.733, 0);
-  round(party ? '#ffbd35' : '#753823', 0.752, 0.752, 0.01, 0, 0.817, 0);
-  if (party) {
+  round(place === 'birthday' ? '#ffbd35' : '#753823', 0.752, 0.752, 0.01, 0, 0.817, 0);
+  if (place === 'breakfast') {
+    // The four panes of the kitchen window reflected in the coffee.
+    round('#562419', 0.695, 0.695, 0.008, 0, 0.827, 0);
+    for (const x of [-0.4, -0.21]) for (const z of [-0.32, -0.12]) {
+      panel('#c87a47', 0.16, 0.008, 0.16, x, 0.836, z);
+    }
+  } else if (place === 'birthday') {
     round('#f78212', 0.343, 0.341, 0.043, -0.27, 0.828, 0.083);
     round('#fff099', 0.308, 0.308, 0.026, -0.27, 0.854, 0.083);
     for (let i = 0; i < 6; i++) {
@@ -74,9 +98,9 @@ function mug(party: boolean) {
 }
 
 export function setBreakfast() {
-  const cup = mug(false);
+  const cup = mug('table');
   for (const kind of ['broken', 'ear', 'loop'] as const) {
-    const handle = ear(kind);
+    const handle = ear(kind, false);
     handle.visible = kind === 'broken';
     cup.add(handle);
   }
@@ -87,7 +111,7 @@ export function setBreakfast() {
 }
 
 export function cupInHand(kind: CupHandle, picnic: boolean) {
-  const table = new THREE.Group(), cup = mug(picnic), handle = ear(kind);
+  const table = new THREE.Group(), cup = mug(picnic ? 'birthday' : 'breakfast'), handle = ear(kind, true);
   const cloth = printedFace('cup-' + kind, new THREE.PlaneGeometry(3.98, 2.87), 796, 574, g => {
     g.fillStyle = '#ffe9b9'; g.fillRect(0, 0, 796, 574);
     g.fillStyle = picnic ? '#ae1a3459' : '#2770796b';
@@ -100,8 +124,7 @@ export function cupInHand(kind: CupHandle, picnic: boolean) {
     g.fillStyle = shade; g.fillRect(0, 0, 796, 574);
   });
   cloth.position.z = -1.55;
-  const paint = printedFace('painted-train', new THREE.CylinderGeometry(0.812, 0.698, 1.443, 48, 1, true, -Math.PI), 1536, 400, railway);
-  cup.add(paint, handle);
+  cup.add(paintedTrain(), handle);
   table.add(cloth, cup);
   return closeup(table, true, (t, lift) => {
     cup.rotation.set(picnic ? 0.58 : 0.36, -0.39 * (1 - lift), 0.042);

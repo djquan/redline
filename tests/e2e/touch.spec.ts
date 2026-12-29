@@ -15482,7 +15482,17 @@ test('bring Ada home, open the trunk and give a companion the doorstop on a narr
   }), 7, { reduceMotion: true, largeText: true });
   const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
   await expect(page.locator('.dialogue')).toContainText('Six houses');
-  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('anchovy'))).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("Anchovy!") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const cat = stage.world.getObjectByName('anchovy');
+    const ada = stage.units.get('extra-ada')?.actor.root.getObjectByName('head');
+    return [cat, ada].every(object => {
+      if (!object?.visible) return false;
+      const { x, y } = stage.project(object.getWorldPosition(object.position.clone()));
+      return x > 16 && x < innerWidth - 16 && document.elementFromPoint(x, y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
   await pick('tenants');
   await pick('line');
   await reach(page, '.dialogue:has-text("just got that floor back") .next');
@@ -22686,6 +22696,16 @@ for (const [breakfast, repair, echo, width, height] of [
     w.end('open'); w.tale.level = 6; w.flag('ada-home');
   });
   await openStory(page, 'heavy-cup', start, 53, { reduceMotion: !smith, largeText: true });
+  await advanceTo(page, '.dialogue:has-text("Dad?") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['extra-niles', 'extra-sylvie'].every(id => {
+      const head = stage.units.get(id)?.actor.root.getObjectByName('head');
+      if (!head) return false;
+      const { x, y } = stage.project(head.getWorldPosition(head.position.clone()));
+      return x > 24 && x < innerWidth - 24 && document.elementFromPoint(x, y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
   await reach(page, '[data-choice=' + breakfast + ']');
   await reach(page, '.dialogue:has-text("heavy one") .next');
   const breakfastTable = () => page.evaluate(() => {
@@ -22704,6 +22724,12 @@ for (const [breakfast, repair, echo, width, height] of [
   const line = page.locator('.dialogue:visible');
   await expect(line).toContainText('comes off');
   await expect.poll(() => readableInsert(page, 'cup-broken')).toBe(true);
+  // One painted engine per texture, repeated around the cup at full resolution.
+  expect(await page.evaluate(() => {
+    const paint = window.redline.stage.world.getObjectByName('painted-train') as Mesh;
+    const map = (paint.material as MeshBasicMaterial).map!;
+    return [(map.image as HTMLCanvasElement).width, map.repeat.x];
+  })).toEqual([512, 3]);
   await reach(page, '[data-choice=cup-' + repair + ']');
   await expect.poll(() => readableInsert(page, 'cup-' + repair)).toBe(true);
   await page.reload();

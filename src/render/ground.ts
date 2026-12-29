@@ -601,6 +601,16 @@ function compass(g: Ctx) {
 }
 
 function markings(s: Scene, g: Ctx, w: number) {
+  if (s.id === 'plover') {
+    // Alba's safety line follows the curb up to the barricade.
+    g.save();
+    g.scale(PX, PX);
+    g.fillStyle = '#402529';
+    g.fillRect(4, 3.71, 11.52, 0.27);
+    g.fillStyle = '#ffcf38';
+    for (let x = 4; x <= 15; x++) g.fillRect(x + 0.01, 3.75, x === 15 ? 0.5 : 0.98, 0.19);
+    g.restore();
+  }
   if (s.id === 'saucer') compass(g);
   if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
   if (s.id === 'ruin' || s.id === 'zero' || s.id === 'saucer') contactShadows(s, g);
