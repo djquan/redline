@@ -56,3 +56,13 @@ test('legacy saves need no cards, bad cards are dropped locally and rejected at 
     expect(parse(raw).returns).toEqual(Array.isArray(returns) ? [c] : []);
   }
 });
+
+test.each(['door', 'ribbon'])('Birdie’s %s makes the return post alongside the news from home', mark => {
+  const { book, t } = post();
+  t.flags.push('last-word-rope', 'height-' + mark);
+  fileCard(book, t);
+  const card = importSave(JSON.stringify(book)).returns[0]!;
+  expect(newsFromEm(card).back.join(' ')).toMatch(/Eighth.*pupil.*two inches/);
+  expect(newsFromEm(card).back.join(' ')).toContain(mark);
+  expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...card, height: 'constructor' }] }))).toThrow();
+});

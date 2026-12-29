@@ -16,6 +16,7 @@ export interface ReturnCard {
   sign: keyof typeof signatures;
   guest?: Mate;
   drove: boolean;
+  height?: 'door' | 'ribbon';
 }
 
 const streets = {
@@ -50,11 +51,15 @@ const guests: Record<Mate, string> = {
 
 export function newsFromEm(card: ReturnCard) {
   const { desk, room, city, guest, sign, drove } = card;
+  const back = [streets[city]];
+  if (guest) back.push(guests[guest]);
+  else if (drove) back.push('Your pupil’s teaching two more. They stop the train exactly an inch short. Is that the way you do it?');
+  if (card.height === 'door') back.push('Birdie’s grown two inches. There’s a new line on the door every Sunday. The ones with ears are the cat.');
+  else if (card.height === 'ribbon') back.push('Birdie’s outgrown the ribbon by two inches. She cut it in half this morning. She’s wearing a bow in each plait.');
+  else if (!guest && !drove) back.push('Birdie’s learnt to ride a bicycle. The first morning she rode all the way to school and back. It was Sunday.');
   return {
     front: [news[desk], upstairs[room]],
-    back: [streets[city], guest ? guests[guest] : drove
-      ? 'Your pupil’s teaching two more. They stop the train exactly an inch short. Is that the way you do it?'
-      : 'Birdie’s learnt to ride a bicycle. The first morning she rode all the way to school and back. It was Sunday.'],
+    back,
     signed: signatures[sign] + ',',
   };
 }
@@ -69,6 +74,7 @@ export function validReturnCard(c: ReturnCard): boolean {
     && typeof c.room === 'string' && Object.hasOwn(GIFTS, c.room)
     && typeof c.city === 'string' && Object.hasOwn(streets, c.city)
     && typeof c.sign === 'string' && Object.hasOwn(signatures, c.sign)
+    && (c.height === undefined || c.height === 'door' || c.height === 'ribbon')
     && (c.guest === undefined || isMate(c.guest)) && typeof c.drove === 'boolean';
 }
 
@@ -82,7 +88,9 @@ export function fileCard(book: { returns: ReturnCard[] }, t: Tale) {
   const sign = (Object.keys(signatures) as ReturnCard['sign'][]).find(key => has('em-' + key));
   if (!desk || !room || !city || !sign) return;
   const guest = MATES.find(m => has('early-' + m) && t.bonds[m].standing !== 'dead');
-  const card: ReturnCard = { end, word: word.id, to: t.you.name, desk, room, city, sign, ...(guest && { guest }), drove: has('drove-one') };
+  const height = has('height-door') ? 'door' : has('height-ribbon') ? 'ribbon' : undefined;
+  const card: ReturnCard = { end, word: word.id, to: t.you.name, desk, room, city, sign,
+    ...(guest && { guest }), drove: has('drove-one'), ...(height && { height }) };
   book.returns = [card, ...book.returns.filter(c => c.word !== card.word)];
   return card;
 }

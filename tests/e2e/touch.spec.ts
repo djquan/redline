@@ -17013,7 +17013,7 @@ test('postcards from Em stay in Dead Letters across a new story on the small cov
   const book = fresh();
   book.returns = [
     { end: 'seated', word: 'births', to: 'Cassandra Longfellow', desk: 'post', room: 'lantern', city: 'divide', sign: 'friends', drove: true },
-    { end: 'dean', word: 'vowels', to: 'Robin', desk: 'calls', room: 'directory', city: 'flats', sign: 'local', drove: false },
+    { end: 'dean', word: 'vowels', to: 'Robin', desk: 'calls', room: 'directory', city: 'flats', sign: 'local', drove: false, height: 'ribbon' },
   ];
   book.endings = ['dean'];
   book.post.dean = 'Robin';
@@ -17032,6 +17032,7 @@ test('postcards from Em stay in Dead Letters across a new story on the small cov
     await page.locator('.post-nav button').last().tap();
     await expect(page.locator('.post-stack')).toContainText('Dear Robin');
     await expect(page.locator('.post-stack')).toContainText('Luz and me');
+    await expect(page.locator('.post-stack')).toContainText('ribbon by two inches');
     expect(await page.locator('.depot').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.locator('.post-nav button').first().tap();
     await expect(page.locator('.post-stack')).toContainText('Your pupil');
@@ -19283,10 +19284,12 @@ for (const [take, machine, text] of [
 for (const home of ['plank', 'strip', 'door', 'kitchen']) {
   test('at Number Six Birdie recognizes the ' + home + ' and Anchovy greets her', async ({ page }) => {
     const flat = home !== 'kitchen';
+    const mark = home === 'strip' ? 'door' : home === 'kitchen' ? 'ribbon' : undefined;
     await page.setViewportSize(home === 'strip' ? { width: 748, height: 385 } : { width: 390, height: 740 });
     await openStory(page, 'first-station', tale(['pip'], w => {
       w.end('forward'); w.tale.level = 10;
       w.flag('two-sylvies');
+      if (mark) w.flag('bunks-ready');
       if (flat) { w.flag('city-flats'); w.flag('salvage-' + home); w.flag('moved-street'); }
     }), 327, { reduceMotion: home === 'plank' });
     await reach(page, '[data-choice=two-notes]');
@@ -19303,6 +19306,15 @@ for (const home of ['plank', 'strip', 'door', 'kitchen']) {
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.dialogue')).toContainText(flat ? 'our bus' : 'toast down');
     expect(await setup()).toEqual([...keep, flat ? 'six-bus' : 'six-kitchen', 'six-cat']);
+    if (mark) {
+      await reach(page, '[data-choice=height-' + mark + ']');
+      const text = mark === 'door' ? 'in socks' : 'heel';
+      await expect(page.locator('.dialogue')).toContainText(text);
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('.dialogue')).toContainText(text);
+      await reach(page, '.dialogue:has-text("after lunch") .next');
+    }
     await reach(page, '.dialogue:has-text("pulls the door shut") .next');
     await expect.poll(setup).not.toContain('six-cat');
   });

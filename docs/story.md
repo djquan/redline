@@ -169,7 +169,7 @@ Once the people are safe, [check all three loads](../src/story/common.ts) before
 
 ### First Station
 
-**41. The Last One Waiting.** Niles Bell recognizes Birdie as his daughter. Birdie is Ada’s nine-year-old aunt. Before opening Number Six, visit Mila and her mother, find Nico and talk to Miss Keene twice to get downstairs to the [lending library](../src/story/lending-library.ts). Read to the children and check in with Winnie at the birthday party.
+**41. The Last One Waiting.** Niles Bell recognizes Birdie as his daughter. Birdie is Ada’s nine-year-old aunt. Before opening Number Six, visit Mila and her mother, find Nico and talk to Miss Keene twice to get downstairs to the [lending library](../src/story/lending-library.ts). Read to the children and check in with Winnie at the birthday party. If you helped Linnet, measure Birdie against the door or cut her a ribbon. A year later, read the back of Em’s postcard to find out how much she’s grown.
 
 If you showed Salt the receipt and brought him to class, stay after he speaks to Mila’s mother. Look for **The sixth silver**. Sid Doolan will print one notice. Ask Salt to set the record straight about the bell or help Mila find someone to teach her to ride a bike. Check the platform when the school train goes back to Low Fell.
 

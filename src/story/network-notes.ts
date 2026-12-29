@@ -236,9 +236,13 @@ export function cityPapers(t: Tale) {
     text: has('flowers-sent') ? 'The umbrella matched. May has all six jars back.'
       : has('city-roof') || has('city-flats') ? 'The red case travels with May’s train. Look for a red umbrella.'
       : 'A red umbrella marks May’s little case. Keep it upright.' });
-  if (has('bunks-ready')) items.push({ icon: 'note', name: 'Linnet’s ruler', text: has('measured-taps')
-    ? 'Twelve gaps on the ruler. You counted twenty-four empty driving seats under Plover Street.'
-    : 'Look for gaps. If you stop the train below Plover Street, try measuring the silences between taps.' });
+  if (has('bunks-ready')) {
+    const height = has('height-ribbon') ? 'Ada helped cut a ribbon exactly as long as Birdie is tall.'
+      : has('height-door') ? 'Ada marked Birdie’s height on the door. In socks.' : '';
+    const gaps = has('measured-taps') ? 'You counted twenty-four empty driving seats under Plover Street.'
+      : has('drivers-class') ? '' : 'Look for gaps. If you stop the train below Plover Street, try measuring the silences between taps.';
+    items.push({ icon: 'note', name: 'Linnet’s ruler', text: [gaps, height].filter(Boolean).join(' ') || 'Linnet fitted four people into three beds. “Mark the gaps.”' });
+  }
   if (has('city-brake') && (has('empty-cabs') || has('tapping-back') || has('cold-air'))) {
     const wayOut = has('walk-lantern') ? 'You walked to the last car by lamplight.'
       : has('walk-pa') ? 'All twelve cars heard your voice over the loudspeaker.'

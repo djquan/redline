@@ -14,7 +14,7 @@ export function fromEm(card: ReturnCard, full = false) {
       note.front.map(text => h('p', {}, text)),
       h('div', { class: 'post-sign' }, note.signed, ' ', h('b', {}, 'Em')),
       full && h('div', { class: 'post-back' },
-        h('p', {}, h('b', {}, 'P.S. '), note.back[0]), h('p', {}, note.back[1])),
+        h('p', {}, h('b', {}, 'P.S. '), note.back[0]), note.back.slice(1).map(line => h('p', {}, line))),
       h('div', { class: 'post-foot' }, h('span', {}, '8:47 · ' + ENDINGS[card.end]), h('b', {}, '10:11 · ' + word.title)),
       full && h('div', { class: 'post-memory' }, h('b', {}, word.text), h('p', {}, word.answer))));
 }

@@ -198,6 +198,21 @@ async function concourse(d: Director, w: World) {
   const landing = { x: 6.22, y: 0.26 };
   await d.look(landing, 0.47, { line: 1, at: landing, wide: 0.47 });
   await d.say(ADA, w.has('city-flats') ? 'It worked! There’s our bus!' : 'That’s home. Look, somebody’s left the toast down.');
+  if (w.has('bunks-ready')) {
+    await d.say(GIRL, 'Is that a ruler? At school I was four foot three. They measured us every September. On the train I missed an awful lot of Septembers.');
+    const keep = await d.choose(GIRL, 'How will I know if I’ve started growing again?', [
+      { id: 'height-door', text: 'Use Linnet’s ruler to draw a line on the door.' },
+      { id: 'height-ribbon', text: 'Cut a ribbon exactly as long as Birdie is tall.', why: 'Something she can take with her' },
+    ]);
+    w.flag(keep.id);
+    const ribbon = keep.id === 'height-ribbon';
+    await d.say(null, ribbon
+      ? 'Ada holds one end against Birdie’s heel. You lay the ruler flat across the top of her head and cut the ribbon just where it bends.'
+      : 'You lay the ruler flat on Birdie’s head. Ada draws a line along it. Under the line she writes “Aunt Birdie, in socks.”');
+    await d.say(GIRL, 'Can we do it again tomorrow?');
+    await d.say(ADA, 'We can do it again after lunch.');
+    w.did(ribbon ? 'Birdie took a ribbon home to see how much she grows.' : 'Ada marked Birdie’s height on the door at Number Six.');
+  }
   await d.say(GIRL, 'Is the cat allowed in my room?');
   await d.say(SYLVIE, 'See if you can keep him out.');
   await d.look({ x: 6.44, y: 0.74 }, 0.57);
