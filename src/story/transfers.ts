@@ -10,6 +10,8 @@ import { campers } from './siding';
 import { BLUE, GREEN } from './water-and-wood';
 import type { World } from './world';
 
+const atClock = [{ x: 7, y: 8 }, { x: 9, y: 7 }, { x: 6, y: 9 }, { x: 9, y: 5 }];
+const guide = { ...ADA, addressParty: true };
 const BERYL: Required<Speaker> = { name: 'Beryl Day', look: { ...TRAVELLER, cloth: '#385c72', hair: '#eadfcf', features: ['glasses', 'station-coat'] } };
 
 const journeys: Record<Line, Chapter['play']> = { blue: BLUE, green: GREEN, orange: ORANGE, silver: SILVER };
@@ -39,20 +41,22 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
     return unpunched(w.tale).length ? 'Ride each of the four lines to restore Plover Street.' : 'Take the punched tickets back to Ada.';
   },
   async play(d, w) {
-    await d.scene('glass', 'night', index === 1 ? { marks: [
+    await d.scene('glass', 'night', { marks: index === 1 ? [
       { x: 9, y: 7 }, { x: 7, y: 8 }, { x: 6, y: 7 }, { x: 5, y: 6 },
-    ] } : 'party');
+    ] : atClock });
     if (index === 1) await d.showObject('porter-cart', true, false);
-    await d.crowd([here(ADA, 'ada', 7, 6, 5, 6), ...(index === 1 ? [here(BERYL, 'beryl', 9, 6, 7, 7)] : [])]);
-    await d.look({ x: 7.5, y: 5.7 }, 0.93);
+    await d.crowd([here(ADA, 'ada', 7, 6, 7, 8), ...(index === 1 ? [here(BERYL, 'beryl', 9, 6, 7, 7)] : [])]);
+    if (index === 0) await d.look({ x: 6.8, y: -2.25 }, 0.79);
+    else await d.look({ x: 7.5, y: 5.7 }, 0.93);
     const left = unpunched(w.tale);
     if (index === 0) {
       await d.say(null, 'Behind the glass, the rails go on for miles. Trains climb between platforms like stitches. Below your feet a porter wheels a cart across the sky.');
-      await d.say(ADA, 'I’ll stay right here by the clock. When the hands meet I can hear Mum at the other end.');
+      await d.look({ x: 7.5, y: 5.7 }, 0.85);
+      await d.say(guide, 'I’ll stay right here by the clock. When the hands meet I can hear Mum at the other end.');
     } else if (index === 1) {
-      await d.say(ADA, 'I tried calling your station. A nice lady answered. She said you’d only been gone a second.');
+      await d.say(guide, 'I tried calling your station. A nice lady answered. She said you’d only been gone a second.');
     } else if (index === 2) {
-      await d.say(ADA, 'Good news. Mum’s found the cat. Bad news. He can get through the flap and she can’t.');
+      await d.say(guide, 'Good news. Mum’s found the cat. Bad news. He can get through the flap and she can’t.');
     } else {
       await d.say(null, 'Ada has drawn a plan of her kitchen in the dust. She adds a chair for you.');
     }
@@ -60,12 +64,12 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
       id: route.id, text: route.line + ' Line · ' + route.stop, why: advice(w, route.id) ?? route.purpose,
     }));
     const question = left.length === 1 ? 'Just this one left. Then we can go home.' : 'Which ticket do you want?';
-    let pick = await d.choose(ADA, question, index === 1 ? [...tickets,
+    let pick = await d.choose(guide, question, index === 1 ? [...tickets,
       { id: 'first-penny', text: 'Ask the porter what she found.', why: 'Beryl Day · before you leave' },
     ] : tickets);
     if (pick.id === 'first-penny') {
       await firstPenny(d, w, BERYL);
-      pick = await d.choose(ADA, question, tickets);
+      pick = await d.choose(guide, question, tickets);
     }
     const route = left.find(r => r.id === pick.id)!;
     if (!index) w.flag('first-' + route.id);
@@ -124,13 +128,13 @@ export const CROSSING: Chapter = {
   id: 'plover-map', title: 'The Missing Street', place: 'Platform Zero · Act II',
   lead: () => 'Fit the four tickets together and find Number Six.',
   async play(d, w) {
-    await d.scene('glass');
-    await d.crowd([{ ...ADA, id: 'extra-ada', at: { x: 7, y: 6 }, facing: { x: 5, y: 6 } }]);
-    await d.look({ x: 7.4, y: 5.8 }, 0.72);
+    await d.scene('glass', 'night', { marks: atClock });
+    await d.crowd([here(ADA, 'ada', 7, 6, 7, 8)]);
+    await d.look({ x: 7.4, y: 5.8 }, 0.84, { acting: 'four-fares' });
     await d.say(null, 'Ada lays the four tickets on the glass. The holes line up. Through them you can see a blue door.');
-    await d.say(ADA, 'Mum? We did it. You can let go now.');
+    await d.say(guide, 'Mum? We did it. You can let go now.');
     await d.say(null, 'A hand reaches under the door and makes the smallest possible beckoning movement. The door gets smaller. The street beneath it is moving away.');
-    const call = await d.choose(ADA, 'She’s trying to tell us something.', [
+    const call = await d.choose(guide, 'She’s trying to tell us something.', [
       { id: 'low', text: 'Knock low, down by the cat flap.' },
       ...only(w.has('half-key'), { id: 'brass', text: 'Put the brass key through the holes.', why: 'Pip took it from her hand' }),
       { id: 'map', text: 'Turn all four tickets over.' },
@@ -142,8 +146,9 @@ export const CROSSING: Chapter = {
       w.flag('plover-knock');
       await d.say(null, 'Three knocks come back. A voice, hoarse with dust. “Send for the tenants. All of them.”');
     }
+    await d.look({ x: 7.4, y: 5.8 }, 0.84, { acting: 'street-map' });
     await d.say(null, 'On the backs, a map. A hundred streets have been cut from a hundred towns and stitched into a city. Plover Street is a thin blue line at the edge. A crew is already taking up the pavement.');
-    await d.say(ADA, 'We’re going down there. I know the way from the market. You can come too if you like.');
+    await d.say(guide, 'We’re going down there. I know the way from the market. You can come too if you like.');
     w.did('The four tickets make a map. Find Ada’s mother before the demolition crew takes Plover Street.');
     w.grow(await d.grow());
   },

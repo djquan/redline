@@ -34,9 +34,14 @@ export function glassClock() {
     const tick = box(g, major ? 0.18 : 0.065, h, 0.06, Math.sin(a) * r, y - h / 2 + Math.cos(a) * r, 1.12, major ? gold : brass);
     tick.rotation.z = -a;
   }
-  for (const [angle, length, m] of [[Math.PI / 2, 2, gold], [-Math.PI / 2, 2, blue], [2.06, 1.55, brass]] as const) {
-    const hand = box(g, 0.15, length, 0.08, -Math.sin(angle) * length / 2, y + (Math.cos(angle) - 1) * length / 2, 1.24, m);
-    hand.rotation.z = angle;
+  // Eleven and seven converge on the nine, a quarter to the hour.
+  for (const [angle, length, m] of [[Math.PI / 6, 2, gold], [5 * Math.PI / 6, 2, blue], [13 * Math.PI / 24, 1.55, brass]] as const) {
+    const pivot = new THREE.Group();
+    pivot.name = m === gold ? 'clock-gold' : m === blue ? 'clock-blue' : 'clock-hour';
+    pivot.position.set(0, y, m === gold ? 1.32 : m === blue ? 1.23 : 1.14);
+    box(pivot, 0.15, length, 0.08, 0, 0, 0, m);
+    pivot.rotation.z = angle;
+    g.add(pivot);
   }
   cyl(g, 0.31, 0.31, 0.3, 0, y - 0.15, 1.33, brass).rotation.x = Math.PI / 2;
   box(g, 6.3, 1.18, 0.43, 0, 0.58, 0.77, brass);
@@ -44,7 +49,7 @@ export function glassClock() {
   name.position.set(0, 1.17, 1.01);
   g.add(name);
 
-  g.add(porterCart());
+  g.add(porterCart(), skyRail());
 
   // Stars above the clock and far below both edges of the floating platform.
   const points = [], rng = new SeededRng(845);
@@ -54,7 +59,7 @@ export function glassClock() {
   }
   const field = new THREE.BufferGeometry();
   field.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  g.add(new THREE.Points(field, new THREE.PointsMaterial({ size: 0.078, color: '#cee5ff' })));
+  g.add(new THREE.Points(field, new THREE.PointsMaterial({ size: 1.6, color: '#cee5ff' })));
   return g;
 }
 
@@ -81,4 +86,44 @@ function porterCart() {
   g.name = 'porter-cart';
   g.visible = false;
   return batchSolids(g, [wood, leather, strap, iron, brass]);
+}
+
+/** The line behind the clock climbs out of the sky beneath the platform. */
+function skyRail() {
+  const bank = new THREE.Group(), train = new THREE.Group();
+  const steel = mat('#555b8f'), red = mat('#db364e'), cream = mat('#ffdda0'), dark = mat('#221c42');
+  const lit = glow('#ffb955', 1.4), edge = glow('#7893df', 0.81);
+  bank.position.set(0, 3.7, -11);
+  bank.rotation.set(0, 0.2, 0.64, 'YXZ');
+  for (const side of [-1, 1]) {
+    box(bank, 152, 0.12, 0.08, 0, 0, side * 0.31, edge);
+    box(bank, 152, 0.18, 0.12, 0, -0.19, side * 0.31, steel);
+  }
+  for (let i = -76; i <= 76; i++) box(bank, 0.16, 0.14, 1.21, i, -0.07, 0, steel);
+  for (let i = 0; i < 4; i++) {
+    const x = -3.29 * i;
+    box(train, 3.12, 0.86, 1.1, x, 0.31, 0, red);
+    box(train, 3.03, 0.18, 1.15, x, 1.17, 0, cream);
+    box(train, 3.18, 0.45, 1.14, x, 0.64, 0, dark);
+    for (let j = -2; j <= 2; j++) box(train, 0.4, 0.34, 1.15, x + j * 0.56, 0.69, 0, lit);
+    for (const d of [-1, 1]) box(train, 0.66, 0.22, 0.89, x + d, 0.11, 0, dark);
+  }
+  box(train, 0.04, 0.33, 0.83, 1.6, 0.7, 0, lit);
+  for (const side of [-1, 1]) box(train, 0.1, 0.14, 0.14, 1.57, 0.43, side * 0.38, lit);
+  train.name = 'sky-express';
+  train.position.x = -6;
+  bank.add(batchSolids(train, [red, cream, dark]));
+  bank.traverse(o => { o.castShadow = o.receiveShadow = false; });
+  return bank;
+}
+
+export function clockwork(root: THREE.Object3D) {
+  const gold = root.getObjectByName('clock-gold')!, blue = root.getObjectByName('clock-blue')!;
+  const train = root.getObjectByName('sky-express')!;
+  return (dt: number) => {
+    gold.rotation.z += dt * Math.PI / 30;
+    blue.rotation.z -= dt * Math.PI / 30;
+    train.position.x += dt * 1.55;
+    if (train.position.x > 74) train.position.x -= 144;
+  };
 }

@@ -117,6 +117,8 @@ import { performanceFor } from './acting';
 import type { Performance } from './performance';
 import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
+import { fourFares, streetMap } from './fares';
+import { clockwork } from './glass';
 import { orchardDoor } from './orchard';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
@@ -288,6 +290,7 @@ export class Stage {
   private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
   private longDistance?: ReturnType<typeof longDistance>;
+  private glass?: ReturnType<typeof clockwork>;
   private rollers?: ReturnType<typeof rollingRoad>;
   private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
@@ -411,6 +414,7 @@ export class Stage {
       if (motors && b.p.prop === 'motor-car') motors.add(b.o);
       else if (this.camp && b.back) this.camp.pines.add(b.o);
       else this.set.add(b.o);
+      if (b.p.prop === 'glass-clock') this.glass = clockwork(b.o);
       if (b.p.prop === 'school-car') this.rollers = rollingRoad(b.o);
       if (scene.id === 'depot' && b.p.prop === 'switchboard') b.o.name = 'depot-exchange';
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
@@ -809,6 +813,7 @@ export class Stage {
     this.reflections = undefined;
     this.printing = undefined;
     this.longDistance = undefined;
+    this.glass = undefined;
     this.rollers = undefined;
     this.washing = undefined;
     this.crossing = undefined;
@@ -1055,6 +1060,8 @@ export class Stage {
     if (typeof shot === 'object' && 'bird' in shot) return this.insert(paperBird(shot.bird));
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
     if (shot === 'shift-insoles') return this.insert(insoles());
+    if (shot === 'four-fares') return this.insert(fourFares());
+    if (shot === 'street-map') return this.insert(streetMap());
     if (shot === 'noon-card') return this.insert(timeCard());
     if (typeof shot === 'object' && 'sleeve' in shot) return this.insert(recordSleeve(shot.sleeve));
     if (shot === 'truck-book') { const { view, page } = lastPages(); return this.insert(view, page); }
@@ -2821,6 +2828,7 @@ export class Stage {
     if (!instant) this.flood?.(t, dt);
     this.printing?.(dt, instant);
     this.longDistance?.tick(t, instant);
+    if (!instant) this.glass?.(dt);
     if (!instant) this.rollers?.tick(dt);
     this.washing?.tick(t, dt, instant);
     if (!instant) this.river?.tick(dt);

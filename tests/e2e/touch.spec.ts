@@ -20419,3 +20419,69 @@ for (const [sign, mate, width, height] of [
   await expect(page.locator('.dialogue')).toContainText('look for a ' + sign);
   await expect(page.locator('.dialogue')).toContainText(sign === 'nest' ? 'Above the laundry' : 'Plover Street');
 });
+
+for (const still of [true, false]) test('The express above Platform Zero · ' + (still ? 'still' : 'climbing'), async ({ page }) => {
+  const width = still ? 360 : 740, height = still ? 650 : 405;
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'line-1', tale(['maren', 'pip', 'grukka'], w => {
+    w.tale.level = 4; w.end('open'); w.flag('ada-ticket');
+  }), 52, { reduceMotion: still });
+  await expect(page.locator('.dialogue')).toContainText('Behind the glass');
+  const sky = () => page.evaluate(() => {
+    const stage = window.redline.stage, train = stage.world.getObjectByName('sky-express');
+    if (!train) return null;
+    const cab = stage.project(train.getWorldPosition(train.position.clone()));
+    const clock = stage.project(train.position.clone().set(17, 4.45, 2.3));
+    const edge = document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    const hands = ['clock-gold', 'clock-blue'].map(name => stage.world.getObjectByName(name)!.rotation.z);
+    return { x: train.position.x, hands, framed: [cab, clock].every(p => p.y > 30 && p.y < edge && p.x > 0 && p.x < innerWidth) };
+  });
+  await expect.poll(async () => (await sky())?.framed).toBe(true);
+  const before = (await sky())!;
+  if (!still) {
+    await expect.poll(async () => (await sky())!.x).toBeGreaterThan(before.x);
+    const [gold, blue] = (await sky())!.hands;
+    expect(gold).toBeGreaterThan(before.hands[0]!);
+    expect(blue).toBeLessThan(before.hands[1]!);
+    expect(gold! + blue!).toBeCloseTo(Math.PI);
+  } else {
+    await page.waitForTimeout(220);
+    expect(await sky()).toEqual(before);
+  }
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Ada Bell');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('[data-choice=blue]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const { stage, heroes } = window.redline;
+    const party = [...heroes.map(c => c.id), 'extra-ada'].map(id => stage.units.get(id)!.actor.root.position);
+    return new Set(party.map(p => p.x - p.z)).size;
+  })).toBe(5);
+});
+
+for (const key of [true, false]) test('Four fares make a map · ' + (key ? 'brass key' : 'flip'), async ({ page }) => {
+  await page.setViewportSize(key ? { width: 360, height: 650 } : { width: 740, height: 405 });
+  await openStory(page, 'plover-map', tale(['maren', 'pip', 'grukka'], w => {
+    w.tale.level = 5; w.end('open');
+    for (const line of ['blue', 'green', 'orange', 'silver']) w.flag('punch-' + line);
+    if (key) w.flag('half-key');
+  }), 85, { reduceMotion: key });
+  const sheet = (id: string) => page.evaluate(name => {
+    const group = window.redline.stage.world.getObjectByName('story-closeup');
+    return group?.getObjectByName(name)?.visible ?? false;
+  }, id);
+  await expect(page.locator('.dialogue')).toContainText('The holes line up');
+  for (const line of ['blue', 'green', 'orange', 'silver']) expect(await sheet('fare-' + line)).toBe(true);
+  expect(await sheet('number-six')).toBe(true);
+  await reach(page, key ? '[data-choice=brass]' : '[data-choice=map]');
+  if (key) await reach(page, '.dialogue:has-text("staircase") .next');
+  await expect(page.locator('.dialogue')).toContainText('On the backs');
+  await expect.poll(() => sheet('plover-street-map')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('On the backs');
+  expect(await sheet('plover-street-map')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Ada Bell');
+  expect(await sheet('plover-street-map')).toBe(false);
+});
