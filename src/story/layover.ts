@@ -1,3 +1,4 @@
+import { gloveBox, matchingPairs } from './matching-pairs';
 import { charcoal } from './charcoal';
 import { bake } from './bakery';
 import { TRUNK } from './bell-street';
@@ -107,12 +108,15 @@ export const LAYOVER: Chapter = {
     if (address) await d.say(null, 'Someone has chalked the address on a stone beside the fire. ' + address + '. You could find this place in your sleep.');
     await twoKnots(d, w);
     const talked = new Set<string>();
+    const pairs = matchingPairs(w);
+    let quote: number | undefined;
     for (;;) {
       const spot = await d.roam([
         ...company.map(p => ({ id: p.id, look: p.look, facing: p.facing, label: firstName(p.id), at: p.at, height: 3, done: talked.has(p.id) })),
         { id: 'bell-street', at: TRUNK, label: 'Bell Street', height: 2.1, done: talked.has('bell-street') },
         { id: 'coals', at: { x: 9, y: 7 }, label: 'Tend the fire', done: talked.has('coals') },
         ...(w.has('found-mail') ? [] : [{ id: 'stuck-post', at: SCALES, label: 'Jammed scales', height: 2.7 }]),
+        ...(pairs.length && (quote === undefined || w.tale.silver > quote) ? [{ id: 'matching-pairs', label: 'Taxi · Matching pairs', at: { x: 17, y: 6 } }] : []),
         { id: 'school-lift', at: { x: 20, y: 11 }, label: 'Back to the lift', purpose: 'lead' },
       ]);
       if (spot === 'school-lift') break;
@@ -125,6 +129,9 @@ export const LAYOVER: Chapter = {
         await d.departures('FIRST STATION', ['SCHOOL SERVICE']);
       } else if (spot === 'stuck-post') {
         await unstick(d, w);
+      } else if (spot === 'matching-pairs') {
+        quote = w.tale.silver;
+        await gloveBox(d, w, pairs);
       } else if (spot === 'coals') {
         const fuel = await d.choose(null, 'Under the ashes you find the end of a pencil. The wood is burnt away. What did you draw in the margins of your schoolbooks?', [
           { id: 'beasts', text: 'Great ugly beasts that ate the sums.' },

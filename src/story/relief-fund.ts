@@ -6,14 +6,18 @@ import type { Director } from './director';
 import { type Find, quality, spoils } from './pack';
 import type { World } from './world';
 
-/** A stable selection for this journey, independent of combat rolls and changes of outfit.
- * Each draw excludes the parcels already on the counter as well as returned finds. */
-function stockFor(w: World, source: Find['source'], scene: string, count: number, salt: string[] = []) {
+export function journeyStock(w: World, salt: string[]) {
   const route = w.tale.flags.filter(f => f.startsWith('punch-') || f.startsWith('city-'));
   const ticket = [w.you.name, w.you.cls, w.tale.ending, ...route, ...salt].join('/');
   let seed = 17;
   for (const letter of ticket) seed = (31 * seed + letter.codePointAt(0)!) | 0;
-  const rng = new SeededRng(seed), party = w.party(), stock: Find[] = [];
+  return new SeededRng(seed);
+}
+
+/** A stable selection for this journey, independent of combat rolls and changes of outfit.
+ * Each draw excludes the parcels already on the counter as well as returned finds. */
+function stockFor(w: World, source: Find['source'], scene: string, count: number, salt: string[] = []) {
+  const rng = journeyStock(w, salt), party = w.party(), stock: Find[] = [];
   const pack = [...(w.tale.pack ?? [])];
   for (let i = 0; i < count; i++) {
     const { chest, stamps } = spoils(rng, { ...w.tale, pack }, party, 0, source === 'Lost Property' ? true : 'river');

@@ -148,7 +148,7 @@ import { clockwork } from './glass';
 import { orchardDoor } from './orchard';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
-import { cabDetails, fillCookware, markTrunk, siding } from './siding';
+import { cabDetails, sockBoard, fillCookware, markTrunk, siding } from './siding';
 import { curbSeat, droppedPermit, policeCar, roofRack } from './georgetown';
 import { longbow } from './gear';
 import { Actor, wardrobeOf } from './actor';
@@ -1410,6 +1410,7 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (visible && name === 'sock-board' && !this.set.getObjectByName(name)) this.set.getObjectByName('cab-details')?.add(sockBoard());
     if (visible && name === 'postal-scale' && !this.set.getObjectByName(name)) this.set.add(postalScale());
     if (name.startsWith('welcome-')) {
       const board = this.set.getObjectByName('shopping-list');

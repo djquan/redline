@@ -23696,3 +23696,64 @@ test('Joe still asks Em if you leave him to the night shift', async ({ page }) =
   expect(flags).toContain('joe-offer');
   expect(flags.some(f => f.startsWith('counter-'))).toBe(false);
 });
+
+for (const [width, height, silver, stamp] of [
+  [341, 655, 60, 'sprint'], [741, 368, 87, 'hush'], [393, 601, 59, ''],
+] as const) test('Matching pairs · try the taxi’s second piece at ' + width, async ({ page }) => {
+  test.setTimeout(80_000);
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'layover', tale(['pip', 'ilyrene'], w => {
+    w.end('open'); w.tale.level = 7; w.tale.silver = silver;
+    w.tale.pack = [{ id: 'vest', source: 'Battle' }];
+    w.tale.equipped = { vest: 'you' };
+    for (const id of ['umbrella', 'kit', 'gloves']) w.flag('returned-' + id);
+  }), 222, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Matching pairs")');
+  await advanceTo(page, '[data-choice=pair-glasshouse]');
+  const line = page.locator('.dialogue');
+  await expect(line).toContainText('Safety Vest');
+  await expect.poll(() => readableInsert(page, 'odd-socks')).toBe(true);
+  await expect(line).toContainText('House Call');
+  await reach(page, '[data-choice=pair-glasshouse]');
+  await expect(line).toContainText('2 extra HP');
+  await expect(line).toContainText('Pocket Greenhouse');
+  const press = () => page.evaluate(() => !!window.redline.stage.world.getObjectByName('in-press-glasshouse'));
+  await expect.poll(press).toBe(true);
+  await reach(page, '[data-choice=pairs-back]');
+  await expect.poll(press).toBe(false);
+  await reach(page, '[data-choice=pair-glasshouse]');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(press).toBe(true);
+  if (!stamp) {
+    await expect(line).toContainText('1 silver short');
+    await expect(line.locator('[data-choice]')).toHaveCount(1);
+    await reach(page, '[data-choice=pairs-back]');
+    await reach(page, '[data-choice=pairs-leave]');
+  } else {
+    await reach(page, '[data-choice=pair-' + stamp + ']');
+    await expect.poll(() => page.evaluate(s => window.redline.stage.world.getObjectByName('in-press-glasshouse')?.getObjectByName('ink-' + s)?.visible, stamp)).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText('Pocket Greenhouse');
+    await expect.poll(press).toBe(true);
+  }
+  await advanceTo(page, '.marker:has-text("Back to the lift")');
+  const t = (await saved(page)).tale;
+  expect(t.silver).toBe(stamp ? silver - 60 : silver);
+  expect(t.equipped).toEqual({ vest: 'you' });
+  expect(t.pack).toHaveLength(stamp ? 2 : 1);
+  if (stamp) expect(t.pack).toContainEqual({ id: 'glasshouse', source: 'Matching pairs', stamp, scene: 'siding' });
+  if (!stamp) {
+    await reach(page, '.marker:has-text("Bell Street")');
+    await reach(page, '.marker:has-text("Help Bess")');
+    await reach(page, '[data-choice=trade]');
+    await reach(page, '[data-choice=bun-butter]');
+    await reach(page, '.marker:has-text("Matching pairs")');
+    await reach(page, '[data-choice=pair-glasshouse]');
+    await reach(page, '[data-choice=pair-sprint]');
+    await advanceTo(page, '.marker:has-text("Back to the lift")');
+    expect((await saved(page)).tale.silver).toBe(5);
+  }
+  await expect(page.locator('.marker:has-text("Matching pairs")')).toHaveCount(0);
+});

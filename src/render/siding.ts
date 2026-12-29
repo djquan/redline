@@ -47,6 +47,28 @@ export function cabDetails() {
   return batchSolids(cab, [black, silver, brass, enamel, ink]);
 }
 
+export function sockBoard() {
+  const board = new THREE.Group();
+  board.name = 'sock-board';
+  board.position.set(0, 1.91, -0.37);
+  board.rotation.y = Math.PI / 4;
+  const bronze = mat('#824616'), gold = mat('#ffc347');
+  box(board, 3.3, 1.36, 0.18, 0, 0, 0, bronze);
+  const face = box(board, 3.17, 1.25, 0.06, 0, 0.06, 0.1, sign([
+    { text: 'ODD SOCKS', size: 84, weight: 900, color: '#fff2bf' },
+    { text: 'OUR SPECIALTY', size: 59, weight: 900, color: '#ffbc46' },
+  ], 3.17, 1.25, '#291727', [], 0.095));
+  face.name = 'odd-socks';
+  for (const x of [-1.78, 1.78]) {
+    const tint = mat(x < 0 ? '#d63348' : '#1ca5a0');
+    box(board, 0.52, 0.13, 0.16, x, 1.16, 0, gold);
+    box(board, 0.39, 0.79, 0.19, x, 0.38, 0, tint);
+    box(board, 0.61, 0.33, 0.2, x + Math.sign(x) * 0.12, 0.21, 0, tint);
+    for (const y of [0.81, 0.99]) box(board, 0.403, 0.073, 0.21, x, y, 0, gold);
+  }
+  return board;
+}
+
 /** The sleepers run just below the lip. The far side falls away into the violet sky. */
 function sidetrack() {
   const g = new THREE.Group();

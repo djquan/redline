@@ -88,6 +88,8 @@ At the taxi, **Return a find** shows the reward and warns you if someone would l
 
 The taxi’s brass press can stamp one plain find per night for eight silver. Choose from two bonuses, which change each night. Finish trading before you buy a keepsake or leave the taxi.
 
+When the lift stops **Between Floors**, the taxi offers **Matching pairs**. Inspect a find to see who can wear it with something you already own and what the set does. Pick **Late transfer** for more Speed or **Quiet car** for Will and Stealth. Either stamp buys the piece for 60 silver. Equip both pieces on the same hero in **Pack** to get the bonus.
+
 ### The last car
 
 After Denise opens the gate, the driver needs help with a jammed door. You can defend him in a second fight. If Denise trusts you, ask her to make a boarding call instead. Found a Track Lantern? Check its handle. The signal works even if you returned the lamp to the taxi and kept the receipt.

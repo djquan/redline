@@ -224,6 +224,12 @@ test('a Rescue Lamp revival remembers the light even after a transfer and reload
   expect(validEntry({ ...victory, aid: record })).toBe(true);
 });
 
+// Go straight to the hounds so browsing the taxi can't change who takes the lift.
+const toDepot = {
+  visit: (ids: string[]) => ids.find(id => id === 'school-lift'),
+  lean: (options: { id: string }[]) => options.find(c => c.id === 'dog-race')?.id,
+};
+
 test.each([
   [1, 'maren', 'first hour', 'freckles'],
   [24, 'ilyrene', 'halfway through a wedding', 'ring on her tongue'],
@@ -232,7 +238,7 @@ test.each([
   [65, 'fizzwick', 'already laughing', 'little whistle'],
   [153, 'pip', 'every minute', 'smell of bait'],
 ] as const)('a rescue on the first two lines comes full circle for seed %i · %s', async (seed, patient, deed, answer) => {
-  const trip = (quit: number) => read(seed, { fullCampaign: true, through: 'saturday', quit, play: (fight, w) => {
+  const trip = (quit: number) => read(seed, { fullCampaign: true, through: 'saturday', quit, ...(patient === 'fizzwick' && toDepot), play: (fight, w) => {
     if (!w.tale.aid && ['line-1', 'line-2'].includes(fight.chapter) && w.beside.includes(patient)) {
       const healer = w.beside.find(m => m !== patient);
       if (healer) return { ...victory, aid: { healer, patient, method: 'healing', raised: true } };
@@ -252,7 +258,7 @@ test.each([
 });
 
 test('friends who tie the thread after the last fight get a place together on the guest list', async () => {
-  const last = await read(65, { fullCampaign: true, through: 'saturday', quit: 0.15, play: (fight, w) => {
+  const last = await read(65, { fullCampaign: true, through: 'saturday', quit: 0.15, ...toDepot, play: (fight, w) => {
     if (fight.chapter === 'depot' && w.beside.includes('fizzwick') && w.beside.includes('ilyrene')) {
       return { ...victory, aid: { healer: 'ilyrene', patient: 'fizzwick', method: 'healing', raised: true } };
     }
