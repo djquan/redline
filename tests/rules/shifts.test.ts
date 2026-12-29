@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { RUN_FOES } from '../../src/rules/data/monsters';
 import { SCENES, buildGrid } from '../../src/world/scenes';
+import { cityPapers } from '../../src/story/network-notes';
 import { validPack } from '../../src/story/pack';
 import { SHIFTS } from '../../src/story/shifts';
 import { arena, foe, hero } from './harness';
@@ -109,5 +110,6 @@ test('Sanjay remembers the three bells and brings the kitchen crew while half th
   expect(trip.problems).toEqual([]);
   expect(trip.tale.flags).toEqual(expect.arrayContaining(['lunch-hot', 'city-roof', 'light-rail', 'market-crew', 'walkers-across']));
   expect(trip.lines.some(l => l.includes('Three bells'))).toBe(true);
+  expect(cityPapers(trip.tale).find(p => p.name === 'The night hearing')?.text).toContain('high road');
   expect(trip.fights.some(f => f.scene === 'roofs')).toBe(false);
 });

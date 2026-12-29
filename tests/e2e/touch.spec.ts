@@ -15643,7 +15643,7 @@ test('the journal tracks favors while the pack keeps the story after you move on
   await openStory(page, 'school', tale(['pip', 'grukka', 'maren'], w => {
     w.tale.level = 8;
     w.end('open');
-    for (const f of ['carry-pip', 'carry-maren', 'carry-grukka', 'ada-enrolled', 'met-driver', 'market-hearing', 'pledge-houses', 'city-roof']) w.flag(f);
+    for (const f of ['carry-pip', 'carry-maren', 'carry-grukka', 'ada-enrolled', 'met-driver', 'market-hearing', 'pledge-houses', 'city-roof', 'drivers-class']) w.flag(f);
   }), 7, { reduceMotion: true, largeText: true });
   await reach(page, '[data-choice=private]');
   await reach(page, '.marker:has-text("Ask about Ada")');
