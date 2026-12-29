@@ -14,12 +14,12 @@ export const LUZ: Required<Speaker> = {
 };
 function atMarket() {
   return [here(ALBA, 'alba', 17, 4, 15, 6), here(KAVI, 'kavi', 8, 3, 7, 6),
-    here(LUZ, 'luz', 3, 5, 5, 7), here(JOE, 'joe', 13, 10, 11, 7)] as const;
+    here(LUZ, 'luz', 3, 5, 5, 7), here(JOE, 'joe', 13, 10, registrar.at.x, registrar.at.y)] as const;
 }
 
 async function bill(d: Director, w: World) {
   await d.look({ x: 13, y: 10 }, 0.78);
-  await d.say(JOE, 'Pardon me. Annuity Club. They let me out to collect the bill. I’ve been taking the long way round.');
+  await d.say(JOE, 'Pardon me. Joe Thursday, Annuity Club. They let me out to collect your dinner bill. I’ve been taking the long way round.');
   await d.say(null, 'Joe lays a knife and fork on either side of your signature.');
   const settle = await d.choose(JOE, 'One dinner, twelve places. Eighteen silver, or you can work it off on the lunch shift.', [
     ...only(w.tale.silver >= 18, { id: 'settle', text: 'Pay the bill.', why: '18 silver' }),
@@ -63,12 +63,12 @@ async function sortCases(d: Director, w: World) {
 }
 
 async function luggage(d: Director, w: World) {
-  await d.say(JOE, 'Sixteen suitcases. Four wheels. One long hill. That’s the problem as I see it.');
+  await d.say(JOE, 'The clinic’s at the top of that hill. I’ve got sixteen suitcases to get up there and one little cart.');
   if (w.has('lost-truck')) await d.say(JOE, 'We were expecting a truck. A woman brought us the steering wheel.');
   else if (w.has('green-bench-gone')) await d.say(JOE, 'We were going to rest the cases on a bench. Would you believe somebody’s taken it?');
-  else await d.say(JOE, 'The truck’s on its way back for another load. These ones have got to go to the clinic now.');
+  else await d.say(JOE, 'By the time the truck gets back they’ll be out of medicine up there.');
   const sign = welcome(w.tale);
-  const lift = await d.choose(JOE, 'Most of these are full of medicines. A few of them are full of cats.', [
+  const lift = await d.choose(JOE, 'Half the cases say MEDICINE. One of those just scratched me.', [
     ...only(w.along('brannoch'), { id: 'triage', text: 'Brannoch, what needs to get there first?' }),
     ...only(w.has('green-library'), { id: 'roots', text: 'Lend the suitcases your cutting. Tell them which way to walk.' }),
     ...only(!!sign, { id: 'case-chain', text: 'Chalk the sign on a case. Ask the neighbors to pass it up the hill.', why: 'The sign from Number Six' }),
@@ -76,7 +76,7 @@ async function luggage(d: Director, w: World) {
     { id: 'sort', text: 'Sort the cases. Listen for purring.' },
   ]);
   if (lift.id === 'triage') {
-    await d.say(as('brannoch'), 'About half of it, once we’ve thrown the glass stoppers away. Panic weighs a lot.');
+    await d.say(as('brannoch'), 'Bottles first. Give me the ones that clink. Set the others down and stand well back when you open them.');
     w.regard('brannoch', 1);
   } else if (lift.id === 'roots') {
     await d.look({ x: 13, y: 10 }, 0.7, { acting: { luggage: 'march' } });
@@ -105,8 +105,9 @@ export const UNION_MARKET: Chapter = {
     const [alba, kavi, luz, joe] = atMarket();
     await d.crowd([alba, kavi, luz, joe, registrar]);
     await d.look({ x: 10.5, y: 4 }, 1.54);
-    await d.say(null, 'Union Market. Fourteen stalls selling apples. One selling your own furniture back to you.');
-    await d.say(null, 'A cook is reading out addresses. At each one somebody gets up, collects a key, and goes to lie down on a camp bed.');
+    await d.say(null, 'Union Market. Three fruit stalls still open. Across the aisle, somebody’s set up a bedroom.');
+    await d.look({ x: 15, y: 10.4 }, 0.76);
+    await d.say(null, 'A cook calls out addresses. A woman by the camp beds checks them off in a book.');
     if (w.has('joe-dinner')) {
       await d.look(joe.at, 0.78);
       await d.say(JOE, 'I turned up at the union hall this morning. My coat was on the peg. Eight years, and somebody kept my place.',
@@ -128,7 +129,8 @@ export const UNION_MARKET: Chapter = {
         { id: 'cases', at: joe.at, actor: joe.id, label: 'Joe needs a hand', height: 3, done: w.has('clinic-load') },
         { id: 'night-register', at: registrar.at, actor: registrar.id, label: 'Linnet · One bed short', height: 3.8,
           done: w.has('bunks-ready'), gatherAt: [{ x: 15, y: 10 }, { x: 13, y: 9 }, { x: 16, y: 8 }, { x: 17, y: 8 }] },
-        { id: 'shift', at: { x: 9, y: 9 }, label: 'Read the jobs board', height: 4.5, purpose: 'lead' },
+        { id: 'shift', at: { x: 9, y: 9 }, label: 'Read the jobs board', height: 4.5, purpose: 'lead',
+          gatherAt: [{ x: 10, y: 9 }, { x: 9, y: 10 }, { x: 11, y: 9 }, { x: 8, y: 10 }] },
       ]);
       if (where === 'shift') break;
       if (where === 'vidal') {
@@ -138,7 +140,8 @@ export const UNION_MARKET: Chapter = {
         await d.say(ALBA, 'I mean running. One went straight through a wall. I’ve got a warrant to take the place if I can get inside.');
       } else if (where === 'dayal') {
         w.flag('heard-kavi');
-        await d.say(KAVI, 'Sylvie’s back on the list? Good. We’ll need somebody with a steady hand. And somebody who likes heights.');
+        await d.say(KAVI, w.has('pledge-houses') ? 'Sylvie’s back on the list? Good. We’ll need somebody with a steady hand. And somebody who likes heights.'
+          : 'Trying to save Plover Street? We need somebody with a steady hand. And somebody who likes heights.');
         await d.say(KAVI, 'Free Platforms. Drivers, mostly. We kept a spare track on the roof in case of floods. It’ll take the weight of a train if we can test the points.');
         await d.say(KAVI, 'The houses can stay. I’m a little less sure about the roofs.');
       } else if (where === 'unclaimed') {
@@ -149,8 +152,9 @@ export const UNION_MARKET: Chapter = {
       } else if (where === 'night-register') await nightRegister(d, w);
       else await luggage(d, w);
     }
+    await d.look({ x: 9, y: 9 }, 0.78, { acting: { shiftBoard: null } });
     await d.say(null, 'The board lists three jobs. A laundry full of runaway machines. A railway on the roofs. A telephone call to a moving train.');
-    await d.say(null, 'You have time for two jobs before the hearing. The people you help will speak there tonight.');
+    await d.say(null, 'You have time for two jobs. Tonight at the hearing, the people you help can put their plans to a vote.');
     w.did('Two shifts before the hearing. Choose which two groups to help.');
   },
 };

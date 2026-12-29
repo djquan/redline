@@ -130,6 +130,7 @@ import { carryMotion, townHall } from './town-hall';
 import { purchaseOrder } from './half-house';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
+import { marketBoard } from './market-board';
 import { flagmanPrint } from './flagman';
 import { lastDrop, elevenSneezes } from './late-plates';
 import { setBreakfast, cupInHand } from './bell-cup';
@@ -1114,6 +1115,7 @@ export class Stage {
     if (shot === 'eleven-sneezes') return this.insert(elevenSneezes());
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
+    if (typeof shot === 'object' && 'shiftBoard' in shot) return this.insert(marketBoard(shot.shiftBoard));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
     if (typeof shot === 'object' && 'pica' in shot) return this.insert(printersMouse(shot.pica, this.set.getObjectByName('press-wheel')));

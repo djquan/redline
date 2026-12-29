@@ -15567,8 +15567,10 @@ test('settle the club bill, help the clinic and hear all three sides of the hear
   await expect(page.locator('.speaker-name')).toHaveText('Luz');
   await reach(page, '.marker:has-text("Read the jobs board")');
   await expect(page.locator('.dialogue')).toContainText('three jobs');
+  await expect.poll(() => readableInsert(page, 'market-jobs')).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('two jobs');
+  expect(await readableInsert(page, 'market-jobs')).toBe(false);
   await page.locator('.dialogue .next').tap();
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('heard-luz');
   const t = (await saved(page)).tale;
@@ -15616,12 +15618,24 @@ test('the far receiver points to a safe rooftop test on a landscape phone', asyn
     w.end('open');
     w.tale.level = 6;
   }), 7, { reduceMotion: true });
+  await expect.poll(() => readableInsert(page, 'market-jobs')).toBe(true);
+  const punch = () => page.evaluate(() => {
+    const board = window.redline.stage.world.getObjectByName('market-jobs') as Mesh<PlaneGeometry, MeshBasicMaterial>;
+    const paper = board.material.map!.image as HTMLCanvasElement;
+    return [173, 469, 765].map(x => {
+      const color = paper.getContext('2d')!.getImageData(x + 90, 478, 1, 1).data;
+      return Math.max(...color.slice(0, 3)) < 80;
+    });
+  });
+  expect(await punch()).toEqual([false, false, false]);
   await reach(page, '[data-choice=roofs]');
   await reach(page, '.marker:has-text("Try the far phone")');
   await reach(page, '[data-choice=call]');
   await reach(page, '.dialogue:has-text("One more shift") .next');
   await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['far-phone', 'high-rail']));
+  await expect.poll(() => readableInsert(page, 'market-jobs')).toBe(true);
+  expect(await punch()).toEqual([false, true, false]);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('[data-choice=exchange]')).toBeVisible();
   await expect(page.locator('[data-choice=roofs]')).toHaveCount(0);

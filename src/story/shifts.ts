@@ -7,10 +7,11 @@ import { exchange } from './exchange';
 import type { World } from './world';
 
 export const SHIFTS = [
-  { id: 'laundry', name: 'Alba · Clear the laundry', aim: 'Find thirty families somewhere to live.' },
-  { id: 'roofs', name: 'Kavi · Test the high road', aim: 'Keep the train away from Plover Street.' },
+  { id: 'laundry', name: 'Alba · Clear the laundry', aim: 'Open thirty flats for the families.' },
+  { id: 'roofs', name: 'Kavi · Test the high road', aim: 'Route the train over the houses.' },
   { id: 'exchange', name: 'Luz · Call the train', aim: 'Give the missing passengers a voice.' },
 ] as const;
+export type Shift = typeof SHIFTS[number]['id'];
 
 export function remaining(w: World) {
   return SHIFTS.filter(job => !w.has('shift-' + job.id));
@@ -25,13 +26,16 @@ export const CITY_JOBS: Chapter[] = ['One Hour on the Clock', 'The Second Shift'
     return SHIFTS.find(s => s.id === scene)?.aim ?? 'Get back to Union Market before the hearing.';
   },
   async play(d, w) {
-    await d.scene('market', i ? 'dusk' : 'day');
+    await d.scene('market', i ? 'dusk' : 'day', {
+      marks: [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }, { x: 6, y: 10 }],
+    });
     const available = remaining(w);
-    const staff = { laundry: here(ALBA, 'alba', 11, 9, 9, 8), roofs: here(KAVI, 'kavi', 8, 8, 10, 8), exchange: here(LUZ, 'luz', 10, 7, 9, 8) };
+    const staff = { laundry: here(ALBA, 'alba', 10, 9, 9, 10), roofs: here(KAVI, 'kavi', 6, 8, 9, 10), exchange: here(LUZ, 'luz', 10, 7, 9, 10) };
     await d.crowd(available.map(j => staff[j.id]));
-    await d.look({ x: 9.2, y: 8.5 }, 0.95);
+    const completed = SHIFTS.find(job => w.has('shift-' + job.id));
+    await d.look({ x: 9.2, y: 8.5 }, 0.95, { acting: { shiftBoard: completed?.id ?? null } });
     await d.say(null, i ? 'You make it back with two minutes to change your shoes. Somebody has put a line through the first job.'
-      : 'The names of the people who need help are written on luggage tags. Each tag is worth ten silver.');
+      : 'Three luggage tags hang from the board. Take one to the person named on it. You’ll earn ten silver for the shift.');
     const pick = await d.choose(null, i ? 'One shift left. The other job will have to wait.' : 'Which tag do you take first?',
       available.map(j => ({ id: j.id, text: j.name, why: j.aim })));
     const job = available.find(j => j.id === pick.id)!;
