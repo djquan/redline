@@ -3,8 +3,8 @@ import { askToPlay, noseFlick, numberFour } from './bell-friend';
 import { hourTogether } from './an-hour';
 import { firstArrival, handshake, scratchEars, windowAnswer } from './night-porter';
 import { looseWire } from './glass-cord';
-import { movingDay } from './eighth';
-import { callAnchovy, foundAda, lowerChair } from './street-arrival';
+import { movingDay, windowWave } from './eighth';
+import { callAnchovy, foundAda, lowerChair, oneLastStep, schoolBell } from './street-arrival';
 import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
 import { betweenFloors, passErrand } from './between-floors';
@@ -68,7 +68,7 @@ import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep, readFare, takePulse } from './relief';
 import { quietLine } from './call-book';
 import { aboveMarket } from './rooftop-acting';
-import { atWasher } from './suds';
+import { atWasher, clinicTap } from './suds';
 import { bedList, clinicQueue, shiftLead } from './day-shelter';
 import { kitchenClue } from './kitchen-clue';
 import { abernathy, atWindow, emberhands, farewell, fatherHome, homecoming, okafors, parting, reeds } from './reunion';
@@ -422,6 +422,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('schoolBell' in shot) return schoolBell(at, cast, shot.schoolBell);
     if ('movingDay' in shot) return movingDay(at, cast, set, shot.movingDay);
     if ('atPool' in shot) {
       const friend = cast.get(shot.atPool);
@@ -563,6 +564,9 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'night-clerk': return nightClerk(at, cast);
     case 'adas-bench': case 'pear-key': return player && onTheBench(at, cast, player.actor, shot === 'pear-key');
     case 'bed-list': case 'joe-looks-up': return bedList(at, cast, shot === 'joe-looks-up');
+    case 'diver-taps': case 'alba-taps': return clinicTap(at, cast, set, shot === 'diver-taps');
+    case 'last-step': case 'cat-waits': return oneLastStep(at, cast, set, shot === 'cat-waits');
+    case 'window-wave': return windowWave(at, set);
     case 'trouser-pocket': case 'sock-in-glass': case 'snail-ticket': return atWasher(shot, at, cast, set);
     case 'clinic-queue': return clinicQueue(at, cast, set);
     case 'quiet-line': return quietLine(at, cast);

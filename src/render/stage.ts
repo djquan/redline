@@ -1278,7 +1278,16 @@ export class Stage {
     if (typeof shot === 'object' && 'appointment' in shot) return this.bounceLight(act, new THREE.Vector3(1.8, 2.15, 2.7));
     if (typeof shot === 'object' && 'rig' in shot) return this.bounceLight(act, new THREE.Vector3(1.5, 2.6, 2.5));
     if (typeof shot === 'object' && 'pulling' in shot) return this.bounceLight(act, new THREE.Vector3(0.45, 3.15, 0.4));
-    if (typeof shot === 'object' && ('homecoming' in shot || 'bells' in shot)) return this.bounceLight(act, new THREE.Vector3(1.37, 1.99, 2.48));
+    if (typeof shot === 'object' && 'schoolBell' in shot && this.flicker[0]?.base === 0) {
+      // Adapt to the dark on Plover without switching the streetlights back on.
+      const sky = this.set.children.find(o => o instanceof THREE.HemisphereLight);
+      if (sky) {
+        const before = sky.intensity;
+        sky.intensity *= 2.45;
+        return this.present({ ...act, dispose() { sky.intensity = before; act.dispose(); } });
+      }
+    }
+    if (typeof shot === 'object' && ('homecoming' in shot || 'bells' in shot || 'schoolBell' in shot)) return this.bounceLight(act, new THREE.Vector3(1.37, 1.99, 2.48));
     if (shot === 'excuse-me' || shot === 'ada-found' || shot === 'nurse-chair') return this.bounceLight(act, new THREE.Vector3(1.64, 1.7, 2.25));
     if (shot === 'matching-hands' || shot === 'bag-luz' || shot === 'bag-sylvie' || shot === 'cat-shoes' || shot === 'joes-fork' || shot === 'still-hot') return this.bounceLight(act, new THREE.Vector3(1.7, 1.4, 2.25));
     if (shot === 'loose-wire' || shot === 'market-call' || shot === 'market-plug' || shot === 'market-father') return this.bounceLight(act, new THREE.Vector3(1.74, 1.81, 2.1));

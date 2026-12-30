@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { SudsMove } from '../story/director';
 import type { Placed } from '../world/props';
 import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
+import { release } from './assets';
 import { streetLift } from './eighth';
 import { snailPin } from './masterworks';
 import { washer, washerBanks } from './laundry';
@@ -302,5 +303,56 @@ export function atWasher(shot: 'trouser-pocket' | 'sock-in-glass' | 'snail-ticke
       look(THREE.MathUtils.smoothstep(t, 0.54, 1.06));
     },
     dispose() { reset(); },
+  });
+}
+
+/** A second look at the main after the street has moved upstairs. */
+export function clinicTap(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, diver: boolean) {
+  const worker = cast.get(diver ? 'extra-diver' : 'extra-alba')?.actor;
+  if (!worker) return;
+  const { round, panel, cord, finish } = swatch('clinic-tap');
+  cord('#bb5f34', 0.098, [[0, -0.08, 0], [0, 1.2, 0], [0.08, 1.64, 0], [0.74, 1.64, 0], [0.87, 1.43, 0]]);
+  for (const h of [0.14, 1.17, 1.32]) round(brass, 0.161, 0.161, 0.082, 0, h, 0);
+  round(brass, 0.124, 0.131, 0.136, 0.87, 1.46, 0);
+  round(brass, 0.067, 0.067, 0.24, 0.33, 1.79, 0);
+  panel(red, 0.58, 0.094, 0.115, 0.33, 1.92, 0);
+  round(mint, 0.462, 0.357, 0.63, 0.87, 0.32, 0);
+  round(ink, 0.494, 0.494, 0.065, 0.87, 0.641, 0);
+  round('#489fae', 0.431, 0.431, 0.01, 0.87, 0.678, 0);
+  for (const w of [0.096, 0.32]) panel(china, w, 0.416 - w, 0.052, 0.87, 0.375, 0.409);
+  const tap = finish();
+  const water = swatch('clinic-water');
+  water.round('#67ddeb', 0.053, 0.078, 0.74, 0, -0.37, 0);
+  water.round(china, 0.012, 0.016, 0.68, 0.025, -0.393, 0.055);
+  const flow = water.finish();
+  flow.position.set(0.87, 1.4, 0);
+  const disk = swatch('brass-button');
+  disk.round(brass, 0.129, 0.129, 0.052, 0, 0, 0);
+  disk.round(gold, 0.108, 0.108, 0.007, 0, 0.028, 0);
+  for (const x of [-0.042, 0.042]) disk.round(ink, 0.021, 0.021, 0.009, x, 0.032, 0);
+  const button = disk.finish();
+  tap.add(flow, button);
+  tap.position.set(20.43, 0, 21);
+  set.add(tap);
+  const reset = worker.takeMark(19.55, 21.32, 1.38, {});
+  const knock = reachWith(worker, 'r', new THREE.Vector3(-0.6, -1, 0.7));
+  const look = turn(worker, 'head', e(-0.35, 0.1), e(-0.61, 0.32));
+  const point = new THREE.Vector3();
+  at.set(20.43, 1.18, 21.13);
+  let time = 0;
+  return closeUp(cast, [worker], {
+    featured: tap, framing: frame(5.24, 4.54),
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      const pull = diver ? Math.abs(Math.cos(Math.PI * Math.min(2, time * 3))) : THREE.MathUtils.smoothstep(time, 0.06, 0.6);
+      knock(point.set(20.37 - pull * (diver ? 0.31 : 0.07), 1.31 - pull * 0.15, 21.13 + pull * 0.19));
+      const fall = THREE.MathUtils.clamp((time - 0.62) / 0.55, 0, 1);
+      look(fall);
+      button.visible = fall > 0;
+      button.position.set(0.87 - 0.43 * fall, 1.39 - 1.35 * fall * fall, 0.84 * fall);
+      button.rotation.x = Math.PI * 2 * fall;
+      flow.scale.y = Math.max(0.001, THREE.MathUtils.smoothstep(time, 0.8, 1.14));
+    },
+    dispose() { reset(); tap.removeFromParent(); release(tap); },
   });
 }

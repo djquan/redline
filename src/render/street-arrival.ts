@@ -29,6 +29,33 @@ export function callAnchovy(at: THREE.Vector3, cast: Cast, set: THREE.Object3D) 
   });
 }
 
+/** On moving day Ada has been stalling on the step. Anchovy knows. */
+export function oneLastStep(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, reply: boolean) {
+  const ada = cast.get('extra-ada')?.actor, mum = cast.get('extra-sylvie')?.actor;
+  const cat = set.getObjectByName('anchovy');
+  if (!ada || !mum || !cat) return;
+  const { x, z } = cat.getWorldPosition(at);
+  const stand = mum.takeMark(x - 1.96, z + 1.13, 1.39, { 'head.quaternion': e(-0.37, 0.21) });
+  const wait = ada.takeMark(x + 0.31, z + 1.69, -0.07, {});
+  const glance = turn(ada, 'head', e(-0.04, -0.17), e(-0.45, -0.65, -0.07));
+  const point = reachWith(mum, 'l', new THREE.Vector3(0, -1, 0.32));
+  const hand = new THREE.Vector3();
+  const yaw = cat.rotation.y;
+  at.set(x - 0.57, 1.18, z + 1.01);
+  let time = 0;
+  return closeUp(cast, [mum, ada], {
+    framing: frame(5.28, 4.16), nameSide: 'above',
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      const lift = reply ? THREE.MathUtils.smoothstep(time, 0.07, 0.58) : 0;
+      glance(reply ? 1 - lift : THREE.MathUtils.smoothstep(time, 0.16, 0.92));
+      point(hand.set(x - 1.84 + lift * 0.78, 0.71 + lift * 0.52, z + 0.68));
+      cat.rotation.y = yaw + 0.78 * (reply ? THREE.MathUtils.smoothstep(time, 0.26, 0.94) : 0);
+    },
+    dispose() { cat.rotation.y = yaw; stand(); wait(); },
+  });
+}
+
 /** Alba has been looking down at the school photograph all morning. */
 export function foundAda(at: THREE.Vector3, cast: Cast, found: boolean) {
   const ada = cast.get('extra-ada')?.actor, alba = cast.get('extra-alba')?.actor;
@@ -98,5 +125,33 @@ export function lowerChair(at: THREE.Vector3, cast: Cast, set: THREE.Object3D) {
       reset();
       for (const item of [chair, strand]) { item.removeFromParent(); release(item); }
     },
+  });
+}
+
+/** On all four routes Sylvie finds the controls again by muscle memory. */
+export function schoolBell(at: THREE.Vector3, cast: Cast, beat: 'listen' | 'drive' | 'class') {
+  const mum = cast.get('extra-sylvie')?.actor;
+  if (!mum) return;
+  const { x, z } = mum.root.position;
+  const reset = mum.takeMark(x, z, 0.81, {});
+  const listen = e(-0.59, -0.35, -0.13), down = e(-0.12, 0.07), front = e(-0.52, 0.19);
+  const head = turn(mum, 'head', beat === 'listen' ? front : beat === 'drive' ? listen : down,
+    beat === 'listen' ? listen : beat === 'drive' ? down : front);
+  const left = reachWith(mum, 'l', new THREE.Vector3(1, -1, -1));
+  const right = reachWith(mum, 'r', new THREE.Vector3(-1, -1, 1));
+  const point = new THREE.Vector3();
+  at.set(x, 1.34, z);
+  let time = 0;
+  return closeUp(cast, [mum], {
+    framing: frame(3.54, 3.47), nameSide: 'above',
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      head(THREE.MathUtils.smoothstep(time, 0.09, 0.66));
+      const reach = THREE.MathUtils.smoothstep(time, 0.18, 0.94);
+      const grip = beat === 'listen' ? 0 : beat === 'class' ? 1 - reach : reach;
+      left(point.set(x + 0.37 + grip * 0.49, 0.69 + grip * 0.58, z - 0.34 + grip * 0.51));
+      right(point.set(x - 0.37 + grip * 0.45, 0.69 + grip * 0.46, z + 0.34 + grip * 0.45));
+    },
+    dispose() { reset(); },
   });
 }

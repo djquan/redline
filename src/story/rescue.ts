@@ -22,10 +22,10 @@ async function onEighth(d: Director, w: World) {
   await d.look({ x: 10.35, y: 0.94 }, 0.66);
   await d.say(null, 'The families on Plover Street leave in order of house number. By the time the fifth door shuts, Ada has tied and untied the same shoelace six times.');
   const step = { x: 10.54, y: 0.55 };
-  await d.look(step, 0.48, { line: 1, at: step, wide: 0.48 });
-  await d.say({ ...ADA, to: SYLVIE }, 'What if Anchovy comes back tomorrow? There won’t be a step for him to sit on.');
-  await d.look(step, 0.48, { line: 1, at: step, wide: 0.48 });
-  await d.say({ ...SYLVIE, to: ADA }, 'Look at him. He’s been watching you tie that shoe for ten minutes. He’s going wherever you go.');
+  await d.look(step, 0.48, { acting: 'last-step' });
+  await d.say({ ...ADA, to: SYLVIE }, 'When Anchovy goes out tonight, how’s he going to find us again? His step won’t be here.');
+  await d.look(step, 0.48, { acting: 'cat-waits' });
+  await d.say({ ...SYLVIE, to: ADA }, 'Ada, look. He’s waited ten minutes for you to tie one shoe. I think he knows who to follow.');
   await d.look({ x: 10, y: 1 }, 0.77);
   const take = await d.choose(SYLVIE, 'There’s room on the bus for one more thing.', [
     { id: 'plank', text: 'Save the green floorboards.', why: w.has('green-floor') ? 'Sylvie laid them before Ada was born' : 'A piece of their kitchen' },
@@ -40,10 +40,11 @@ async function onEighth(d: Director, w: World) {
     : 'Ada stands the strip on the bus step and checks the pencil marks. “You’ve grown,” she tells Anchovy.');
   await d.say(ALBA, 'Thirty signatures. Street’s clear. Bring them up.');
   await d.scene('laundry', 'night', { marks: [{ x: 11, y: 4 }, { x: 9, y: 3 }, { x: 9, y: 2 }, { x: 10, y: 3 }] });
-  await d.crowd([
+  const tenants = [
     here(ALBA, 'alba', 10, 2, 7, 0), here(SYLVIE, 'sylvie', 13, 2, 12, 3),
     { ...here(ADA, 'ada', 12, 2, 12, 1), offset: { x: -0.36, y: 0.22 } },
-  ]);
+  ];
+  await d.crowd(tenants);
   await d.showObject(take.id === 'plank' ? 'salvage-plank' : take.id === 'strip' ? 'salvage-strip' : 'salvage-door', true);
   if (w.has('suds-spared') || w.has('suds-open') || w.has('matched-pair') || w.has('dry-flats')) {
     await d.showObject(w.has('suds-spared') && !w.has('red-returned') ? 'white-return' : 'red-return', true);
@@ -52,7 +53,8 @@ async function onEighth(d: Director, w: World) {
   await d.showObject('washer-quiet', true, false);
   await d.look({ x: 2.07, y: -1.89 }, 0.45);
   await d.showObject('eighth-train', true);
-  await d.say(null, 'The windows of the laundry fill with faces. A train stands where the houses stood. Someone waves through two panes of glass.');
+  await d.look({ x: 2.9, y: -1.9 }, 0.45, { acting: 'window-wave' });
+  await d.say(null, 'The windows of the laundry fill with faces. A train stands where the houses stood. Someone in a yellow hat waves through two panes of glass.');
   await d.look({ x: 10, y: 2 }, 0.49);
   await d.say(ALBA, 'All twelve cars. They’re getting out at both ends.');
   await d.look({ x: 11.87, y: 1.49 }, 0.34);
@@ -77,8 +79,15 @@ async function onEighth(d: Director, w: World) {
     } else {
       if (water.id === 'pipes') w.earn(-16);
       w.flag('water-fixed');
-      await d.say(null, (water.id === 'pipes' ? 'Alba tightens the last joint.' : 'A diver taps twice on the pipe.') +
-        ' The clinic tap coughs up a button, then a steady stream of water. Somebody on the third floor starts to applaud.');
+      if (water.id === 'fin') {
+        await d.crowd([...tenants, here({
+          name: 'A diver from the Nine Locks',
+          look: { ...WORKER, skin: '#8e503a', hair: '#332923', cloth: '#16797b', accent: '#ffce43', features: ['oilskin', 'glasses'] },
+        }, 'diver', 10, 10, 11, 10)]);
+      }
+      await d.look({ x: 10, y: 10 }, 0.49, { acting: water.id === 'fin' ? 'diver-taps' : 'alba-taps' });
+      await d.say(null, (water.id === 'pipes' ? 'Alba tightens the last joint.' : 'Fin’s diver taps twice on the pipe.') +
+        ' A brass button shoots out of the clinic tap. Then water. On the third floor, somebody starts to applaud.');
     }
   } else {
     await d.look({ x: 12, y: 2 }, 0.4);
@@ -345,9 +354,9 @@ export const RESCUE: Chapter = {
     else if (w.has('city-roof')) await above(d, w);
     else if (w.has('city-divide')) await lostProperty(d, w);
     else await stopped(d, w);
-    await d.say({ ...SYLVIE, addressParty: true }, 'That bell under the market. Two rings, with a little gap for the stragglers. That’s my school bell. They’re calling the roll.');
-    await d.say(SYLVIE, 'I was nine when Dad signed the slip for our trip to First Station. I came home knowing how to drive a train.');
-    await d.say(SYLVIE, 'We all did. There were thirty of us in my class. Come on. I’ll take you down to the school.');
+    await d.say({ ...SYLVIE, acting: { schoolBell: 'listen' } }, 'That bell under the market. Two rings, a little gap for the stragglers. That’s my school bell. They’re calling the roll.');
+    await d.say({ ...SYLVIE, acting: { schoolBell: 'drive' } }, 'Dad signed the slip for a class trip to First Station. I was nine. By lunchtime I knew how to drive a train.');
+    await d.say({ ...SYLVIE, acting: { schoolBell: 'class' } }, 'We all did. There were thirty of us in my class. Come on. I’ll take you down to the school.');
     w.flag('drivers-class');
     w.did('Sylvie’s school took thirty children to First Station. Every one of them came back a driver.');
   },

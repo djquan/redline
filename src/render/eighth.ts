@@ -169,6 +169,8 @@ export function streetLift(set: THREE.Group) {
   panel('#5c4850', 19.48, 0.19, 0.1, 9.7, 5.26, -0.49);
   for (const x of [1.12, 1.94]) oval(chalk, 0.28, 0.28, 0.15, x, 3.16, -0.41);
   const skin = ['#a26140', '#d88c56', '#713f33', '#edb185'];
+  const sleeve = swatch('window-wave');
+  const shoulder = new THREE.Vector3();
   for (let i = 0; i < 8; i++) {
     const x = i * 2.1 + 2.81;
     for (let j = 0; j < (i % 3 === 2 ? 1 : 2); j++) {
@@ -177,14 +179,32 @@ export function streetLift(set: THREE.Group) {
       const coat = ['#28506b', '#8c3350', '#25706d', '#b4562c'][(i + j) % 4]!;
       oval(coat, 0.44, 0.54, 0.084, u, y - 0.58, -0.25, 8);
       oval(face, 0.279, 0.31, 0.075, u, y, -0.23, 8);
-      oval(i % 3 === 1 && !j ? '#cbb49f' : ink, 0.313, 0.19, 0.082, u, y + 0.184, -0.22, 8);
-      if (!j) {
-        panel(coat, 0.15, 0.58, 0.13, u + 0.399, y - 0.15, -0.246, -0.33);
-        oval(face, 0.112, 0.145, 0.072, u + 0.482, y + 0.178, -0.19, 6);
+      const hair = [ink, '#ccaf94', '#3a2534', '#9c532f'][(i + 2 * j) % 4]!;
+      const hat = i === 2;
+      oval(hat ? '#e6952e' : hair, 0.318, 0.174, 0.098, u, y + 0.211, -0.22, 8);
+      if (hat) {
+        panel('#ffe391', 0.66, 0.078, 0.12, u, y + 0.126, -0.159);
+        oval('#ffe391', 0.093, 0.078, 0.068, u - 0.072, y + 0.4, -0.23, 6);
+      } else if (j) {
+        oval(hair, 0.115, 0.26, 0.072, u + 0.235, y + 0.06, -0.22, 7);
+      } else {
+        panel(chalk, 0.41, 0.096, 0.076, u, y - 0.31, -0.155, i % 2 ? -0.18 : 0.16);
+      }
+      for (const side of [-1, 1]) oval('#201b2b', 0.036, 0.052, 0.024, u + side * 0.108, y - 0.045, -0.153, 6);
+      if (i === 2) {
+        shoulder.set(u + 0.318, y - 0.408, -0.185);
+        sleeve.panel(coat, 0.152, 0.56, 0.115, 0, 0.24, 0);
+        sleeve.panel('#fcb131', 0.166, 0.081, 0.117, 0, 0.48, 0);
+        sleeve.oval(face, 0.121, 0.146, 0.072, 0, 0.63, 0, 7);
+        sleeve.oval(face, 0.066, 0.086, 0.063, -0.093, 0.586, 0, 6);
       }
     }
   }
   const train = finish(), belongings = possessions();
+  const wave = sleeve.finish();
+  wave.position.copy(shoulder);
+  wave.rotation.z = -0.52;
+  train.add(wave);
   for (let i = 0; i < 8; i++) box(train, 1.84, 1.74, 0.05, 2.81 + i * 2.1, 3.04, -0.376, lit);
   for (const u of [0.4, 1.23]) box(train, 0.56, 0.35, 0.04, u, 3.41, -0.37, lamps);
   box(train, 1.42, 0.66, 0.04, 0.85, 4.09, -0.37, sign([{ text: '  01', size: 163 }], 1.42, 0.66, '#9d2114'));
@@ -201,6 +221,23 @@ export function streetLift(set: THREE.Group) {
     train.position.x = -0.12 + (1 - t) ** 2 * 16;
     beam.position.x = train.position.x + 0.94;
     beam.intensity = 118 * Math.sin(t * Math.PI) ** 2;
+  };
+}
+
+export function windowWave(at: THREE.Vector3, set: THREE.Object3D) {
+  const arm = set.getObjectByName('window-wave');
+  if (!arm) return;
+  arm.getWorldPosition(at);
+  at.y += 0.41;
+  const start = arm.rotation.z;
+  let time = 0;
+  return {
+    framing: frame(6.94, 4.8),
+    tick(dt: number, still: boolean) {
+      time += dt;
+      arm.rotation.z = still ? start : start + Math.sin(time * 10) * 0.42 * (1 - THREE.MathUtils.smoothstep(time, 1.4, 2.6));
+    },
+    dispose() { arm.rotation.z = start; },
   };
 }
 

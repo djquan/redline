@@ -16380,6 +16380,27 @@ for (const [motion, action, deed] of [
       for (const id of ['city-' + motion, 'measured', 'live-witness']) w.flag(id);
     }), 7, { reduceMotion: true });
     await reach(page, '[data-choice=' + action + ']');
+    await advanceTo(page, '.dialogue:has-text("my school bell") .next');
+    const remembered = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const mum = stage.units.get('extra-sylvie')?.actor.root;
+      if (!mum?.visible) return false;
+      return ['head', 'handslotl', 'handslotr'].every(name => {
+        const bone = mum.getObjectByName(name)!;
+        const pos = bone.getWorldPosition(mum.position.clone());
+        if (pos.y < 1) return false;
+        const p = stage.project(pos);
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    });
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('drive a train');
+    await expect.poll(remembered).toBe(true);
+    if (motion === 'brake') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect.poll(remembered).toBe(true);
+    }
     await reach(page, '.dialogue:has-text("thirty of us") .next');
     await expect.poll(async () => (await saved(page)).tale.flags).toContain('drivers-class');
     expect((await saved(page)).tale.flags).toContain(deed);
@@ -21391,6 +21412,11 @@ for (const [take, machine, text] of [
       for (const id of ['city-flats', 'shift-laundry', 'measured', 'market-hearing', machine]) w.flag(id);
       if (take === 'plank') w.flag('suds-spared');
     }), 7, { reduceMotion: take === 'door' });
+    await advanceTo(page, '.dialogue:has-text("When Anchovy") .next');
+    await expect.poll(() => adaAndAnchovy(page)).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('one shoe');
+    await expect.poll(() => adaAndAnchovy(page)).toBe(true);
     await advanceTo(page, '[data-choice=' + take + ']');
     await expect.poll(() => adaAndAnchovy(page)).toBe(true);
     await reach(page, '[data-choice=' + take + ']');
@@ -21418,6 +21444,13 @@ for (const [take, machine, text] of [
     })).toBe(true);
     await reach(page, '.dialogue:has-text("Bring them up") .next');
     await expect(page.locator('.dialogue')).toContainText('The windows');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const arm = stage.world.getObjectByName('window-wave');
+      if (!arm?.visible || !arm.parent?.visible) return false;
+      const p = stage.project(arm.localToWorld(arm.position.clone().set(0, 0.63, 0)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })).toBe(true);
     const family = async () => {
       await expect.poll(() => adaAndAnchovy(page)).toBe(true);
       const height = await page.evaluate(() => window.redline.stage.world.getObjectByName('anchovy')!.position.y);
@@ -21467,12 +21500,27 @@ for (const water of ['fin', 'pipes', 'canal']) {
     await page.locator('[data-choice=' + water + ']').tap();
     const answer = water === 'fin' ? 'diver taps' : water === 'pipes' ? 'last joint' : 'quarter to four';
     await expect(page.locator('.dialogue')).toContainText(answer);
+    const repaired = () => page.evaluate(who => {
+      const { stage } = window.redline;
+      const worker = stage.units.get(who)?.actor.root;
+      const tap = stage.world.getObjectByName('clinic-tap');
+      const flow = tap?.getObjectByName('clinic-water');
+      return !!worker?.visible && !!flow && flow.scale.y === 1 &&
+        [worker.getObjectByName('head'), flow, tap?.getObjectByName('brass-button')].every(o => {
+          if (!o?.visible) return false;
+          const p = stage.project(o.getWorldPosition(o.position.clone()));
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+    }, water === 'fin' ? 'extra-diver' : 'extra-alba');
+    if (water !== 'canal') await expect.poll(repaired).toBe(true);
     if (water === 'pipes') {
       await page.reload();
       await page.getByRole('button', { name: /^Continue/ }).tap();
       await expect(page.locator('.dialogue')).toContainText(answer);
+      await expect.poll(repaired).toBe(true);
     }
     await advanceTo(page, '.dialogue:has-text("thirty of us") .next');
+    expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('clinic-tap'))).toBe(false);
     const { flags, silver } = (await saved(page)).tale;
     expect(flags).toContain(water === 'canal' ? 'water-shift' : 'water-fixed');
     expect(silver).toBe(water === 'pipes' ? 0 : start.silver);
