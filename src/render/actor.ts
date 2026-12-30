@@ -27,6 +27,8 @@ import { fitFinds } from './worn';
 import { buildGear } from './gear';
 import { glassWard, guardLink, scar, type Wear } from './shields';
 
+const DODGE_LEAD = 0.134;
+
 export interface Wardrobe { main?: string; off?: string; shield?: string; wear?: Wear; unloaded?: true }
 export const wardrobeOf = (c: Pick<Creature, 'attacks' | 'shield'> & Partial<Pick<Creature, 'loaded'>>): Wardrobe => {
   const weapon = c.attacks.find(a => a.hand === 'main' && a.model), main = weapon?.model;
@@ -277,8 +279,8 @@ export class Actor {
   tick(dt: number, reduced = false, realSeconds = dt) {
     this.lasso?.follow(this);
     if (this.time + dt >= this.dodgeAt) {
+      if (!reduced) this.dodge(this.dodgeAt);
       this.dodgeAt = Infinity;
-      if (!reduced) this.dodge();
     }
     // Always draw the actual contact pose once. A sword can cross the
     // entire target between two frames, particularly at double speed.
@@ -714,17 +716,19 @@ export class Actor {
       this.start(brace, true, 0.09, 0.26 / contact);
       this.restAt = this.time + contact + 0.14;
     }
-    this.dodgeAt = miss ? this.time + Math.max(0, contact - 0.134) : Infinity;
+    this.dodgeAt = miss ? this.time + Math.max(0, contact - DODGE_LEAD) : Infinity;
   }
 
-  dodge() {
+  dodge(start = this.time) {
     if (this.fallen || this.low || this.current?.getClip().name === 'Dodge_Backward') return;
     if (this.beast) {
       if (this.lunge) return;
       this.setMood('hurt');
-      this.restAt = this.time + 0.31;
+      // A long frame can straddle the cue. Peak at contact even if the frame started earlier.
+      this.moodAt = start;
+      this.restAt = start + 0.31;
       const stride = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(-0.46);
-      this.lunge = { stride, hit: 0.13, end: 0.31 };
+      this.lunge = { stride, hit: DODGE_LEAD, end: 0.31 };
     } else this.once('Dodge_Backward');
   }
 

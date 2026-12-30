@@ -978,11 +978,16 @@ test('a wolf keeps its footing through the miss cue instead of dodging twice', a
     actor.dodge();
     const cue = body.position.length();
     await stage.wait(0.4);
-    return { clear, cue, rest: body.position.length() };
+    const rest = body.position.length();
+    // At ten frames a second the wind-up starts between frames.
+    actor.brace(0.33, true);
+    for (let i = 0; i < 4; i++) actor.tick(0.1);
+    return { clear, cue, rest, slow: body.position.length() };
   }, { scene: SCENES.ruin!, wolf: spawnMonster('wolf', 0) });
   expect(steps.clear).toBeGreaterThan(0.31);
   expect(steps.cue).toBe(steps.clear);
   expect(steps.rest).toBe(0);
+  expect(steps.slow).toBeGreaterThan(0.31);
 });
 
 test('a sweep leads with the boot, a grapple with the free hand and a shove with the shield', async ({ page }) => {
