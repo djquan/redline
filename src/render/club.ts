@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { release } from './assets';
 import { closeup, printedFace } from './closeup';
+import { marks } from './height-marks';
 import { steamRibbon } from './steam';
+import { swatch } from './wardrobe';
 import { e, frame, reachWith, turn, type Performance, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
@@ -115,8 +117,27 @@ export function dinner(table: THREE.Group, service: number, tablePaints: readonl
       cyl(top, 0.16, 0.09, 0.37, -x, 0, z + s * 0.35, gold, 8);
       cyl(top, 0.13, 0.14, 0.016, -x, 0.37, z + s * 0.35, wine, 8);
       if (service === 4 && s === -1) {
-        const napkin = box(top, 0.62, 0.12, 0.4, x, 0.12, z, white);
-        napkin.name = 'joe-place';
+        const hat = new THREE.Group();
+        hat.name = 'joe-place';
+        hat.position.set(x, 0.12, z);
+        hat.rotation.y = 3 * Math.PI / 4;
+        top.add(hat);
+        for (const offset of [-0.21, 0, 0.21]) {
+          const point = box(hat, 0.16, 0.16, 0.034, offset, 0.22, -0.063, gold);
+          point.rotation.z = Math.PI / 4;
+        }
+        box(hat, 0.65, 0.24, 0.074, 0, 0.002, -0.064, wine);
+        for (const y of [0.02, 0.19]) box(hat, 0.66, 0.02, 0.078, 0, y, -0.064, gold);
+        batchSolids(hat, paints);
+        const card = printedFace('thursday-card', new THREE.PlaneGeometry(0.84, 0.215), 384, 98, g => {
+          g.fillStyle = '#fff2ce'; g.fillRect(0, 0, 384, 98);
+          g.strokeStyle = '#ba8352'; g.lineWidth = 4; g.strokeRect(8, 8, 368, 82);
+          g.fillStyle = '#46152b'; g.font = 'bold 45px Alegreya, serif'; g.textAlign = 'center';
+          g.fillText('J. THURSDAY', 192, 64, 326);
+        });
+        card.position.set(0, 0.087, 0.18);
+        card.rotation.x = -0.55;
+        hat.add(card);
         potato('joe-supper', x, z);
       } else {
         cyl(top, 0.18, 0.23, 0.19, x, 0.12, z, crust, 7);
@@ -125,6 +146,133 @@ export function dinner(table: THREE.Group, service: number, tablePaints: readonl
     }
   }
   return batchSolids(table, [...tablePaints, ...paints]);
+}
+
+export function emptySetting(at: THREE.Vector3, set: THREE.Object3D): Performance | undefined {
+  const card = set.getObjectByName('thursday-card');
+  if (!card) return;
+  card.getWorldPosition(at);
+  at.y += 0.16;
+  return { featured: card, framing: frame(2.04, 1.87), tick() {}, dispose() {} };
+}
+
+export function measureAda(at: THREE.Vector3, set: THREE.Object3D, cast: ReadonlyMap<string, Performer>): Performance | undefined {
+  const niles = cast.get('extra-niles')?.actor;
+  if (!niles) return;
+  const sheet = marks('height-rubbing');
+  sheet.scale.set(1.1, 0.58, 1);
+  sheet.rotation.y = Math.PI / 4;
+  set.add(sheet);
+  const hold = reachWith(niles, 'l', new THREE.Vector3(1, -1, 0));
+  const measure = reachWith(niles, 'r', new THREE.Vector3(-1, -1, 0));
+  const look = turn(niles, 'head', e(0.16, 0.47), e(-0.39, 0.14, 0.1));
+  const { x, z } = niles.root.position;
+  const point = new THREE.Vector3();
+  at.set(x + 0.38, 1.37, z + 0.12);
+  let time = 0;
+  return {
+    framing: frame(3.31, 3.22),
+    tick(dt, still) {
+      time = still ? 3 : time + dt;
+      const lift = THREE.MathUtils.smoothstep(time, 0.16, 1.29);
+      hold(point.set(x + 0.78, 1.12, z + 0.14));
+      niles.grip('off')!.getWorldPosition(sheet.position);
+      sheet.position.add(point.set(0.105, -0.98, -0.21));
+      measure(point.set(x + 0.08, 0.85 + 0.57 * lift, z + 0.32));
+      look(lift);
+    },
+    dispose() { sheet.removeFromParent(); release(sheet); },
+  };
+}
+
+/** Borrow the serving dish's geometry. The sideboard owns it through every repeat of the course. */
+export function wrongSupper(at: THREE.Vector3, set: THREE.Object3D, cast: ReadonlyMap<string, Performer>, clock: boolean): Performance | undefined {
+  const meal = set.getObjectByName('club-potato')?.clone();
+  if (!meal) return;
+  meal.name = 'wrong-supper';
+  meal.visible = true;
+  let time = 0;
+  if (clock) {
+    const minute = set.getObjectByName('club-minute');
+    if (!minute) return;
+    minute.getWorldPosition(at);
+    minute.add(meal);
+    meal.position.set(0, 0.68, 0.33);
+    const spiral = Array.from({ length: 51 }, (_, i) => {
+      const angle = i * 0.32;
+      return new THREE.Vector3(0.17 + 0.19 * Math.sin(angle), 0.79 - 0.041 * i, 0.23 + 0.18 * Math.cos(angle));
+    });
+    const peel = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiral), 64, 0.05, 5), mat('#ae521c'));
+    peel.name = 'potato-peel';
+    minute.add(peel);
+    return {
+      featured: set.getObjectByName('club-clock'), framing: frame(3.79, 3.64),
+      tick(dt, still) {
+        time = still ? 2 : time + dt;
+        const cut = THREE.MathUtils.smoothstep(time, 0.15, 1.8);
+        minute.rotation.z = -0.46 * Math.sin(Math.PI * cut);
+        meal.rotation.y = -4 * Math.PI * cut;
+        peel.geometry.setDrawRange(0, 30 * Math.floor(64 * cut));
+      },
+      dispose() { minute.rotation.z = 0; meal.removeFromParent(); peel.removeFromParent(); release(peel); },
+    };
+  }
+  const niles = cast.get('extra-niles')?.actor;
+  if (!niles) return;
+  set.add(meal);
+  const { x, z } = niles.root.position;
+  at.set(x, 1.53, z + 0.46);
+  const hand = reachWith(niles, 'l', new THREE.Vector3(1, -1, 0));
+  const palm = niles.grip('off')!;
+  const point = new THREE.Vector3();
+  const look = turn(niles, 'head', e(0.05, 0.24), e(-0.42, -0.08, 0.06));
+  return {
+    nameSide: 'above', framing: frame(4.13, 3.72),
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      look(THREE.MathUtils.smoothstep(time, 0.45, 1.13));
+      hand(point.set(x + 0.56, 1.06 + 0.21 * THREE.MathUtils.smoothstep(time, 0, 0.58), z + 0.53));
+      palm.getWorldPosition(meal.position);
+      meal.position.y -= 0.07;
+    },
+    dispose() { meal.removeFromParent(); },
+  };
+}
+
+/** Every time the course begins again he has one bowl left in his hands. */
+export function lastBowl(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D): Performance | undefined {
+  const joe = cast.get('extra-joe')?.actor;
+  if (!joe) return;
+  const { x, z } = joe.root.position;
+  const reset = joe.takeMark(x, z, 0.19, {});
+  const { round, panel, finish } = swatch('twelfth-bowl');
+  round('#fff1cc', 0.405, 0.21, 0.225, 0, 0.04, 0);
+  round('#e8aa46', 0.413, 0.413, 0.036, 0, 0.16, 0);
+  round('#b34a1d', 0.37, 0.37, 0.014, 0, 0.179, 0);
+  for (const [x, z] of [[-0.15, 0.05], [0.09, -0.16], [0.13, 0.13]] as const) {
+    panel('#ffc971', 0.091, 0.04, 0.095, x, 0.19, z).rotation.y = x * 4;
+  }
+  const bowl = finish();
+  set.add(bowl);
+  const gaze = turn(joe, 'head', e(-0.32, -0.45), e(0.03, 0, -0.11));
+  const left = reachWith(joe, 'l', new THREE.Vector3(1, -1, 0));
+  const right = reachWith(joe, 'r', new THREE.Vector3(-1, -1, 0));
+  const point = new THREE.Vector3();
+  at.set(x + 0.07, 1.39, z + 0.4);
+  let time = 0;
+  return {
+    framing: frame(3.98, 3.69),
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      const pause = THREE.MathUtils.smoothstep(time, 0.31, 1.13);
+      gaze(pause);
+      left(point.set(x + 0.5, 1.28 - 0.15 * pause, z + 0.42));
+      right(point.set(x - 0.31, 1.28 - 0.15 * pause, z + 0.58));
+      joe.grip('off')!.getWorldPosition(bowl.position);
+      bowl.position.lerp(joe.grip('main')!.getWorldPosition(point), 0.5);
+    },
+    dispose() { reset(); bowl.removeFromParent(); release(bowl); },
+  };
 }
 
 /** Joe has spent a century leaning over other people's suppers. */

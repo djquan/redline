@@ -63,7 +63,7 @@ async function supper(d: Director, w: World) {
       await d.say(null, 'Christmas dinner. Twelve paid. Eleven served. A line from the kitchen runs down the margin of every page.',
         'If any guest is still waiting at midnight, serve dinner again. With the compliments of the house.');
     } else if (stop === 'empty-cover') {
-      await d.look(place, 0.6);
+      await d.look(place, 0.6, { acting: 'empty-setting' });
       await d.say(null, 'J. THURSDAY. A paper hat, still folded. Somebody has wiped the dust off the seat every day.');
     } else if (stop === 'waiter') {
       await d.look(waiter.at, 0.56);
@@ -80,12 +80,15 @@ async function supper(d: Director, w: World) {
       ]);
       await d.showObject('club-potato', false);
       if (last.id === 'serve-joe') break;
-      await d.look({ x: 10, y: 0.7 }, 0.61);
-      if (last.id === 'serve-clock') await d.say(null, 'The minute hand peels it in one long strip.');
-      else await d.say(NILES, 'How very kind. Could I have a bit of salt?');
+      if (last.id === 'serve-clock') {
+        await d.look({ x: 10, y: 0.7 }, 0.61, { acting: 'peel' });
+        await d.say(null, 'The minute hand peels it in one long strip.');
+      } else {
+        await d.say({ ...NILES, acting: 'salt-please' }, 'How very kind. Could I have a bit of salt?');
+      }
       await d.showObject('last-plate', true);
-      await d.look(waiter.at, 0.77);
-      await d.say(null, 'Eleven served. The soup comes round again. The waiter sets down eleven bowls and goes back for a twelfth. He stands there holding it.');
+      await d.look(waiter.at, 0.77, { acting: 'twelfth-bowl' });
+      await d.say(null, 'Eleven served. The soup comes round again. Joe sets down eleven bowls. He stands in the aisle with the twelfth, looking for somewhere to put it.');
     }
   }
   await d.look({ x: 11, y: 8 }, 1.05);
@@ -129,7 +132,10 @@ export const SILVER: Chapter['play'] = async (d, w) => {
     : seat.id === 'menu' ? 'I never turned it over. Same soup every year. That ticket of yours … did my granddaughter Ada give it to you?'
       : 'Six Plover Street. Is that where you got that ticket? From my granddaughter Ada?',
     'Ada was six weeks old. My doctor gave me three weeks to live. I gave the club our house for one more year of life. I wanted to see her walk.');
-  if (w.has('punch-green')) await d.say(null, 'You unfold the rubbing from the orchard. He holds his hand level with his chest. “Tall enough to see out.”');
+  if (w.has('punch-green')) {
+    await d.look(NILES_SEAT, 0.46, { acting: 'measure-ada' });
+    await d.say(null, 'You unfold the rubbing from the orchard. “Tall enough to see out.” Niles holds a hand level with his chest. “She comes up to here?”');
+  }
   await chorus(d, w, {
     pip: 'One year. Did they say where you had to spend it?',
     maren: 'How long have you been sitting here, sir?',

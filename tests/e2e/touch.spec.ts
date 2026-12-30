@@ -15833,11 +15833,13 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
   await expect(page.locator('.dialogue')).toContainText('Eleven served');
   await marker('Empty chair');
   await expect(page.locator('.dialogue')).toContainText('J. THURSDAY');
+  await expect.poll(() => readableInsert(page, 'thursday-card')).toBe(true);
   expect(await page.evaluate(() => window.redline.heroes.some(c => c.pos.x === 12 && c.pos.y === 8))).toBe(false);
   await page.setViewportSize({ width: 760, height: 412 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('J. THURSDAY');
+  await expect.poll(() => readableInsert(page, 'thursday-card')).toBe(true);
   expect((await guests()).seated).toBe(11);
   await marker('The waiter');
   await expect(page.locator('.dialogue')).toContainText('Sorry about the wait');
@@ -15848,8 +15850,19 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
     window.redline.stage.world.getObjectByName(name)?.visible));
   await expect.poll(meal).toEqual([false, true, true, false]);
   await pick('serve-clock');
-  await reach(page, '.dialogue:has-text("minute hand peels") .next');
+  await advanceTo(page, '.dialogue:has-text("minute hand peels") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const hand = stage.world.getObjectByName('club-minute')!;
+    const peel = hand.getObjectByName('potato-peel') as Mesh | undefined;
+    return peel && peel.geometry.drawRange.count > 0 && [0.8, -1.26].every(y => {
+      const p = stage.project(hand.localToWorld(hand.position.clone().set(0, y, 0.28)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Eleven served');
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('potato-peel'))).toBe(false);
   expect(await meal()).toEqual([true, false, true, false]);
   await marker('Serve supper');
   await pick('serve-joe');
@@ -15879,6 +15892,54 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
   await expectCastInView(page, ['extra-joe', 'extra-niles']);
   await reach(page, '.dialogue:has-text("six silver") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['silver-twelve', 'joe-dinner', 'punch-silver']));
+});
+
+test('Niles measures Ada from the orchard rubbing and gets the wrong supper', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 550 });
+  await openStory(page, 'line-2', tale(['pip', 'maren'], w => {
+    w.tale.level = 4; w.end('open');
+    for (const flag of ['ada-ticket', 'punch-green', 'first-green']) w.flag(flag);
+  }), 11, { largeText: true });
+  await reach(page, '[data-choice=silver]');
+  await reach(page, '[data-choice=family]');
+  await advanceTo(page, '.dialogue:has-text("rubbing from the orchard") .next');
+  const inHand = (name: string) => page.evaluate(name => {
+    const { stage } = window.redline;
+    const niles = stage.units.get('extra-niles')!.actor;
+    const item = stage.world.getObjectByName(name);
+    if (!item?.visible) return false;
+    const point = (y: number) => item.localToWorld(item.position.clone().set(0, y, 0));
+    const rubbing = name === 'height-rubbing';
+    const held = point(rubbing ? 1.7 : 0);
+    return held.distanceTo(niles.grip('off')!.getWorldPosition(held.clone())) < 0.3 &&
+      (rubbing ? [0.33, 3.07] : [0.13, 0.45]).every(y => {
+        const p = stage.project(point(y));
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+  }, name);
+  await expect.poll(() => inHand('height-rubbing')).toBe(true);
+  await reach(page, '[data-choice=last-order]');
+  await reach(page, '.marker:has-text("Serve supper")');
+  await reach(page, '[data-choice=serve-niles]');
+  await expect(page.locator('.dialogue')).toContainText('bit of salt');
+  await expect.poll(() => inHand('wrong-supper')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('bit of salt');
+  await expect.poll(() => inHand('wrong-supper')).toBe(true);
+  await reach(page, '.dialogue:has-text("bit of salt") .next');
+  await expect(page.locator('.dialogue')).toContainText('Eleven served');
+  await expect.poll(() => page.evaluate(() => {
+    const room = window.redline.stage.world;
+    const bowl = room.getObjectByName('twelfth-bowl');
+    const joe = window.redline.stage.units.get('extra-joe')!.actor;
+    if (!bowl || room.getObjectByName('wrong-supper') || room.getObjectByName('height-rubbing') || !room.getObjectByName('last-plate')?.visible) return false;
+    const center = bowl.getWorldPosition(bowl.position.clone());
+    return (['main', 'off'] as const).every(hand => joe.grip(hand)!.getWorldPosition(center.clone()).distanceTo(center) < 0.46);
+  })).toBe(true);
+  await reach(page, '.dialogue:has-text("Eleven served") .next');
+  await expect(page.locator('.marker:has-text("Serve supper")')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('twelfth-bowl'))).toBe(false);
 });
 
 test('the song from the furnace gets Niles home for Ada’s birthday after Continue', async ({ page }) => {
