@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SudsMove } from '../story/director';
 import type { Placed } from '../world/props';
+import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import { streetLift } from './eighth';
 import { snailPin } from './masterworks';
 import { washer, washerBanks } from './laundry';
@@ -271,4 +272,35 @@ export function suds(set: THREE.Group, night: boolean, machines: readonly Placed
       spin(t);
     },
   };
+}
+
+/** Stay on the actual rotating load and the prize emerging from the filter. */
+export function atWasher(shot: 'trouser-pocket' | 'sock-in-glass' | 'snail-ticket', at: THREE.Vector3,
+  cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  if (shot === 'snail-ticket') {
+    at.set(23, 1.11, 21.1);
+    return closeUp(cast, [], { framing: frame(4.3, 2.6), tick() {}, dispose() {} });
+  }
+  const red = set.getObjectByName('big-red'), alba = cast.get('extra-alba')?.actor;
+  if (!red || !alba) return;
+  if (shot === 'sock-in-glass') {
+    at.set(27.59, 1.14, 15.59);
+    return closeUp(cast, [], { featured: red, framing: frame(3.81, 3.91), tick() {}, dispose() {} });
+  }
+  const reset = alba.takeMark(26.05, 16.84, 1.21, {});
+  const point = reachWith(alba, 'l', new THREE.Vector3(-0.4, -1, 1));
+  const target = new THREE.Vector3();
+  const look = turn(alba, 'head', e(-0.08, 0.67), e(-0.58, -0.37, 0.07));
+  at.set(26.62, 1.24, 16.18);
+  let t = 0;
+  return closeUp(cast, [alba], {
+    featured: red, nameSide: 'above', framing: frame(5.21, 4.37),
+    tick(dt, still) {
+      t = still ? 1 : t + dt;
+      const reach = THREE.MathUtils.smoothstep(t, 0.18, 0.68);
+      point(target.set(26.21 + reach * 0.73, 0.78 + reach * 0.4, 16.53));
+      look(THREE.MathUtils.smoothstep(t, 0.54, 1.06));
+    },
+    dispose() { reset(); },
+  });
 }

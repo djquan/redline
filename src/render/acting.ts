@@ -65,6 +65,7 @@ import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep, readFare, takePulse } from './relief';
+import { atWasher } from './suds';
 import { bedList, clinicQueue, shiftLead } from './day-shelter';
 import { kitchenClue } from './kitchen-clue';
 import { abernathy, atWindow, emberhands, farewell, fatherHome, homecoming, okafors, parting, reeds } from './reunion';
@@ -558,6 +559,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'night-clerk': return nightClerk(at, cast);
     case 'adas-bench': case 'pear-key': return player && onTheBench(at, cast, player.actor, shot === 'pear-key');
     case 'bed-list': case 'joe-looks-up': return bedList(at, cast, shot === 'joe-looks-up');
+    case 'trouser-pocket': case 'sock-in-glass': case 'snail-ticket': return atWasher(shot, at, cast, set);
     case 'clinic-queue': return clinicQueue(at, cast, set);
     case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':
     case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':

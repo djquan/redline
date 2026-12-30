@@ -37,9 +37,9 @@ async function investigate(d: Director, w: World) {
     }
     if (find === 'drum') {
       w.flag('suds-glass');
-      await d.look(glass, 0.41);
+      await d.look(glass, 0.41, { acting: 'sock-in-glass' });
       await d.say(null, 'A trouser leg. A towel. One little striped sock, pressed against the glass. It stays there while everything else goes round.');
-      await d.say(ALBA, 'One sock. It got all the way to my front door last night to show me one little sock.');
+      await d.say(ALBA, 'It was banging on my front door last night. I thought it wanted the rest of my sandwich.');
     }
     const backAtAlba = find === 'dryer' && asked;
     asked = true;
@@ -86,6 +86,7 @@ async function reward(d: Director, w: World) {
   } else {
     await d.look({ x: 11.63, y: 10.67 }, 0.37);
     await d.showObject('snail-reward', true);
+    await d.look({ x: 11.63, y: 10.67 }, 0.37, { acting: 'snail-ticket' });
     w.openChest({ id: 'snail', stamp: 'sprint', source: 'Suds on Eighth', scene: 'laundry' });
     await d.say(null, 'A Tin Snail inches out of the filter on a little wheel. It’s towing a ticket that says REWARD. You have to wait a while for the D.');
   }
@@ -99,9 +100,9 @@ export async function laundry(d: Director, w: World) {
   await d.look({ x: 11.7, y: -0.77 }, 0.74);
   await d.say(null, 'Suds on Eighth. A sign over the machines says PLEASE REMOVE ALL LOOSE CHANGE. Everything in the room is vibrating.');
   const beside = { x: 12.16, y: 7 };
-  await d.look(beside, 0.47, { line: 1, at: beside, wide: 0.47 });
+  await d.look(beside, 0.47, { acting: 'trouser-pocket' });
   await d.say(ALBA, 'See those blue trousers going round in Big Red? Mine. All thirty keys to the flats are in the pocket.');
-  await d.say(ALBA, 'I went home for lunch and the laundry came after me. Had to climb a tree.');
+  await d.say(ALBA, 'Yesterday I went home for lunch. Big Red followed me. I ate my sandwich up a tree.');
   const fix = await investigate(d, w);
   if (fix.id === 'scrap' || fix.passed === false) {
     if (fix.passed === false) await d.say(null, 'You get the fuse. A second later it springs out of your hand and shoots back into the box.');
@@ -154,11 +155,11 @@ export async function laundry(d: Director, w: World) {
     w.flag('suds-open');
     if (w.has('matched-pair')) await reward(d, w);
   }
-  await d.say(ALBA, 'I’ve been putting people on buses all week. Tonight I get to give them a key.');
+  await d.say(ALBA, 'I’ve been handing out bus tickets all week. Tonight I can put a key on the table for every family on Plover Street.');
   if (w.has('clinic-load')) {
     w.flag('clinic-rooms');
-    await d.say(ALBA, 'Joe says you won’t need the bed he saved you. I can put a nurse in it. That gives us a night shift.');
-    if (w.has('tonic')) await d.say(ALBA, 'That orange cat of yours has the night nurse’s shoes. Joe had to carry her to work. The nurse, I mean.');
+    await d.say(ALBA, 'Joe’s given your bed to the night nurse. You’re at Number Six, he says. She did two shifts standing up.');
+    if (w.has('tonic')) await d.say(ALBA, 'Tonic’s got the night nurse’s shoes again. Joe had to carry her to work. The nurse, I mean.');
   }
   w.did(w.has('dry-flats') ? 'Alba has thirty keys. The flats on Eighth still need water.' : 'Alba can offer every household on Plover Street a flat on Eighth.');
 }

@@ -21235,6 +21235,11 @@ for (const first of ['coin', 'water']) {
     await expect(page.locator('.dialogue')).toContainText('LOOSE CHANGE');
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.dialogue')).toContainText('trousers');
+    await expect.poll(() => page.evaluate(() => {
+      const root = window.redline.stage.units.get('extra-alba')!.actor.root;
+      const front = root.getObjectByName('actor-body')!.getWorldDirection(root.position.clone());
+      return front.x + front.z;
+    })).toBeGreaterThan(1);
     const banks = () => page.evaluate(() => {
       const { world } = window.redline.stage;
       const rows = (name: string) => world.getObjectsByProperty('name', name) as InstancedMesh[];
@@ -21287,7 +21292,18 @@ for (const first of ['coin', 'water']) {
     await expect(page.locator('.dialogue')).toContainText('Tin Snail');
     expect(await red()).toEqual([true, true, true]);
     if (wet) await expect(page.locator('.dialogue')).toContainText('16 silver');
-    else await expect(page.locator('.dialogue [data-drop=snail]')).toContainText('Late transfer');
+    else {
+      await expect(page.locator('.dialogue [data-drop=snail]')).toContainText('Late transfer');
+      await page.setViewportSize({ width: 344, height: 552 });
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        const reward = stage.world.getObjectByName('snail-reward')!;
+        return [-1.6, 1.46].every(x => {
+          const p = stage.project(reward.localToWorld(reward.position.clone().set(x, 0.59, 0)));
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+      })).toBe(true);
+    }
     await reach(page, '.dialogue:has-text("One more shift") .next');
     await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
     await expect.poll(async () => (await saved(page)).tale.flags).toContain('matched-pair');
