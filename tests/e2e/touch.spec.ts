@@ -21772,9 +21772,21 @@ test('Nico can invite Sutter and the dog even after giving up his proof', async 
   await reach(page, '.dialogue:has-text("eating a shoe") .next');
   await expect(page.locator('.dialogue')).toContainText('My other shoe');
   await expect.poll(() => schoolCast(page, ['nico', 'sutter'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("younger than you") .next');
+  await expect.poll(() => schoolCast(page, ['driver', 'sutter'])).toBe(true);
   await reach(page, '[data-choice=help-stop]:has-text("dog")');
   await expect(page.locator('.dialogue')).toContainText('leash');
   await expect.poll(() => schoolCast(page, ['nico', 'sutter'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("mouth till") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const nico = stage.units.get('extra-nico')!.actor;
+    const head = nico.root.getObjectByName('head')!;
+    const mouth = head.localToWorld(head.position.clone().set(0, 0.19, 0.57));
+    const raised = nico.grip('main')!.getWorldPosition(mouth.clone());
+    const hand = stage.project(raised), lips = stage.project(mouth.clone());
+    return hand.x < lips.x - 24 && hand.y < lips.y && nico.grip('off')!.getWorldPosition(mouth.clone()).distanceTo(mouth) < 0.18;
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("My elbow") .next');
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
   await expect.poll(() => receivedFileKey(page)).toBe(true);
@@ -24543,6 +24555,7 @@ for (const [answer, width, height] of [
     await expect(line).toContainText('matchbox');
     await expect.poll(() => readableInsert(page, 'pica-type')).toBe(true);
     await reach(page, '.dialogue:has-text("matchbox") .next');
+    await expect.poll(() => readableInsert(page, 'pica-type')).toBe(true);
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('[data-choice=pica-148]')).toBeVisible();
     await expect.poll(() => readableInsert(page, 'pica-type')).toBe(true);
@@ -24558,6 +24571,8 @@ for (const [answer, width, height] of [
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect.poll(() => readableInsert(page, 'pica-paper')).toBe(true);
     await expect(line).toContainText('148');
+    await page.locator('.dialogue .next').tap();
+    await expect.poll(() => schoolCast(page, ['driver', 'nico'])).toBe(true);
     await reach(page, '.marker:has-text("Confront Sutter")');
     await reach(page, '[data-choice=tell-birdie]');
     await reach(page, '.dialogue:has-text("only just found out") .next');

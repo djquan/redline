@@ -88,7 +88,7 @@ async function matchbox(d: Director, w: World) {
   w.flag('met-pica');
   await d.look(mouseHole, 0.55, { acting: { pica: 'type' } });
   await d.say(null, 'The crumbs lead to a matchbox under the skirting board. Somebody’s fitted it with a lever and three pieces of type.');
-  await d.say(SUTTER, 'That’s Pica’s press. She does the labels for the file room. She used to do the menus till the school complained about the size.');
+  await d.say({ ...SUTTER, acting: { pica: 'type' } }, 'That’s Pica’s press. She sets the labels for the file room. She did the menus till Miss Keene put in an order for thirty magnifying glasses.');
   const answer = await d.choose({ ...NICO, acting: { pica: 'type' } }, 'I see eight, four, one. What’ll it say on the paper?', [
     { id: 'pica-841', text: '841' },
     { id: 'pica-148', text: '148' },
@@ -96,7 +96,7 @@ async function matchbox(d: Director, w: World) {
     { id: 'pica-leave', text: 'Let her eat in peace.' },
   ]);
   if (answer.id === 'pica-leave') {
-    await d.say(SUTTER, 'Quite right. She’s already into overtime.');
+    await d.say({ ...SUTTER, acting: { pica: 'type' } }, 'Quite right. She’s already into overtime.');
     return;
   }
   const right = answer.id === 'pica-148';
@@ -106,7 +106,7 @@ async function matchbox(d: Director, w: World) {
   await d.say(null, 'You press the lever twice. One for the drawer, one for your pocket. DRAWER 148. PRINTER’S FEES.' + (right
     ? ' Pica signs both with a blue paw. You’re her apprentice now.'
     : ' Nico holds one up to the light. From the back the eight comes first again.'));
-  await d.say(GIRL, 'We should look in there. If someone paid to put our names on that list, I’d like to know who.');
+  await d.say({ ...GIRL, acting: 'press-children' }, 'Keep that one. If somebody paid to put us on that list, I want their name.');
   w.did('You printed a label for Drawer 148. Look for the printer’s fees in the file room.');
 }
 
@@ -192,7 +192,7 @@ async function stop(d: Director, w: World) {
   } else await d.say(printer, 'They did. All thirty. So I copied the signatures from the first trip.');
   await d.say(printer, 'When our station fell in, a little girl drove a train down the main street and got us out. My brother was in the bath. She let him bring it.');
   await d.say(birdie, 'You were the one who held the plug in.');
-  await d.say(printer, 'That was forty years ago. Every Christmas Miss Keene sends me a class photo. I used to be younger than you, Birdie.');
+  await d.say({ ...SUTTER, acting: 'press-years' }, 'That was forty years ago. Every Christmas Miss Keene sends me the class photo. There you are in the front row. I used to be younger than you, Birdie.');
   await d.say(sylvie, 'And forty years from now, who’ll print a way home for Ada?');
   await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { pica: 'crumb' } });
   await d.say(null, 'The last menu slides out. ' + (w.has('met-pica') ? 'Pica' : 'The mouse') + ' carries a crumb into the wall.');
@@ -218,7 +218,7 @@ async function stop(d: Director, w: World) {
       if (w.has('parks-dog')) {
         await d.say({ ...NICO, acting: 'press-shoe' }, 'I can hold his leash. You’ll need both hands.');
         await d.say({ ...SUTTER, acting: 'press-shoe' }, 'What for?');
-        await d.say({ ...NICO, acting: 'press-shoe' }, 'One to put up when you want to talk. One to put over your mouth till she calls on you.');
+        await d.say({ ...NICO, acting: 'press-rule' }, 'One to put up when you want to talk. One to put over your mouth till she calls on you.');
       }
       await d.say(printer, 'Miss Keene asks me every Christmas. I kept thinking I’d come when I had good news.');
     }
@@ -229,7 +229,9 @@ async function stop(d: Director, w: World) {
   }
   await d.showObject('press-stopped', true);
   w.flag('press-stopped');
-  await d.say(birdie, w.has('paper-hurts') ? 'My elbow’s all right. See? It was just the machine.' : 'I can still feel my loose tooth. Is it meant to come out now?');
+  await d.say({ ...GIRL, acting: w.has('paper-hurts') ? 'press-elbow' : 'press-tooth' }, w.has('paper-hurts')
+    ? 'My elbow’s all right. See? I thought when the press stopped I’d stop too.'
+    : 'I can still feel my loose tooth. Is it meant to come out now?');
   await d.say({ ...SUTTER, acting: 'file-key' }, 'Keep the key. It opens the file room downstairs. Ask for the original rule. My copy says only a pupil can take the wheel.');
   await d.say(nico, w.has('plate-address') ? 'File room, drawer 147. Just like the back of Ada’s plate.' : 'I know where that is. They send the wrong letters down there.');
   await d.look({ x: 9, y: 4 }, 0.52, { acting: 'slick-stairs' });

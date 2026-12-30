@@ -97,19 +97,25 @@ function duplicatorKey() {
 
 /** Line up the two Miss Bells just as they stood at Etta’s board. */
 export function atThePress(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, shot: PressShot) {
-  const kids = shot === 'press-children', dog = shot === 'press-shoe';
-  const mother = kids || dog ? undefined : cast.get('extra-sylvie')?.actor;
+  const kids = shot === 'press-children', dog = shot === 'press-shoe' || shot === 'press-rule';
+  const mother = kids || dog || shot === 'press-years' ? undefined : cast.get('extra-sylvie')?.actor;
   const left = cast.get(dog ? 'extra-nico' : 'extra-driver')?.actor;
   const right = cast.get(kids ? 'extra-nico' : 'extra-sutter')?.actor;
   if (!left || !right) return;
   const x = 20.1, z = 7.4, gap = mother ? 1.28 : 0.73;
   const resetMother = mother?.takeMark(x - gap, z + gap, 1.54, { 'head.quaternion': e(-0.17, 0.025) });
-  const resetLeft = left.takeMark(x + (mother ? 0.31 : -gap), z + (mother ? 0.31 : gap), 1.35, {
-    'head.quaternion': e(kids ? -0.29 : -0.41, 0.07),
+  const resetLeft = left.takeMark(x + (mother ? 0.31 : -gap), z + (mother ? 0.31 : gap), shot === 'press-rule' ? 0.8 : 1.35, {
+    'head.quaternion': e(kids ? -0.29 : -0.41, shot === 'press-rule' ? 0.49 : 0.07),
   });
   const resetRight = right.takeMark(x + gap, z - gap, 0.21, { 'head.quaternion': dog ? e(-0.03, -0.2) : e(-0.3, -0.09) });
   const removeInk = kids || dog ? inkAndShoe(dog ? left : right) : undefined;
   const nod = shot === 'press-turn' ? turn(right, 'head', e(-0.3, -0.09), e(0.12, -0.35)) : undefined;
+  const head = left.root.getObjectByName('head')!;
+  const raise = shot === 'press-rule' ? reachWith(left, 'r', new THREE.Vector3(-1, -0.15, 1)) : undefined;
+  const mouth = raise || shot === 'press-tooth' ? reachWith(left, 'l', new THREE.Vector3(1, -1, -0.6)) : undefined;
+  const elbow = shot === 'press-elbow' ? reachWith(left, 'l', new THREE.Vector3(1, -0.6, -1)) : undefined;
+  const measure = shot === 'press-years' ? reachWith(right, 'r', new THREE.Vector3(0.1, -1, 1)) : undefined;
+  const hand = new THREE.Vector3();
   const chain = !kids && !set.getObjectByName('press-stopped')?.visible ? keyOnCord() : undefined;
   if (chain) right.root.getObjectByName('chest')!.add(chain);
   let elapsed = 0;
@@ -118,7 +124,18 @@ export function atThePress(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
     nameSide: 'above', framing: frame(mother ? 6.2 : 4.44, kids ? 3.32 : 3.9),
     tick(dt, still) {
       elapsed += dt;
-      nod?.(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.08, 0.59));
+      const t = still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.08, 0.59);
+      nod?.(t);
+      if (raise) raise(hand.set(x - gap - 0.83, 0.65 + 1.47 * t, z + gap + 0.94));
+      if (mouth) {
+        const cover = still ? 1 : THREE.MathUtils.smoothstep(elapsed, raise ? 0.45 : 0, raise ? 0.86 : 0.43);
+        mouth(head.localToWorld(hand.set(0.37 - cover * 0.32, 0.19 - (1 - cover) * 0.86, 0.57)));
+      }
+      if (elbow) {
+        const flex = still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.31, 0.75);
+        elbow(hand.set(x + 0.69 + 0.28 * t, 0.65 + 0.57 * flex, z + 0.24 + 0.15 * flex));
+      }
+      if (measure) measure(hand.set(x + 0.23, 0.89 + t * 0.45, z + 0.12));
     },
     dispose() {
       if (chain) { chain.removeFromParent(); release(chain); }

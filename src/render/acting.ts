@@ -500,7 +500,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'chalk-star': return lastStop(at, cast);
     case 'chalk-lace': return catchShoe(at, cast);
     case 'chalk-front': case 'chalk-back': case 'ink-warning': case 'chalk-pair': case 'chalk-song': case 'chalk-gap': return schoolyard(at, cast, set, shot);
-    case 'press-class': case 'press-turn': case 'press-children': case 'press-shoe': return atThePress(at, cast, set, shot);
+    case 'press-class': case 'press-turn': case 'press-children': case 'press-shoe':
+    case 'press-rule': case 'press-years': case 'press-elbow': case 'press-tooth': return atThePress(at, cast, set, shot);
     case 'slick-stairs': return player && catchNico(at, cast, set, player.actor);
     case 'file-key': return player && fileKey(at, cast, set, player);
     case 'key-in-glass': return player && keyInGlass(at, cast, set, player);

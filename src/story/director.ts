@@ -57,7 +57,7 @@ export type BellBeat = 'hat' | 'whistle' | 'joke' | 'both' | 'aunt' | 'duties' |
 export type Rig = 'bite' | 'blocked' | 'clear' | 'wash-jaw' | 'line' | 'crane' | 'brace' | 'key' | 'break';
 export interface HourShot { appointment: Mate; greeting?: 'hand' | 'sign'; answer?: string }
 export type ErrandItem = 'maren' | 'pip' | 'ilyrene' | 'brannoch';
-export type PressShot = 'press-class' | 'press-turn' | 'press-children' | 'press-shoe';
+export type PressShot = 'press-class' | 'press-turn' | 'press-children' | 'press-shoe' | 'press-rule' | 'press-years' | 'press-elbow' | 'press-tooth';
 export interface MillBank { bank: 'water' | 'towels' | 'gate' | 'sela' | 'niece' | 'pella' | 'bus' }
 export type DismissalBeat = 'clock' | 'salt' | 'amos' | 'door' | 'dog' | 'chin' | 'name' | 'ow' | 'tooth' | 'double';
 export type StepBeat = 'arrival' | 'pass' | 'hat' | 'watch' | 'book' | 'pocket' | 'rail' | 'hand' | 'wait' | 'blocks' | 'pear' | 'down' | 'landed';
