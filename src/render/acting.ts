@@ -67,7 +67,7 @@ import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep, readFare, takePulse } from './relief';
 import { quietLine } from './call-book';
-import { aboveMarket } from './rooftop-acting';
+import { aboveMarket, lookDown } from './rooftop-acting';
 import { atWasher, clinicTap } from './suds';
 import { bedList, clinicQueue, shiftLead } from './day-shelter';
 import { kitchenClue } from './kitchen-clue';
@@ -570,6 +570,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'trouser-pocket': case 'sock-in-glass': case 'snail-ticket': return atWasher(shot, at, cast, set);
     case 'clinic-queue': return clinicQueue(at, cast, set);
     case 'quiet-line': return quietLine(at, cast);
+    case 'ease-off': case 'look-down': return lookDown(at, cast, shot === 'look-down');
     case 'lunch-hoist': case 'winding-brake': case 'sanjay-wave': return aboveMarket(shot, at, cast, set);
     case 'roof-call': case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':
     case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':

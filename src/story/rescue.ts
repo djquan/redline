@@ -220,17 +220,19 @@ async function above(d: Director, w: World) {
   if (hold.id !== 'paint') await d.showObject('roof-brakes', true);
   await d.look({ x: 10.08, y: 3.64 }, 0.41);
   await d.showObject('roof-passengers', true);
-  await d.say(null, 'A child in the first car presses both hands to the glass. In the next window, another pair. The whole train goes by like that.');
+  await d.say(null, 'A child in a yellow hat presses both hands to the glass of the first car. In the next window, another pair. The whole train goes by like that.');
   await d.showObject('roof-passengers', false);
   if (w.has('light-rail')) {
     await overTheBeam(d, staff, true);
     w.flag('walkers-across');
     await d.crowd(staff);
     await d.look({ x: 9.5, y: 9.5 }, 0.54);
-    await d.say({ ...SYLVIE, to: KAVI }, 'That’s everybody. You can ease off now, Kav.');
+    await d.say({ ...SYLVIE, acting: 'ease-off' }, 'That’s everybody. You can ease off now, Kav.');
   }
-  await d.look({ x: 7.5, y: 7.5 }, 0.44);
-  await d.say({ ...KAVI, to: SYLVIE }, w.has('high-rail') ? 'Give me a minute. I’m going to look down again.' : 'Give me a minute. I think I’m going to look down.');
+  await d.say({ ...KAVI, acting: 'look-down' }, w.has('market-crew')
+    ? 'Give me a minute. I’m going to look down. First time I’ve ever seen that stove without Sanjay in front of it.'
+    : w.has('high-rail') ? 'Give me a minute. I’m going to look down again. I owe my brother a wave.'
+    : 'Give me a minute. I think I’m going to look down.');
   w.did('The train crossed above the street. Every brake held.');
 }
 

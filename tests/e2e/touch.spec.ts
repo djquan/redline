@@ -19786,18 +19786,36 @@ test('the qualified brake crew takes the fourth handle above Plover Street', asy
   await expect(page.locator('.dialogue')).toContainText('second green stripe');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('first car');
+  await expect(page.locator('.dialogue')).toContainText('yellow hat');
   const passengersVisible = () => page.evaluate(() => {
     const stage = window.redline.stage;
     const train = stage.world.getObjectByName('roof-train');
     if (!train || stage.world.getObjectsByProperty('name', 'brake-set').filter(o => o.visible).length !== 4) return false;
-    const { x, y } = stage.project(train.position.clone().setY(3.5).setZ(9.9));
-    return x > 0 && x < innerWidth && y > 0 && y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    const passengers = train.children[1]?.getObjectByName('hands-at-glass');
+    if (!passengers?.visible) return false;
+    return [-0.55, 0, 0.55].every(dx => {
+      const hand = passengers.localToWorld(train.position.clone().set(dx, 3.36, 1.89));
+      const { x, y } = stage.project(hand);
+      return document.elementFromPoint(x, y) === stage.renderer.domElement;
+    });
   });
   await expect.poll(passengersVisible).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('first car');
   await expect.poll(passengersVisible).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('owe my brother a wave');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const kavi = stage.units.get('extra-kavi')?.actor;
+    return !!kavi?.root.visible && (['main', 'off'] as const).every(side => {
+      const hand = kavi.grip(side)!.getWorldPosition(kavi.root.position.clone());
+      const onRail = Math.abs(hand.y - 0.95) < 0.18 && Math.abs(hand.z - 19.82) < 0.18;
+      const p = stage.project(hand);
+      return onRail && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
 });
 
 test('throw a ticket on a folded phone and resume with the same lamp and the dog off duty', async ({ page }) => {

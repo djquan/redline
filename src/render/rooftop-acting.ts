@@ -50,6 +50,33 @@ export function aboveMarket(shot: 'lunch-hoist' | 'winding-brake' | 'sanjay-wave
   });
 }
 
+/** Once the last passenger is clear, the rail is the only thing he holds. */
+export function lookDown(at: THREE.Vector3, cast: Cast, lean: boolean) {
+  const kavi = cast.get('extra-kavi')?.actor, sylvie = cast.get('extra-sylvie')?.actor;
+  if (!kavi || !sylvie) return;
+  const stand = kavi.takeMark(18.84, 19.2, 0.15, {});
+  const watch = sylvie.takeMark(20.63, 18.89, -0.39, { 'head.quaternion': e(-0.35, -0.44) });
+  const glance = turn(kavi, 'head', e(-0.41, 0.82), e(0.15, 0.18, -0.12));
+  const bend = turn(kavi, 'spine', e(-0.06, 0.18), e(0.18));
+  const left = reachWith(kavi, 'l', new THREE.Vector3(1, -1, 0));
+  const right = reachWith(kavi, 'r', new THREE.Vector3(-1, -1, 0));
+  const point = new THREE.Vector3();
+  at.set(19.52, 1.04, 19.46);
+  let time = 0;
+  return closeUp(cast, [kavi, sylvie], {
+    framing: frame(5.08, 4.27), nameSide: 'above',
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      const shift = lean ? THREE.MathUtils.smoothstep(time, 0.37, 1.39) : 0;
+      bend(shift);
+      glance(shift);
+      left(point.set(19.35, 0.99, 19.82));
+      right(point.set(18.38, 0.99, 19.82));
+    },
+    dispose() { stand(); watch(); },
+  });
+}
+
 function callUp(at: THREE.Vector3, cast: Cast) {
   const cook = cast.get('extra-sanjay')?.actor;
   const hand = cook?.grip('off');

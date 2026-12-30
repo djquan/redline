@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Actor } from './actor';
 import { reachWith } from './performance';
+import { swatch } from './wardrobe';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 export function highRoad() {
@@ -255,13 +256,60 @@ export function rollCoachWheels(wheels: THREE.InstancedMesh, pose: THREE.Matrix4
   wheels.instanceMatrix.needsUpdate = true;
 }
 
+/** Backlit from inside the car. The smallest passenger reaches up to the
+ * glass, the same yellow cap as the one outside the laundry on Eighth. */
+function palmsOnGlass() {
+  const { panel, oval, finish } = swatch('hands-at-glass');
+  const ink = '#302236', wool = '#f5a827';
+  const riders = [
+    [3.34, '#b75f3a', '#183754', '#46263c'],
+    [3.61, '#f5b17a', '#943635', '#c8b69c'],
+    [3.46, '#77402f', '#467365', '#261e2c'],
+    [3.03, '#85402d', '#1a7a71', wool],
+    [3.54, '#f2bd90', '#9b512f', '#992e26'],
+    [3.36, '#c77a55', '#53234a', '#291c27'],
+    [3.58, '#8e4933', '#1d4e7a', '#bcaba2'],
+  ] as const;
+  for (const [i, [h, skin, cloth, hair]] of riders.entries()) {
+    const x = (i - 3) * 2.31, child = i === 3;
+    const coat = h - 2.66;
+    panel(cloth, 0.76, coat, 0.094, x, 2.6 + coat / 2, 1.79);
+    oval(skin, 0.35, 0.38, 0.092, x, h, 1.79, 9);
+    oval(hair, 0.383, 0.215, 0.113, x, h + 0.19, 1.78, 9);
+    if (child) {
+      panel('#ffe391', 0.81, 0.098, 0.14, x, h + 0.126, 1.84);
+      oval('#ffe391', 0.118, 0.111, 0.083, x - 0.09, h + 0.43, 1.8, 7);
+    } else if (i % 2 === 0) {
+      oval(hair, 0.14, 0.32, 0.078, x - 0.282, h + 0.02, 1.81, 8);
+    } else {
+      panel('#eec795', 0.55, 0.096, 0.095, x, h - 0.36, 1.85, 0.12);
+    }
+    const scale = child ? 0.71 : i % 2 ? 1 : 0.86;
+    for (const side of [-1, 1]) {
+      oval(ink, 0.042, 0.062, 0.02, x + 0.14 * side, h - 0.04, 1.88, 6);
+      const cx = x + side * (child ? 0.55 : 0.68);
+      const y = h + (child ? 0.33 : side * (i % 2 ? 0.08 : -0.13));
+      const sleeve = y - 2.59 - 0.12 * scale;
+      panel(cloth, 0.24 * scale, sleeve, 0.09, cx, 2.59 + sleeve / 2, 1.85);
+      panel(cloth, 0.41, 0.21 * scale, 0.08, x + side * (child ? 0.42 : 0.47), 2.65 + coat * 0.34, 1.82, -0.28 * side);
+      if (child) panel(wool, 0.195, 0.081, 0.1, cx, y - 0.16, 1.86);
+      panel(skin, 0.33 * scale, 0.34 * scale, 0.09, cx, y - 0.02 * scale, 1.88);
+      for (let j = 0; j < 4; j++) {
+        const t = 0.09 * (j - 1.5);
+        panel(skin, 0.068 * scale, (0.28 - Math.abs(t) * 0.69) * scale, 0.07, cx + t * scale, y + 0.214 * scale, 1.89, -t * 1.9);
+      }
+      panel(skin, 0.1 * scale, 0.23 * scale, 0.07, cx - 0.2 * side * scale, y + 0.035 * scale, 1.89, side * 0.79);
+    }
+  }
+  return finish();
+}
+
 /** A passing coach, seen through the front windows from the brake crew's roof. */
 export function highCoach(atMarket = false) {
-  const car = new THREE.Group(), hands = new THREE.Group();
+  const car = new THREE.Group();
   const burgundy = mat('#9c3035'), iron = mat('#2f303c'), roof = mat('#4c5362'), cream = mat('#f0ce8c');
-  const aureole = glow('#ffbd60', 1.12), shadow = mat('#53323a'), palm = mat('#804438'), cuff = mat('#33646a');
-  hands.name = 'hands-at-glass';
-  car.add(hands);
+  const aureole = glow('#ffbd60', 1.12);
+  if (!atMarket) car.add(palmsOnGlass());
   box(car, 16.96, 0.42, 3.48, 0, 0.87, 0, iron);
   box(car, 16.64, 3.47, 3.24, 0, 1.26, 0, burgundy);
   box(car, 16.74, 0.15, 3.35, 0, 1.84, 0, cream);
@@ -287,23 +335,9 @@ export function highCoach(atMarket = false) {
   car.add(wheels);
   for (let i = 0; i < 7; i++) {
     if (atMarket && i === 3) continue;
-    const x = 2.31 * (i - 3), h = 3.14 + (i * 4 % 5) * 0.12;
+    const x = 2.31 * (i - 3);
     box(car, 2.19, 1.86, 0.09, x, 2.5, 1.68, iron);
     box(car, 2.03, 1.65, 0.06, x, 2.6, 1.74, aureole);
-    if (atMarket) continue;
-    cyl(car, 0.39, 0.38, 0.12, x, h - 0.06, 1.78, shadow, 10).rotation.x = Math.PI / 2;
-    box(car, 0.63, h - 2.68, 0.09, x, 2.59, 1.79, shadow);
-    for (const side of [-1, 1]) {
-      const cx = x + side * 0.65, y = h - 0.02 + 0.1 * side * (i % 2 ? 1 : -1);
-      box(hands, 0.23, y - 2.67, 0.09, cx, 2.59, 1.85, cuff);
-      box(hands, 0.33, 0.34, 0.09, cx, y - 0.19, 1.88, palm);
-      for (let j = 0; j < 4; j++) {
-        const t = 0.09 * (j - 1.5);
-        box(hands, 0.068, 0.28 - Math.abs(t) * 0.69, 0.07, cx + t, y + 0.1, 1.89, palm).rotation.z = -t * 1.9;
-      }
-      box(hands, 0.1, 0.23, 0.07, cx - 0.2 * side, y - 0.08, 1.89, palm).rotation.z = side * 0.79;
-    }
   }
-  batchSolids(hands, [palm, cuff]);
-  return batchSolids(car, [burgundy, iron, roof, cream, shadow]);
+  return batchSolids(car, [burgundy, iron, roof, cream]);
 }
