@@ -16671,8 +16671,21 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   await reach(page, '.marker:has-text("exercise book")');
   await expect(page.locator('.dialogue')).toContainText('a quay');
   await reach(page, '.marker:has-text("Ask about Ada")');
-  await reach(page, '.dialogue:has-text("still on the trip") .next');
+  const slip = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['white-copy', 'blue-copy'].every(name => {
+      const sheet = stage.world.getObjectByName(name);
+      if (!sheet?.visible) return false;
+      const p = stage.project(sheet.getWorldPosition(sheet.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  });
+  await advanceTo(page, '.dialogue:has-text("still on the trip") .next');
+  await expect.poll(slip).toBe(true);
+  await expect.poll(() => schoolCast(page, ['sylvie', 'keene', 'driver'])).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('making a fist');
+  expect(await slip()).toBe(false);
   for (const id of ['family-print', 'school-print']) await expect.poll(() => readableInsert(page, id)).toBe(true);
   await reach(page, '[data-choice=younger]');
   expect(await readableInsert(page, 'school-print')).toBe(false);

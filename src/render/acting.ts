@@ -1,3 +1,4 @@
+import { showCarbon } from './carbon';
 import { burningRecord, lastCrumb, shiftWorkers } from './mornings';
 import { askToPlay, noseFlick, numberFour } from './bell-friend';
 import { hourTogether } from './an-hour';
@@ -423,6 +424,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('classSlip' in shot) return showCarbon(at, cast, set, shot.classSlip);
     if ('classroom' in shot) return classroomErrand(at, cast, set, hero, shot.classroom);
     if ('pedalBlocks' in shot) return fitting(at, cast, set, shot.pedalBlocks);
     if ('schoolBell' in shot) return schoolBell(at, cast, shot.schoolBell);

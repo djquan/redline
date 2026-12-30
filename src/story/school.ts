@@ -30,19 +30,19 @@ const sylvie = { ...SYLVIE, acting: 'class-three' } as const;
 
 async function permission(d: Director, w: World) {
   await d.look({ x: 9.8, y: 2.6 }, 0.78);
-  await d.say(etta, 'One permission slip. A white sheet for the family, a blue one for the school. Press down here. See how the mark comes through?');
-  await d.say(sylvie, 'Dad signed the white one. We went on the trip. We came back in time for lunch.');
-  await d.say(birdie, 'I put my hand on the blue one. We’re still on the trip.');
+  await d.say({ ...etta, acting: { classSlip: 'press' } }, 'One permission slip. A white sheet for the family, a blue one for the school. Press down here. See how the mark comes through?');
+  await d.say({ ...sylvie, acting: { classSlip: 'white' } }, 'Dad signed the white one. We went on the trip. We came back in time for lunch.');
+  await d.say({ ...birdie, acting: { classSlip: 'blue' } }, 'I put my hand on the blue one. We’re still on the trip.');
   await d.look({ x: 9.8, y: 2.6 }, 0.78, { acting: 'separate-copies' });
   await d.say(null, 'Etta separates the sheets. On the white sheet, a small left hand with a cut across the thumb. On the blue sheet, the same hand is making a fist.');
-  const ask = await d.choose(etta, 'The blue paper copied the children, too. Took me a year to work that out.', [
+  const ask = await d.choose(etta, 'That blue paper copied the children, too. I counted thirty off the tram. It took me a year to think of counting the ones still on it.', [
     { id: 'family', text: 'Why not take them home?' },
     { id: 'younger', text: 'Birdie, what was your dad like?' },
     { id: 'paper', text: 'Could we tear up the blue sheet?' },
   ]);
   if (ask.id === 'paper') {
     await d.say(birdie, 'I tried. It hurt.');
-    await d.say(etta, 'We taped it back up. Now she gets a little ache in her elbow when it rains.');
+    await d.say(etta, 'I got the tape. She held the edges together with her good hand. That elbow still aches when it rains.');
     w.flag('paper-hurts');
   } else if (ask.id === 'younger') {
     await d.say(birdie, 'He’s a terrible cheat at cards. When you win he makes you tell him how you did it.');

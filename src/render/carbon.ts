@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { closeup, printedFace } from './closeup';
+import { release } from './assets';
+import { closeUp, e, frame, reachWith, type Performer } from './performance';
 
 /** The family copy and the carbon made by the same hand, forty years apart. */
 function impression(g: CanvasRenderingContext2D, closed: boolean) {
@@ -47,6 +49,50 @@ function impression(g: CanvasRenderingContext2D, closed: boolean) {
     g.fillRect(312 * Math.sin(76 * i) - 2, 263 * Math.sin(i * 4.82), 2 + i % 7, 1 + i % 4);
   }
   g.restore();
+}
+
+/** Keene fans the same slip between the two Miss Bells before we get
+ * close enough to see what happened to the hand on the carbon. */
+export function showCarbon(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, beat: 'press' | 'white' | 'blue') {
+  const mother = cast.get('extra-sylvie')?.actor, child = cast.get('extra-driver')?.actor, teacher = cast.get('extra-keene')?.actor;
+  if (!mother || !child || !teacher) return;
+  const x = 19.15, z = 6.38;
+  const left = mother.takeMark(x - 0.72, z + 1.28, 2.12, { 'head.quaternion': e(0.21, -0.27) });
+  const center = teacher.takeMark(x - 0.54, z - 0.54, Math.PI / 4, { 'head.quaternion': e(-0.06, 0) });
+  const right = child.takeMark(x + 1.12, z - 0.61, -0.52, { 'head.quaternion': e(-0.07, -0.22) });
+  const sheets = new THREE.Group();
+  sheets.name = 'permission-slip';
+  sheets.position.set(x + 0.21, 0.93, z + 0.21);
+  sheets.rotation.set(-1.1, Math.PI / 4, 0, 'YXZ');
+  for (const school of [false, true]) {
+    const page = printedFace(school ? 'blue-copy' : 'white-copy', new THREE.PlaneGeometry(0.8, 1.12), 144, 201, g => {
+      g.scale(0.3, 0.3);
+      impression(g, school);
+    });
+    page.position.set(school ? 0.31 : -0.31, 0, school ? 0 : 0.025);
+    page.rotation.z = school ? -0.13 : 0.13;
+    sheets.add(page);
+  }
+  set.add(sheets);
+  const holdWhite = reachWith(teacher, 'r', new THREE.Vector3(-1, -1, 1));
+  const holdBlue = reachWith(teacher, 'l', new THREE.Vector3(1, -1, -1));
+  const point = beat === 'white' ? reachWith(mother, 'l', new THREE.Vector3(0, -1, 1))
+    : beat === 'blue' ? reachWith(child, 'r', new THREE.Vector3(1, -1, 0)) : undefined;
+  const hand = new THREE.Vector3();
+  let elapsed = 0;
+  at.set(x, 1.27, z);
+  return closeUp(cast, [mother, teacher, child], {
+    nameSide: 'above', framing: frame(5.18, 4.04),
+    tick(dt, still) {
+      elapsed += dt;
+      const t = still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.04, 0.62);
+      sheets.rotation.x = -1.1 + (beat === 'press' ? 0.28 * (1 - t) : 0);
+      holdWhite(sheets.localToWorld(hand.set(-0.59, 0.23, 0)));
+      holdBlue(sheets.localToWorld(hand.set(0.59, 0.23, 0)));
+      point?.(sheets.localToWorld(hand.set((beat === 'white' ? -1 : 1) * (1.06 - 0.52 * t), -0.46 + 0.37 * t, 0.08)));
+    },
+    dispose() { left(); center(); right(); sheets.removeFromParent(); release(sheets); },
+  });
 }
 
 export function separateCopies() {
