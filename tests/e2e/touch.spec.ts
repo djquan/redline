@@ -21686,6 +21686,7 @@ for (const book of [true, false]) test('at the exchange, trace a call from the '
     w.end('open');
     w.tale.level = 6;
     w.flag('market-hearing');
+    if (book) { w.flag('heard-luz'); w.flag('porchlight'); }
   }), 7, { reduceMotion: !book });
   await reach(page, '[data-choice=exchange]');
   const props = () => page.evaluate(() => {
@@ -21741,6 +21742,22 @@ for (const book of [true, false]) test('at the exchange, trace a call from the '
     await expect.poll(props).toMatchObject({ phone: true, held: true, pattern: [3, 1, 4] });
   }
   await reach(page, book ? '[data-choice=call-direct]' : '[data-choice=pass-phone]');
+  await advanceTo(page, '.dialogue:has-text("I got the last word") .next');
+  await expect.poll(props).toMatchObject({ phone: true, held: true });
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const luz = stage.units.get('extra-luz')!.actor;
+    const ear = luz.root.getObjectByName('head')!, hand = luz.grip('off')!;
+    const head = ear.getWorldPosition(ear.position.clone()), fingers = hand.getWorldPosition(hand.position.clone());
+    return head.distanceTo(fingers) < 0.92 && [head, fingers].every(point => {
+      const p = stage.project(point);
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
+  if (book) {
+    await advanceTo(page, '.dialogue:has-text("April Flowers") .next');
+    await expect.poll(() => readableInsert(page, 'april-flowers')).toBe(true);
+  }
   await advanceTo(page, '[data-choice=wait]');
   await expect(page.locator('[data-choice=live]')).toHaveCount(book ? 1 : 0);
   await reach(page, '[data-choice=wait]');

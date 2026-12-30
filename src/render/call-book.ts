@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 import type { Actor } from './actor';
-import { e, turn } from './performance';
+import { closeUp, e, frame, turn, type Performer } from './performance';
 import { PhoneCord } from './whitlocks';
 import { closeup, printedFace } from './closeup';
 import { payphone } from './window';
@@ -112,6 +112,26 @@ export function exchange(set: THREE.Object3D) {
     },
     tick() { follow?.(); },
   };
+}
+
+/** Keep the handset in the operator’s right hand while she cups her free ear. */
+export function quietLine(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const luz = cast.get('extra-luz')?.actor;
+  if (!luz) return;
+  const arm = turn(luz, 'upperarml', e(2.88, 0, -0.37), e(1.93, 0, -0.67));
+  const elbow = turn(luz, 'lowerarml', e(-0.18, 0, 0.62), e(-0.89, 0, -0.42));
+  const head = turn(luz, 'head', e(-0.12, -0.21, -0.12), e(-0.34, 0.24, -0.18));
+  at.copy(luz.root.position).add(new THREE.Vector3(-0.53, 1.49, 0.11));
+  let t = 0;
+  return closeUp(cast, [luz], {
+    framing: frame(4.78, 4.16), nameSide: 'above',
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const listen = THREE.MathUtils.smoothstep(t, 0, 0.62);
+      arm(listen); elbow(listen); head(listen);
+    },
+    dispose() { arm(0); elbow(0); head(0); },
+  });
 }
 
 /** The red umbrella identifies the check again when the luggage comes through. */

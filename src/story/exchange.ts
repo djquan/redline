@@ -49,12 +49,14 @@ export async function exchange(d: Director, w: World) {
   await d.say(null, 'The Telephone Exchange. Three lights come on together. One on its own. Four more. Across the room a single phone begins to ring.');
   await d.cue('ringback');
   await d.look(luz.at, 0.55);
-  await d.say({ ...LUZ, addressParty: true }, 'Every time I pick up, a woman says “please” and the line goes dead. Those lights are her number. Help me ring her back.');
+  await d.say({ ...LUZ, addressParty: true }, w.has('heard-luz')
+    ? 'That’s her. The woman who says “please.” Quick, read me the lights while I get a line out.'
+    : 'Every day for a year I’ve picked up that phone. One word, “please,” then she’s gone. Those lights are her number. Read it to me.');
   const spareLine = w.has('clock-read');
-  if (spareLine) await d.say(LUZ, 'That strip of names in Sylvie’s clock runs off a line to Car Three. Eighty-three passengers. We can borrow the line for the hearing.');
+  if (spareLine) await d.say(LUZ, 'Found the jack on Sylvie’s clock. It goes straight to Car Three. We can borrow the line for the hearing.');
   const dial = await number(d, w);
   if (dial === 'play') {
-    await d.say(as('fizzwick'), 'Three, one, four. Lovely time for a waltz, provided you’ve got a limp.');
+    await d.say(as('fizzwick'), 'Three, one, four. Hear it? Rat-a-tat. Bang! Rat-a-tat-tat.');
     w.regard('fizzwick', 1);
   }
   await d.regroup([{ x: 4, y: 7 }, { x: 3, y: 5 }, { x: 4, y: 8 }, { x: 4, y: 6 }]);
@@ -70,24 +72,26 @@ export async function exchange(d: Director, w: World) {
     ]);
     if (transfer.id === 'pass-phone') {
       w.flag('party-line');
-      await d.say(null, 'A succession of hellos. A door sticking. Someone takes a very deep breath.');
+      await d.say(null, '“Hello?” “No, keep passing it.” A door sticks. A sleepy voice says, “It’s for you again, May.”');
     }
   } else if (dial === 'all') {
     w.flag('party-line');
     await d.say(null, 'Eighty-three receivers come off their hooks at once. It sounds like a great flock of birds taking flight.');
   }
   await d.say(MAY, '…please.');
-  await d.say({ ...LUZ, addressParty: true }, 'Hello? Can you hear me?');
+  await d.say({ ...LUZ, to: LUZ, acting: 'quiet-line' }, 'It’s Luz, at the exchange. I got the last word. Could you start again?');
   await d.look({ x: 2.25, y: 6.47 }, 0.58);
-  await d.say(MAY, 'I can hear you just fine. Stop ringing me, please. There’s a baby in the next seat and I’ve just got her to sleep.');
+  await d.say(MAY, 'I said, “Would you stop ringing me, please?” I’ve just got the baby in the next seat to sleep.');
   if (w.has('flowers-book')) await d.say(MAY, 'Yes, that’s me. May Flowers. My mother had a wonderful sense of humor. Her name was April.');
   if (w.has('porchlight')) {
-    await d.say(null, 'You read her the name on the tomato packet. For a moment the only sound on the line is a little snore at the other end.');
-    await d.say(MAY, 'That’s my mother. Was there any seed left? Will you bring it to me? I’ll be the one in two coats.');
+    await d.look({ x: 2.25, y: 6.47 }, 0.58, { acting: 'porchlight-packet' });
+    await d.say(null, 'You read the writing on the seed packet. “Porchlight. April Flowers.” For a moment all you hear is the baby snoring.');
+    await d.say(MAY, 'Mama drew those tomatoes on our front steps. Is there any seed left? Bring it to me, will you? I’ll be the one in two coats.');
     w.flag('heard-flowers');
   }
+  await d.look({ x: 2.25, y: 6.47 }, 0.58);
   await d.say(MAY, 'We’ve got a view of your street from under the floor. I can see the nails in the soles of your shoes.');
-  await d.say(MAY, 'They tell me the market lift takes eight cars. Well, we fill eight. The other four have everything we own.');
+  await d.say(MAY, 'Your lift takes eight cars. Eight gets us all up to the market. What do we do about the four luggage cars? That’s everything we own.');
   const word = await d.choose(MAY, 'I speak for the train. What do I tell the hearing?', [
     { id: 'break', text: 'Ask to leave the four luggage cars behind.', why: 'Passengers come up first' },
     { id: 'wait', text: 'Tell them what you stand to lose.' },
@@ -103,6 +107,6 @@ export async function exchange(d: Director, w: World) {
     w.flag('flowers-witness');
     await d.say(MAY, 'Five jars of soil in my little red case. It’s the last of our garden. And my husband’s ashes. He’s got a jar of his own.');
   }
-  await d.say({ ...LUZ, to: LUZ }, 'I’m going to sit here for a bit. She’s put the receiver down by the window. I can hear a little girl teaching her father to whistle.');
+  await d.say({ ...LUZ, to: LUZ, acting: 'quiet-line' }, 'She’s put the phone by the window. There’s a little girl teaching her father to whistle. I’d like to stay till he gets it.');
   w.did(w.has('live-witness') ? 'Luz patched the whole train through to the hearing.' : 'May Flowers will speak for the train at the hearing.');
 }

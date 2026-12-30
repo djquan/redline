@@ -154,7 +154,7 @@ export const UNION_MARKET: Chapter = {
         w.flag('heard-luz');
         await d.say(LUZ, w.has('pledge-count') ? 'Sylvie sent you? Good. I need another pair of ears. I take messages for the Unclaimed. We’re the ones they miss when they count.'
           : 'I take messages for the Unclaimed. We’re the ones they miss when they count. Plenty of us on that train.');
-        await d.say({ ...LUZ, acting: { shiftLead: 'luz' } }, 'A woman calls me from the third car every day. A year now. I sleep with my hand on the phone and I still only get the last word. “Please.”');
+        await d.say({ ...LUZ, acting: { shiftLead: 'luz' } }, 'Every day for a year the line to Car Three lights up. I sleep with my hand on the phone and I still only catch her last word. “Please.”');
         if (w.has('clock-read')) await d.say(LUZ, 'A clock that prints names? There should be a hole for a telephone jack. Little round one in the back.');
       } else if (where === 'night-register') await nightRegister(d, w);
       else await luggage(d, w);
