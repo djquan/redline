@@ -760,7 +760,7 @@ export class Battle {
     if (photographs.length || stage.photographs.root.visible) stage.photographs.show(photographs);
   }
   private health(c: Creature) {
-    this.stage.setHealth(c.id, c.hp / c.maxHp, this.e.winding.pending(c) / c.maxHp);
+    this.stage.setHealth(c, this.e.winding.pending(c) / c.maxHp);
   }
   private refresh(id: string) { this.health(this.e.get(id)); this.hud.refresh(); }
 

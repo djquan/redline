@@ -239,7 +239,7 @@ function landingSquare() {
 interface Unit { name: string; actor: Actor; figure?: boolean; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; range: (feet?: number) => void; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
-type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest' | 'duty'>;
+type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest' | 'duty'> & { dead?: boolean };
 export interface StageOptions { reduceMotion?: boolean; quality: 'high' | 'low'; pace: number }
 /** `sill` is how high a passing note reaches from the bottom. Arrows stay above it, and the camera ignores it so nothing moves under a finger. */
 export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number; controls?: number; covered?: number; log?: Pick<DOMRect, 'left' | 'top' | 'bottom'> }
@@ -934,7 +934,7 @@ export class Stage {
     this.units.set(c.id, { name: c.name, actor, ring, proxy, plate, fill, pointer, range, space, side: c.side });
     this.world.add(actor.root);
     if (this.crank && (c.duty || c.id === 'extra-kavi') && c.pos.x === 7 && c.pos.y === 7) this.crank.take(actor);
-    this.setHealth(c.id, c.hp / c.maxHp);
+    this.setHealth(c);
     return this.units.get(c.id);
   }
   /** Someone who isn't part of the fight. */
@@ -2367,9 +2367,12 @@ export class Stage {
     this.fourth?.leave(u.actor);
     u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id);
   }
-  setHealth(id: string, share: number, rewind = 0) {
-    const u = this.units.get(id);
+  setHealth(c: Body, rewind = 0) {
+    const u = this.units.get(c.id);
     if (!u) return;
+    // Fallen bodies stay visible. Only those still alive can receive a click or healing.
+    u.proxy.visible = !c.dead;
+    const share = c.hp / c.maxHp;
     u.fill.style.width = `${share * 100}%`;
     u.plate.classList.toggle('low', share < 0.35);
     u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe');
@@ -2868,7 +2871,7 @@ export class Stage {
   nearest(at: { x: number; y: number }, within: number, ok: (id: string) => boolean): string | null {
     let best: string | null = null, gap = within;
     for (const [id, u] of this.units) {
-      if (!ok(id)) continue;
+      if (!u.proxy.visible || !ok(id)) continue;
       const p = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + 1)), d = Math.hypot(p.x - at.x, p.y - at.y);
       if (d < gap) { gap = d; best = id; }
     }

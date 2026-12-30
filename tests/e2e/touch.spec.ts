@@ -363,6 +363,29 @@ test.describe('on the cover screen', () => {
     await expect.poll(() => page.evaluate(() => { const a = window.redline.battle!.line.answers.find((x) => typeof x === 'object' && x.action.startsWith('strike')); return typeof a === 'object' ? a.target?.creatures : null; })).toEqual([at.id]);
   });
 
+  for (const input of ['mouse', 'touch']) test(`a defeated foe leaves its square open for movement by ${input}`, async ({ page }) => {
+    await startFight(page);
+    const at = await outOfReach(page);
+    const cell = await page.evaluate(id => {
+      const foe = window.redline.battle!.e.get(id);
+      foe.hp = 1;
+      foe.ac = 1;
+      return foe.pos;
+    }, at.id);
+    await page.touchscreen.tap(at.x, at.y);
+    await page.locator('.tip .go').tap();
+    await expect.poll(() => page.evaluate(id => window.redline.battle!.e.get(id).dead, at.id), { timeout: 15_000 }).toBe(true);
+    await expect(page.locator('.end:visible')).toBeVisible();
+    await settled(page);
+    const spot = await page.evaluate(p => window.redline.stage.screenOf(p), cell);
+    if (input === 'touch') {
+      await page.touchscreen.tap(spot.x, spot.y - 10);
+      await expect(page.locator('.tip .go')).toHaveText(/Move here|Step/);
+      await page.locator('.tip .go').tap();
+    } else await page.mouse.click(spot.x, spot.y);
+    await expect.poll(() => where(page, at.me)).toEqual(cell);
+  });
+
   test('the square hidden behind a foe can be picked with Stride', async ({ page }) => {
     await startFight(page);
     const at = await page.evaluate(async () => {
@@ -23441,7 +23464,9 @@ async function hitGrandfather(page: Page) {
     foes: [{ id: 'grandfather', at: { x: 10, y: 6 } }],
   });
   await page.setViewportSize({ width: 760, height: 710 });
-  await playAction(page);
+  await page.locator('.acts [data-action^="strike:main:"]').first().tap();
+  await page.locator('.line .foe button').first().tap();
+  await page.locator('.tip .go').tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('foe-0').hp)).toBe(38);
   const plate = page.locator('.plate.foe:has(.target-name)');
   const stripe = () => plate.evaluate(el => {
@@ -23474,6 +23499,7 @@ test('Grandfather shows the health due back after a hit and a reload until you j
 
 test('the defeat report counts damage Grandfather rewound and tells you how to stop him', async ({ page }) => {
   const { stripe } = await hitGrandfather(page);
+  await page.getByRole('button', { name: 'Cancel preview' }).tap();
   const end = page.locator('.end:visible');
   await end.tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.round)).toBe(2);
