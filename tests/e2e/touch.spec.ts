@@ -15226,7 +15226,7 @@ for (const maps of [true, false]) test(`Ellis goes to night school for ${maps ? 
     return positions[1]! - positions[0]! > 40;
   });
   const register = () => expect.poll(() => readableInsert(page, 'night-register')).toBe(true);
-  await reach(page, '.dialogue:has-text("every empty seat") .next');
+  await reach(page, '.dialogue:has-text("Tomas dies and takes a seat") .next');
   await expect(page.locator('[data-choice=ask]')).toContainText('show him your letter');
   await reach(page, '[data-choice=ask]');
   await reach(page, '[data-choice=night-class]');
