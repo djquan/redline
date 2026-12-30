@@ -2,7 +2,48 @@ import * as THREE from 'three';
 import type { StationPrint } from '../story/director';
 import { closeup, printedFace } from './closeup';
 
+/** Sela has sketched the gate and the twelve paddles just as they were.
+ * This time there's a way out if the water comes up to the rafters. */
+function millPlan() {
+  return printedFace('selas-mill', new THREE.PlaneGeometry(3.9, 2.6), 975, 650, g => {
+    g.fillStyle = '#fdf1cb'; g.fillRect(0, 0, 975, 650);
+    g.fillStyle = '#dee1cd';
+    for (let y = 49; y < 650; y += 52) g.fillRect(0, y, 975, 3);
+    g.fillStyle = '#ebc3a8'; g.fillRect(62, 0, 4, 650);
+    g.lineCap = g.lineJoin = 'round';
+    g.lineWidth = 9;
+    const ink = '#4a3330', red = '#b33425', blue = '#32658b';
+    const draw = (path: string, fill?: string, pen = ink) => {
+      const outline = new Path2D(path);
+      if (fill) { g.fillStyle = fill; g.fill(outline); }
+      g.strokeStyle = pen; g.stroke(outline);
+    };
+    draw('M158 556 L151 307 731 301 724 556 Z', '#e9b774');
+    draw('M619 219 L615 75 701 72 697 213 Z M601 79 L716 69', '#b38875');
+    draw('M108 327 L197 181 670 175 776 311 Z', '#667595');
+    draw('M176 288 L717 278 M192 239 L689 232 M450 320 L459 553');
+    draw('M207 554 L203 372 390 366 395 551 Z', '#c17743');
+    draw('M256 374 L260 545 M340 372 L345 549 M192 404 L401 398 M197 518 L405 511');
+    g.beginPath(); g.arc(624, 456, 122, 0, 2 * Math.PI);
+    g.fillStyle = '#fae2a1'; g.fill(); g.stroke();
+    g.save(); g.translate(624, 456);
+    for (let i = 0; i < 12; i++) {
+      draw('M0 0 L125 2 M126 -20 L135 22');
+      g.rotate(Math.PI / 6);
+    }
+    g.restore();
+    draw('M84 551 q53 -21 112 0 t112 0 t112 0 t112 0 t112 0 t112 0 t112 0', undefined, blue);
+    draw('M138 592 q47 -23 104 0 t104 0 t104 0 t104 0 t104 0', undefined, blue);
+    draw('M143 78 Q297 113 499 78 L450 168 218 177 Z', '#e25234');
+    draw('M153 103 Q322 137 484 106', undefined, '#fff4cb');
+    draw('M493 84 Q551 157 617 115 L698 105 M617 115 l-23 -26 M617 115 l-31 5', undefined, red);
+    g.fillStyle = blue; g.font = 'italic bold 72px Georgia, serif';
+    g.fillText('Sela', 758, 621);
+  });
+}
+
 function sheet(kind: StationPrint) {
+  if (kind === 'selas-mill') return millPlan();
   const fee = kind === 'fee', bike = kind === 'bike' || kind === 'reply-bike';
   return printedFace(fee ? 'fee-stub' : 'notice-' + kind, new THREE.PlaneGeometry(3.9, 2.6), 975, 650, g => {
     const paper = g.createLinearGradient(0, 0, 975, 0);
@@ -36,6 +77,15 @@ function sheet(kind: StationPrint) {
       for (const x of [67, 908]) {
         g.beginPath(); g.arc(x, 580, 14, 0, Math.PI * 2); g.fill();
       }
+      if (kind === 'reply-bike') {
+        // The corners of the earlier replies stick out from behind the last.
+        ['#edb381', '#9bc3a4', '#edb2b0'].forEach((paper, i) => {
+          g.save(); g.translate(187 + i * 300, 307 - i * 10); g.rotate((i - 1) * 0.09);
+          g.fillStyle = paper; g.fillRect(-154, -26, 308, 292);
+          g.fillStyle = '#9c4639'; g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.fill();
+          g.restore();
+        });
+      }
     }
   });
 }
@@ -65,7 +115,7 @@ export function stationPrint(kind: StationPrint) {
       g.fillStyle = '#982525'; g.beginPath(); g.arc(442, 32, 22, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#ffa78f'; g.beginPath(); g.arc(435, 24, 6, 0, Math.PI * 2); g.fill();
     });
-    note.position.set(0, -0.49, 0.03); note.rotation.z = bike ? 0.034 : -0.028;
+    note.position.set(0, bike ? -0.73 : -0.49, 0.03); note.rotation.z = bike ? 0.034 : -0.028;
     stack.add(note);
   }
   return closeup(stack, true, (_, lift) => {

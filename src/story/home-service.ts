@@ -128,7 +128,7 @@ async function lendCar(d: Director, w: World): Promise<WorkCar> {
     w.did('You gave Low Fell a dance hall in Car Two.');
   }
   if (w.has('yellow-dog')) {
-    await d.look({ x: 8.28, y: 5.45 }, 0.46);
+    await d.look({ x: 8.28, y: 5.45 }, 0.46, { acting: 'lend-car' });
     await d.say(null, yellowDog[car]);
   }
   await d.look({ x: 8.4, y: 4 }, 0.98);
@@ -181,9 +181,11 @@ async function oneShift(d: Director, w: World) {
   if (w.has('sent-launch')) await d.say(FLOWERS, 'Those boatmen got her loose. They’ve made a start on the bridge, too. What do you feed a turtle that size?');
   else if (w.has('ferry-river')) await d.say(FLOWERS, 'She didn’t charge the boats a penny. Went round after and collected a lettuce from each.');
   else if (w.has('ferry-hill')) await d.say(MILLER, 'We’re going to build the new platform a bit higher up. Leave her a gap to come and go as she likes.');
-  if (w.has('sela-home')) await d.say(MILLER, 'Sela’s drawn us a lovely plan for the new mill. I’ll show you. There’s a boat tied to the chimney.');
-  else if (w.has('coat-mark')) await d.say(MILLER, 'We’ll go up to the clock first. If she’s picked her coat up I’ll know to come back here and look for her.');
-  else if (w.has('coat-aboard')) await d.say(MILLER, 'If my niece doesn’t turn up, you can leave the coat with the porter. Tell them to feel inside the collar for her name.');
+  if (w.has('sela-home')) {
+    await d.look({ x: 7, y: 5 }, 0.76, { acting: { stationPrint: 'selas-mill' } });
+    await d.say(MILLER, 'Here’s Sela’s plan for the new mill. See the boat tied to the chimney? I laughed. Then I ordered one.');
+  } else if (w.has('coat-mark')) await d.say({ ...MILLER, acting: 'lend-car' }, 'We’ll go up to the clock first. If she’s picked her coat up I’ll know to come back here and look for her.');
+  else if (w.has('coat-aboard')) await d.say({ ...MILLER, acting: 'lend-car' }, 'If my niece doesn’t turn up, you can leave the coat with the porter. Tell them to feel inside the collar for her name.');
   const load = markedLoad(w.tale);
   if (load) {
     await d.look({ x: 7, y: 5 }, 0.76, { acting: { hillMap: load } });

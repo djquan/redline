@@ -565,6 +565,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       const pella = cast.get('extra-pella')?.actor, dog = cast.get('extra-yellow')?.actor;
       if (!player || !pella) return;
       at.copy(player.actor.root.position).lerp(pella.root.position, 0.5);
+      if (dog) at.lerp(dog.root.position, 0.24);
       at.y += 1.22;
       return closeUp(cast, dog ? [player.actor, pella, dog] : [player.actor, pella], {
         nameSide: 'above', framing: frame(6.62, 4.21), tick() {}, dispose() {},

@@ -536,7 +536,7 @@ test('turning story pages releases the paper, stamps and shared coins even on a 
     const pages = [
       'kitchen-picture', 'paper-bridge', 'mill-silk', 'mill-purse', { pica: 'type' },
       { filedLabel: 'signed' }, 'printers-cuff', { typeNotice: 'bell' }, { typeNotice: 'bike' },
-      { stationPrint: 'reply-bike' },
+      { stationPrint: 'reply-bike' }, { stationPrint: 'selas-mill' },
     ] as const;
     const shown = [];
     for (const page of pages) {

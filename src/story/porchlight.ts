@@ -67,7 +67,7 @@ export async function lastDelivery(d: Director, w: World) {
     await d.say({ ...BUNDLED_MAY, to: BARBARA }, 'You kept the truck book.');
     await d.say({ ...BARBARA, to: BUNDLED_MAY }, 'You told me to wait till you got back. We’ve got two pages left.');
     await d.look({ x: 9.5, y: 4 }, 0.62, { acting: 'truck-book' });
-    await d.say(null, 'They find a seat by the window. The book opens flat at the right place.',
+    await d.say(null, 'They find a seat by the window. Barbara knows just where the book opens. She’s had her thumb in it all the way here.',
       '“I’ll drive us there.” May turns the page for her sister. “You drive us home.”');
     w.flag('barbara-here');
   } else if (w.has('market-box')) {

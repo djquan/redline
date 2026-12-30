@@ -19193,7 +19193,12 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     }
     const car = end === 'forward' ? 'dance' : note ? 'repairs' : 'kitchen';
     await reach(page, '[data-choice=car-' + car + ']');
+    if (end === 'nonstop' || end === 'dean') {
+      await advanceTo(page, '.dialogue:has-text("boat tied to the chimney") .next');
+      await expect.poll(() => readableInsert(page, 'selas-mill')).toBe(true);
+    }
     await reach(page, '.dialogue:has-text("same pane of glass") .next');
+    expect(await readableInsert(page, 'selas-mill')).toBe(false);
     await advanceTo(page, '.dialogue:has-text("You turn out your pocket") .next');
     await expect.poll(() => trainKeepsake(page, end)).toBe(true);
     const detail: Record<End, string> = {
@@ -26380,6 +26385,9 @@ for (const [source, arrival, car, job, width, height] of [
   await line.locator('.next').tap();
   await expect(line).toContainText(job);
   await expect.poll(dog).toMatchObject({ visible: true, hat: false });
+  await expectCastInView(page, ['you', 'extra-pella']);
+  expect(await page.evaluate(() => window.redline.stage.units.get('you')!.actor.grip('main')?.children
+    .some(item => item.userData.gear && item.visible))).toBe(false);
   await page.locator('.open-pack').tap();
   const pack = page.locator('.pack');
   await pack.getByRole('button', { name: 'Story', exact: true }).tap();
