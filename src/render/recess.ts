@@ -3,6 +3,11 @@ import { STONES } from '../world/recess';
 import { SeededRng } from '../rules/core';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
+/** Canvas coordinates in squares. The actors follow this same trail. */
+export function stride(n: number) {
+  return { x: 5.42 + 0.95 * n, z: 4.28 - Math.sin(n * 0.31) * 1.49, angle: 1.52 - 0.56 * Math.cos(n * 0.31) };
+}
+
 export function playground(g: CanvasRenderingContext2D, px: number) {
   const rng = new SeededRng(43776);
   g.save();
@@ -59,11 +64,13 @@ export function playground(g: CanvasRenderingContext2D, px: number) {
   }
   for (let n = 0; n < 9; n++) {
     g.save();
-    g.translate(5.42 + 0.95 * n, 4.28 - Math.sin(n * 0.31) * 1.49);
-    g.rotate(1.52 - 0.56 * Math.cos(n * 0.31));
+    const { x, z, angle } = stride(n);
+    g.translate(x, z);
+    g.rotate(angle);
     // The left foot is bare. The right leaves a row of tiny printing blocks.
     g.translate(-0.18, 0);
     g.fillStyle = '#fff2debb';
+    g.beginPath(); g.ellipse(-0.044, 0.027, 0.073, 0.139, -0.14, 0, 7); g.fill();
     for (const [x, y, radius] of [[0, 0.14, 0.105], [-0.04, -0.076, 0.14], [0.05, -0.26, 0.065], [-0.061, -0.274, 0.041], [-0.143, -0.243, 0.034], [-0.2, -0.194, 0.029], [-0.232, -0.133, 0.026]] as const) {
       g.beginPath(); g.arc(x, y, radius, 0, 7); g.fill();
     }

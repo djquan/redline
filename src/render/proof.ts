@@ -93,6 +93,14 @@ export function blueProof(side: ProofSide) {
   return paper;
 }
 
+/** The same proof in Sylvie’s hands, at reading distance. */
+export function pocketProof(back: boolean) {
+  return printedFace('held-proof', new THREE.PlaneGeometry(1.08, 0.605), 250, 140, g => {
+    g.scale(0.25, 0.25);
+    draw(g, back ? 'back' : 'front');
+  });
+}
+
 export function showProof(side: ProofSide | 'turn') {
   const width = 3.86;
   if (side !== 'turn') return showPrint(blueProof(side), 'proof-' + side, width).view;

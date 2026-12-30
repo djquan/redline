@@ -28,9 +28,9 @@ async function rhyme(d: Director, w: World) {
   await d.say(birdie, 'Broke his bum in twenty bits and had to print it back.');
   await d.say({ ...SYLVIE, acting: 'chalk-song' }, 'Thirty bits. One for each of us.');
   await d.look({ x: 10, y: 8 }, 0.77, { acting: 'chalk-song' });
-  await d.say(null, 'Both girls stare at Sylvie. She takes a breath and sings it from the top.');
+  await d.say(null, 'Both girls stare at Sylvie. She takes a breath. From the top, all the way to the bit about his trousers.');
   w.flag('playground-song');
-  if (w.has('carry-fizzwick')) await deliver(d, w, 'fizzwick', 'You learned the missing rhyme. Sylvie remembered the rude bit.', 'Thirty. Good. Twenty gave me trouble fitting in the second cheek.');
+  if (w.has('carry-fizzwick')) await deliver(d, w, 'fizzwick', 'You learned the missing rhyme. Sylvie remembered the rude bit.', 'You said you’d forgotten it! And there’s a whole verse for the second cheek!', 'chalk-verse');
 }
 
 async function play(d: Director, w: World) {
@@ -66,18 +66,18 @@ async function play(d: Director, w: World) {
   w.find(owner.id, 'skipper', BOONS.skipper!.name);
   w.flag('won-recess');
   await d.look({ x: 10, y: 8 }, 0.97);
-  await d.say(GIRL, 'See the star? The only stop we didn’t light up. That’s the printing works. Nico always makes us leave it empty.');
+  await d.say({ ...GIRL, acting: 'chalk-star' }, 'See the star? We never light that one. It’s the printing works. Nico says if we stop there he has to get out.');
 }
 
 async function prints(d: Director, w: World) {
-  await d.look({ x: 8, y: 3 }, 0.71);
+  await d.look({ x: 8, y: 3 }, 0.71, { acting: 'chalk-trail' });
   await d.say(null, 'Bare footprints lead away from the swings. Left, left, left. Beside each one, a little block of marks in the clay.');
-  await d.say(mila, 'I told him you can’t go out in your bare feet. He said he wasn’t.');
+  await d.say({ ...mila, acting: 'chalk-toes' }, 'I told him Miss Keene doesn’t let us out in bare feet. He said, “Good thing I’ve only got the one.”');
   await d.look({ x: 13, y: 1 }, 0.77, { acting: 'shoe-type' });
   await d.say(null, 'A shoe hangs from the fence by one lace. Tiny letters stick out of the sole, all backwards.');
   w.flag('found-sole');
   if (w.has('carry-grukka')) {
-    await deliver(d, w, 'grukka', 'You traced the barefoot pupil to the fence.', 'There’s your right foot. See the little ridges? That boy’s been walking around with a printing press on his shoe.');
+    await deliver(d, w, 'grukka', 'You traced the barefoot pupil to the fence.', 'There’s your right foot. See those ridges? I was tracking a boy and a printing press. Saved me a walk, him wearing it.', 'chalk-tracker');
     await d.look({ x: 12, y: 3 }, 0.65, { acting: 'shoe-clay' });
     await d.say(null, 'In the clay the letters run the right way round. READ THE BACK. An arrow points to the heel.');
     w.flag('read-heel');
@@ -87,9 +87,9 @@ async function prints(d: Director, w: World) {
 async function over(d: Director, w: World) {
   const fence = here(NICO, 'nico', 14, 1, 13, 2);
   await d.crowd([fence, here(GIRL, 'driver', 13, 2, 14, 1), here(SYLVIE, 'sylvie', 12, 3, 14, 1)]);
-  await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: 'chalk-gap' });
-  await d.say(null, 'A boy swings a leg back over the broken fence. He’s wearing one shoe. There’s ink up to his elbow.');
-  await d.say(nico, 'Birdie, is she still here? The one who grew up? I’ve got something of hers.');
+  await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: 'chalk-lace' });
+  await d.say(null, 'A boy ducks through the broken fence. He takes down one shoe and hops about, pulling it on. There’s ink up to his elbow.');
+  await d.say(nico, 'Birdie, is she still here? The one who grew up? I think I’ve got her little girl’s name.');
   const talk = await d.choose(nico, 'Promise you won’t give it to my teacher.', [
     ...only(w.has('read-heel'), { id: 'heel', text: 'Your shoe says to read the back. Show me?' }),
     ...only(w.has('won-recess'), { id: 'show-pin', text: 'Show the pin. “I skipped your stop.”' }),
@@ -108,13 +108,13 @@ async function over(d: Director, w: World) {
   } else w.flag('nico-private');
   await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: { proof: 'front' } });
   await d.say(null, 'He pulls a roll of blue paper out of his sleeve. It smells of vinegar. At the top, the name of a new driver. Ada Bell.');
-  await d.say({ ...SYLVIE, acting: 'chalk-gap' }, 'That’s my daughter. I never signed a form for her.');
-  await d.say(nico, 'Turn it over. They’re using the old signatures again.');
+  await d.say({ ...SYLVIE, acting: 'chalk-front' }, 'That’s my daughter. I never signed a form for her.');
+  await d.say({ ...nico, acting: 'chalk-front' }, 'Turn it over. They’re using the old signatures again.');
   await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: { proof: 'turn' } });
   await d.say(null, 'Niles Bell. The B is almost a figure eight. Someone has drawn a huge pair of spectacles around it.');
-  await d.say({ ...GIRL, acting: 'chalk-gap' }, 'That was me. I was sitting on Dad’s knee.');
-  await d.say({ ...SYLVIE, acting: 'chalk-gap' }, 'Can you get us into the printing works?');
-  await d.say(nico, 'Into it, yes. I got out in a sack. I don’t think I can get you out that way.');
+  await d.say({ ...GIRL, acting: 'chalk-back' }, 'I drew those. I was sitting on Dad’s knee. He kept saying, “Hold still, Sylvie. My name’s getting longer.”');
+  await d.say({ ...SYLVIE, acting: 'chalk-back' }, 'Can you get us into the printing works?');
+  await d.say({ ...nico, acting: 'chalk-back' }, 'I got out in a sack. I’ll show you the way in, but you’ll have to think of your own way out.');
   w.flag('beyond-fence');
   w.did('Nico stole a proof from the printing works. Sutter is reusing the signatures of the first thirty families.');
 }

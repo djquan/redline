@@ -2,14 +2,78 @@ import * as THREE from 'three';
 import { release } from './assets';
 import { closeup, printedFace } from './closeup';
 import { sneaker } from './last-car';
-import { closeUp, e, frame, turn, type Performer } from './performance';
+import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
+import { stride } from './recess';
+import { pocketProof } from './proof';
 import { looseFind } from './worn';
 import { swatch } from './wardrobe';
 
+/** The same left toe and three bars Grukka found at the lift. */
+export function followPrints(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'chalk-trail' | 'chalk-toes' | 'chalk-tracker') {
+  const mila = shot === 'chalk-trail' ? undefined : cast.get('extra-mila')?.actor;
+  const guide = shot === 'chalk-tracker' ? cast.get('grukka')?.actor : undefined;
+  const step = stride(4);
+  const x = step.x * 2, z = step.z * 2;
+  const stand = mila?.takeMark(x + 1.41, z - 1.24, 0.08, { 'head.quaternion': e(-0.1, -0.18) });
+  const lift = mila && turn(mila, 'upperlegl', e(3.08), e(2.22, 0, -0.17));
+  const reset = guide?.takeMark(x - 0.92, z - 1.06, 0.99, {
+    'head.quaternion': e(-0.16), 'spine.quaternion': e(0.22),
+  });
+  const point = guide && reachWith(guide, 'l', new THREE.Vector3(-0.62, 0.04, 0.1));
+  const target = new THREE.Vector3();
+  const actors = [...(mila ? [mila] : []), ...(guide ? [guide] : [])];
+  at.set(x + 0.27, mila ? 0.51 : 0.05, z - 0.23);
+  let elapsed = 0;
+  return closeUp(cast, actors, {
+    nameSide: 'above', framing: frame(mila ? 5.62 : 7.56, mila ? 4.47 : 3.88),
+    tick(dt, still) {
+      elapsed += dt;
+      const t = still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.1, 0.62);
+      if (!guide) lift?.(t);
+      point?.(target.set(x - 0.13 + 1.08 * t, 0.1, z - 0.29 + 0.52 * t));
+    },
+    dispose() { stand?.(); reset?.(); },
+  });
+}
+
+export function lastVerse(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const bard = cast.get('fizzwick')?.actor, singer = cast.get('extra-sylvie')?.actor;
+  if (!bard || !singer) return;
+  const left = singer.takeMark(19.72, 18.28, 1.64, { 'head.quaternion': e(0.13, 0.13, -0.11) });
+  const right = bard.takeMark(21.14, 16.86, 0.04, { 'head.quaternion': e(-0.41, -0.23, 0.12) });
+  const beat = turn(bard, 'upperarmr', e(2.73, 0, 0.4), e(1.29, 0, 0.96));
+  const laugh = turn(singer, 'head', e(0.13, 0.13, -0.11), e(-0.38, 0.13, -0.22));
+  let elapsed = 0;
+  at.set(20.43, 1.11, 17.57);
+  return closeUp(cast, [singer, bard], {
+    nameSide: 'above', framing: frame(4.61, 3.77),
+    tick(dt, still) {
+      elapsed += dt;
+      beat(still ? 1 : 0.5 - 0.5 * Math.cos(11 * Math.min(elapsed, Math.PI * 5 / 11)));
+      laugh(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.67, 1.31));
+    },
+    dispose() { left(); right(); },
+  });
+}
+
+export function lastStop(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const girl = cast.get('extra-driver')?.actor;
+  if (!girl) return;
+  const restore = girl.takeMark(24.43, 17.83, 1.38, { 'head.quaternion': e(-0.09, 0.08) });
+  const show = turn(girl, 'upperarml', e(2.92, 0, -0.27), e(2, 0, -0.47));
+  let elapsed = 0;
+  at.set(26.09, 0.46, 17.09);
+  return closeUp(cast, [girl], {
+    nameSide: 'above', framing: frame(6.84, 4.98),
+    tick(dt, still) { elapsed += dt; show(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0, 0.44)); },
+    dispose: restore,
+  });
+}
+
 export function inkAndShoe(child: Performer['actor']) {
-  const shoe = sneaker('nico-left', '#cd5328');
+  const shoe = sneaker('nico-right', '#cd5328');
   shoe.rotation.x = -2.374;
-  child.root.getObjectByName('footl')!.add(shoe);
+  child.root.getObjectByName('footr')!.add(shoe);
   const stain = swatch('printers-ink');
   stain.oval('#261c3e', 0.139, 0.2, 0.148, 0, 0.13, 0);
   stain.oval('#392446', 0.095, 0.09, 0.083, -0.068, 0, 0.049);
@@ -20,21 +84,60 @@ export function inkAndShoe(child: Performer['actor']) {
   };
 }
 
+/** The bare left foot made the white prints. He gets the right shoe
+ * back before taking the party through the loading bay. */
+export function catchShoe(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const boy = cast.get('extra-nico')?.actor;
+  if (!boy) return;
+  const stand = boy.takeMark(27.72, 3.23, 0.43, {
+    'head.quaternion': e(0.22), 'spine.quaternion': e(0.39),
+    'upperlegr.quaternion': e(1.67, 0, 0.23), 'lowerlegr.quaternion': e(1.04),
+  });
+  const clean = inkAndShoe(boy);
+  const foot = boy.root.getObjectByName('nico-right')!;
+  const tug = reachWith(boy, 'r', new THREE.Vector3(-1, -0.16, 0.37));
+  const balance = turn(boy, 'upperarml', e(2.24, 0, -0.81), e(1.89, 0, -1.35));
+  const hand = new THREE.Vector3();
+  let elapsed = 0;
+  at.set(27.72, 0.89, 3.23);
+  return closeUp(cast, [boy], {
+    framing: frame(3.77, 3.07),
+    tick(dt, still) {
+      elapsed = still ? 1 : Math.min(1, elapsed + dt);
+      const hop = Math.abs(Math.sin(elapsed * Math.PI * 2)) * (1 - elapsed * 0.51);
+      boy.root.position.y = hop * 0.18;
+      balance(hop);
+      tug(foot.localToWorld(hand.set(0, 0.17 + hop * 0.16, 0.14)));
+    },
+    dispose() { stand(); clean(); },
+  });
+}
+
 /** Carry the three figures from the gap to the far side of the fence. */
-export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'chalk-pair' | 'chalk-song' | 'chalk-gap' | 'ink-warning') {
-  const bay = shot === 'ink-warning', nico = bay || shot === 'chalk-gap', singing = shot === 'chalk-song';
+export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D,
+  shot: 'chalk-pair' | 'chalk-song' | 'chalk-gap' | 'chalk-front' | 'chalk-back' | 'ink-warning') {
+  const reading = shot === 'chalk-front' || shot === 'chalk-back';
+  const bay = shot === 'ink-warning', nico = bay || reading || shot === 'chalk-gap', singing = shot === 'chalk-song';
   const child = cast.get(nico ? 'extra-nico' : 'extra-mila')?.actor;
   const girl = cast.get('extra-driver')?.actor;
   const mother = shot === 'chalk-pair' ? undefined : cast.get('extra-sylvie')?.actor;
   if (!child || !girl) return;
-  const [x, z] = bay ? [12.3, 14.89] : nico ? [26.4, 5.3] : [21, 17];
+  const [x, z] = bay ? [12.3, 14.89] : nico ? [26.48, 4.56] : [21, 17];
   const gap = mother ? 1.28 : 0.67;
-  const left = mother?.takeMark(x - gap, z + gap, 1.54, { 'head.quaternion': e(-0.17, 0.025) });
-  const middle = girl.takeMark(x + (mother ? 0.31 : -gap), z + (mother ? 0.31 : gap), 1.35, {
-    'head.quaternion': e(-0.38, 0.07),
+  const left = mother?.takeMark(x - gap, z + gap, reading ? 1.31 : 1.54, { 'head.quaternion': e(reading ? 0.19 : -0.17, 0.025) });
+  const middle = girl.takeMark(x + (mother ? 0.31 : -gap), z + (mother ? 0.31 : gap), reading ? -0.48 : 1.35, {
+    'head.quaternion': reading ? e(-0.12, -0.19) : e(-0.38, 0.07),
   });
   const right = child.takeMark(x + gap, z - gap, 0.21, { 'head.quaternion': e(-0.3, -0.09) });
   const removeInk = nico ? inkAndShoe(child) : undefined;
+  const paper = reading && mother ? pocketProof(shot === 'chalk-back') : undefined;
+  const hand = new THREE.Vector3();
+  const hold = mother && paper && reachWith(mother, 'r', new THREE.Vector3(-0.36, -1, 0.87));
+  if (paper) {
+    paper.position.set(x - 0.41, 1.14, z + 1.46);
+    paper.rotation.set(-0.91, 0.98, 0.08, 'YXZ');
+    set.add(paper);
+  }
   const glance = turn(girl, 'head', e(-0.38, 0.07), e(-0.57, -1.21));
   const reply = turn(child, 'head', e(-0.3, -0.09), e(-0.51, -0.37));
   at.set(x + (bay ? 0.57 : 0), mother ? 1.07 : 0.88, z);
@@ -42,12 +145,14 @@ export function schoolyard(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
   return closeUp(cast, mother ? [mother, girl, child] : [girl, child], {
     nameSide: 'above', framing: bay ? frame(7.4, 4.5) : frame(mother ? 6.2 : 4, mother ? 3.9 : 3.25),
     tick(dt, still) {
+      if (paper && hold) hold(paper.localToWorld(hand.set(-0.46, -0.19, 0)));
       if (!singing) return;
       elapsed += dt;
       glance(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.13, 0.5));
       reply(still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.34, 0.79));
     },
     dispose() {
+      if (paper) { paper.removeFromParent(); release(paper); }
       removeInk?.();
       left?.(); middle(); right();
     },

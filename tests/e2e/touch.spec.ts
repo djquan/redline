@@ -16754,10 +16754,23 @@ test('play the chalk railway, miss, recover and finish both schoolyard favors on
     w.flag('carry-fizzwick');
     w.flag('carry-grukka');
   }), 39, { reduceMotion: true });
+  const inYard = (ids: string[]) => page.evaluate(ids => {
+    const { stage } = window.redline;
+    const visible = [...stage.units].filter(([, c]) => c.actor.root.visible);
+    return visible.length === ids.length && visible.every(([id, { actor }]) => {
+      const p = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+      return ids.includes(id) && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  }, ids);
   await reach(page, '.marker:has-text("Follow the white prints")');
   await expect(page.locator('.dialogue')).toContainText('Bare footprints');
+  await expect.poll(() => inYard([])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("bare feet") .next');
+  await expect.poll(() => inYard(['extra-mila'])).toBe(true);
   await advanceTo(page, '.dialogue:has-text("one lace") .next');
   await expect.poll(() => readableInsert(page, 'backwards-type')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("right foot") .next');
+  await expect.poll(() => inYard(['extra-mila', 'grukka'])).toBe(true);
   await advanceTo(page, '.dialogue:has-text("READ THE BACK") .next');
   await expect.poll(() => readableInsert(page, 'clay-impression')).toBe(true);
   expect(await readableInsert(page, 'backwards-type')).toBe(false);
@@ -16767,6 +16780,8 @@ test('play the chalk railway, miss, recover and finish both schoolyard favors on
   expect(await readableInsert(page, 'clay-impression')).toBe(false);
   await advanceTo(page, '.dialogue:has-text("Thirty bits") .next');
   await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'mila'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("second cheek") .next');
+  await expect.poll(() => inYard(['extra-sylvie', 'fizzwick'])).toBe(true);
   await reach(page, '.marker:has-text("Play for a pin")');
   await reach(page, '.marker:has-text("Star")');
   await expect(page.locator('.dialogue')).toContainText('sock');
@@ -16788,19 +16803,27 @@ test('play the chalk railway, miss, recover and finish both schoolyard favors on
   await reach(page, '[data-choice=grukka]');
   expect(await tramVisible(page)).toBe(false);
   expect(await lit('key')).toBe(true);
+  await expect.poll(() => inYard(['extra-driver'])).toBe(true);
+  expect(await lit('star')).toBe(false);
   await reach(page, '.marker:has-text("Look over the fence")');
+  await expect.poll(() => inYard(['extra-nico'])).toBe(true);
   await advanceTo(page, '[data-choice=heel]');
   await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'nico'])).toBe(true);
   await expect.poll(() => page.evaluate(() => {
     const boy = window.redline.stage.units.get('extra-nico')!.actor.root;
-    return boy.getObjectByName('nico-left')?.parent?.name === 'footl' && boy.getObjectByName('printers-ink')?.parent?.name === 'lowerarmr';
+    return boy.getObjectByName('nico-right')?.parent?.name === 'footr' && boy.getObjectByName('printers-ink')?.parent?.name === 'lowerarmr';
   })).toBe(true);
   await page.locator('[data-choice=heel]').tap();
   await page.setViewportSize({ width: 352, height: 674 });
   await reach(page, '.dialogue:has-text("own writing") .next');
   await expect.poll(() => readableInsert(page, 'proof-front')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("my daughter") .next');
+  await expect.poll(() => readableInsert(page, 'held-proof')).toBe(true);
   await reach(page, '.dialogue:has-text("Turn it over") .next');
   await expect.poll(() => readableInsert(page, 'proof-back')).toBe(true);
+  expect(await readableInsert(page, 'held-proof')).toBe(false);
+  await advanceTo(page, '.dialogue:has-text("Dad’s knee") .next');
+  await expect.poll(() => readableInsert(page, 'held-proof')).toBe(true);
   await reach(page, '.dialogue:has-text("in a sack") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('beyond-fence');
   const t = (await saved(page)).tale;
