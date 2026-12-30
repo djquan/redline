@@ -21523,13 +21523,13 @@ test('the whole party returns from the far phone to the west brake before combat
 });
 
 for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot ? 'three bells and a little drummer' : 'one bell and spare change'), async ({ page }) => {
-  await page.setViewportSize(hot ? { width: 360, height: 713 } : { width: 695, height: 344 });
+  await page.setViewportSize(hot ? { width: 344, height: 567 } : { width: 695, height: 344 });
   await openStory(page, 'shift-1', tale(['grukka', 'maren'], w => {
     w.end('open');
     w.tale.level = 6;
     if (!hot) w.openChest({ id: 'bandstand', source: 'Battle' });
     w.flag('green-bench-gone');
-  }), 7, { reduceMotion: !hot });
+  }), 7, { reduceMotion: !hot, largeText: hot });
   await reach(page, '[data-choice=roofs]');
   const view = () => page.evaluate(() => {
     const { stage } = window.redline;
@@ -21552,6 +21552,17 @@ for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot
   await expect.poll(view).toMatchObject({ bean: true, bell: true, bench: true });
   await reach(page, '[data-choice=more-roof]');
   await reach(page, '.marker:has-text("Try the far phone")');
+  const holding = (id: string, prop: string, off = false) => page.evaluate(({ id, prop, off }) => {
+    const { stage } = window.redline;
+    const actor = stage.units.get(id)!.actor, hand = actor.grip(off ? 'off' : 'main')!;
+    const model = stage.world.getObjectByName(prop) ?? actor.root.getObjectByName(prop);
+    if (!actor.root.visible || !model?.visible) return Infinity;
+    const point = model.getWorldPosition(model.position.clone());
+    const p = stage.project(point.clone());
+    if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return Infinity;
+    return point.distanceTo(hand.getWorldPosition(hand.position.clone()));
+  }, { id, prop, off });
+  await expect.poll(() => holding('you', 'blue-receiver')).toBeLessThan(0.15);
   await reach(page, '.dialogue:has-text("both ends") .next');
   await expect(page.locator('.dialogue')).toContainText('three');
   await expect.poll(view).toMatchObject({ pan: true });
@@ -21566,8 +21577,17 @@ for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText(hot ? 'drummer' : 'silver');
   await expect.poll(view).toMatchObject({ basket: true, drum: hot });
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline, basket = stage.world.getObjectByName('lunch-basket')!;
+    return ([[0.5, 0.04, 0.5], [0.46, 2.29, -0.09]] as const).every(([x, y, z]) => {
+      const p = stage.project(basket.localToWorld(basket.position.clone().set(x, y, z)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
   await reach(page, '[data-choice=splice]');
-  await reach(page, '.dialogue:has-text("winding motion") .next');
+  await advanceTo(page, '.dialogue:has-text("winding motion") .next');
+  await expect.poll(() => holding('extra-brakeman', 'brake-wheel')).toBeLessThan(0.66);
+  await page.locator('.dialogue .next').tap();
   await expect.poll(view).toMatchObject({ car: 34, driver: [34.52, 0.82, 17] });
   await expect.poll(() => page.evaluate(() => {
     const { stage } = window.redline;
@@ -21576,6 +21596,10 @@ for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot
     const front = (root: typeof cook) => root.getObjectByName('actor-body')!.getWorldDirection(root.position.clone());
     return front(driver).dot(toward) > 0.98 && front(cook).dot(toward) < -0.98;
   })).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('spoon');
+  await expect.poll(() => holding('extra-sanjay', 'sanjays-spoon', true)).toBeLessThan(0.1);
+  await expect.poll(view).toMatchObject({ pan: true });
   await reach(page, '.dialogue:has-text("One more shift") .next');
   await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
   const band = (await saved(page)).tale.pack!.filter(f => f.id === 'bandstand');

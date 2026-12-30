@@ -3,7 +3,7 @@ import { closeUp, e, frame, turn, type Performer, type Performance } from './per
 import { mat } from './solids';
 
 const { smoothstep } = THREE.MathUtils;
-type Call = 'porter-call' | 'market-plug' | 'market-call' | 'market-father' | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
+type Call = 'roof-call' | 'porter-call' | 'market-plug' | 'market-call' | 'market-father' | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
 
 /** One flexible lead, including the loop of slack when the receiver is back on the hook. */
 export class PhoneCord extends THREE.InstancedMesh {
@@ -74,14 +74,15 @@ export function atPhone(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string,
   const echo = shot === 'left-at-the-phone';
   const father = shot === 'market-father', privateCall = father || shot === 'porter-call';
   const market = shot === 'market-call' || shot === 'market-plug';
-  const clerk = cast.get(market ? hero : father ? 'extra-apples' : privateCall ? 'extra-em' : echo ? 'extra-reflection' : 'extra-arthur')?.actor;
+  const playerCall = market || shot === 'roof-call';
+  const clerk = cast.get(playerCall ? hero : father ? 'extra-apples' : privateCall ? 'extra-em' : echo ? 'extra-reflection' : 'extra-arthur')?.actor;
   const em = market ? cast.get('extra-em')?.actor : undefined;
   const phone = set.getObjectByName('payphone');
   const receiver = phone?.getObjectByName('blue-receiver'), cord = phone?.getObjectByName('phone-cord');
   const watch = phone?.getObjectByName('whitlocks-minute');
   const hand = clerk?.grip('main');
   if (!clerk || !phone || !receiver || !(cord instanceof PhoneCord) || !hand || !watch) return;
-  watch.visible = !echo && !market && !privateCall;
+  watch.visible = !echo && !playerCall && !privateCall;
   const home = receiver.position.clone(), rest = receiver.quaternion.clone();
   const booth = phone.getWorldPosition(new THREE.Vector3());
   const returnEm = em?.takeMark(booth.x - 2.63, booth.z + 1.26, 1.66, {
@@ -117,7 +118,7 @@ export function atPhone(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string,
       const replace = shot === 'hang-up' || (shot === 'dial-home' && second);
       const lift = replace ? (still ? 0 : 1 - smoothstep(time, 0, 0.52))
         : shot === 'market-plug' && !still ? smoothstep(time, 0.26, 0.78)
-        : (shot === 'pick-up' || echo) && !still ? smoothstep(time, 0.06, 0.55) : 1;
+        : (shot === 'pick-up' || shot === 'roof-call' || echo) && !still ? smoothstep(time, 0.06, 0.55) : 1;
       const laugh = !still && (father || (shot === 'nine-seconds' && second)) ? Math.sin(time * 16) * Math.exp(-time) : 0;
       const nod = !still && shot === 'yes-love' ? Math.sin(Math.min(Math.PI, time * 4)) : 0;
       arm(lift); elbow(lift); listen(lift + laugh * 0.42 - nod * 0.71);

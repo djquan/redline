@@ -28,12 +28,13 @@ async function lunch(d: Director, w: World) {
   await d.showObject(hot ? 'roof-hot' : 'roof-mild', true);
   await d.look({ x: 7.19, y: 9.77 }, 0.39);
   await d.showObject(spare ? 'roof-change' : 'roof-bandstand', true);
+  await d.look({ x: 8.2, y: 10.9 }, 0.39, { acting: 'lunch-hoist' });
   if (spare) {
     w.earn(16);
     await d.say(null, 'A basket of hot flatbreads comes up, with sixteen silver on top of the pickle tin. The note says, “For the crew. You’ve missed your break.”');
   } else {
     w.openChest({ id: 'bandstand', stamp: hot ? 'cargo' : 'aid', source: 'The High Road', scene: 'roofs' });
-    await d.say(null, 'The basket comes up full of hot flatbreads. A little drummer in silver boots is marching on the lid of the pickle tin.');
+    await d.say(null, 'Hot flatbreads. A pickle tin. A tiny drummer in silver boots marches on the lid.');
     await d.say(cooking, 'Take him along. Somebody left him on my counter. When he gets going he walks everything else off it.');
   }
   await d.say(KAVI, hot ? 'You rang three times? Put your bread down. Use the napkin to pick it up. No, fold it again.'
@@ -60,7 +61,7 @@ async function inspect(d: Director, w: World) {
       if (!w.has('far-phone')) await d.say(null, 'A little brass bell on a string. On the handle someone has written, FOR SERVICE CALL THE MARKET.');
     } else if (study === 'wire') {
       w.flag('far-phone');
-      await d.look({ x: 19, y: 2.12 }, 0.46);
+      await d.look({ x: 19, y: 2.12 }, 0.46, { acting: 'roof-call' });
       await d.say(null, 'You ring the market. A man answers over the sizzle of onions.');
       await d.say(cooking, 'Testing again? Take the brake off both ends this time. I can see the catch from here.');
       await d.say(cooking, 'If you’re working through lunch, ring the bell by the beans. Once for mild, three for hot.');
@@ -98,7 +99,7 @@ export async function roofs(d: Director, w: World) {
   await d.look({ x: 10.3, y: 6.4 }, 1.4);
   await d.say(null, 'Above the market, the rails narrow to a bright line against the sky. Far below, a man is frying onions.');
   await d.look(driver.at, 0.66);
-  await d.say({ ...KAVI, addressParty: true }, 'I don’t look down. Sometimes I have to shut my eyes to tie my shoes.');
+  await d.say({ ...KAVI, addressParty: true }, 'Between you and me, I tie my shoes downstairs. I can see the street through the planks.');
   await d.look(driver.at, 1.02);
   await d.say(KAVI, 'That trolley’s loaded with iron. Weighs as much as a full car. Get it across and we can bring the train over these roofs.');
   const test = await inspect(d, w);
@@ -135,7 +136,7 @@ export async function roofs(d: Director, w: World) {
     await d.look({ x: 13.5, y: 8 }, 1.17);
     await d.showObject('roof-crossed', true, true);
   }
-  await d.look({ x: RAIL_END + 0.9, y: 7.7 }, 0.58);
+  await d.look({ x: RAIL_END + 0.9, y: 7.7 }, 0.58, { acting: 'winding-brake' });
   await d.say(null, 'The trolley comes to rest on the far roof. Kavi is still making the little winding motion with his hand.');
   if (w.has('brake-crew')) {
     await d.say(KAVI, 'Hold out your hands. See that line of green paint? You’re qualified now. If the train comes this way I’ll put you on the brakes.');
@@ -147,9 +148,9 @@ export async function roofs(d: Director, w: World) {
     w.did('The high road will carry half a load. Some passengers will need to walk.');
   } else {
     w.flag('high-rail');
-    await d.say({ ...KAVI, to: SANJAY }, 'Go on. Look down. I’m doing it. There, the fellow with the big pan. That’s my brother.');
-    await d.look(atStove.at, 0.49);
-    await d.say({ ...SANJAY, to: KAVI }, w.has('far-phone') ? 'He’s looking! First time in nine years he’s seen me at work.' : 'Kav! Down here! I saved you a seat.');
+    await d.say({ ...KAVI, to: SANJAY }, 'I can see the onions. Look at that. I can see each one. Sanjay! That’s my brother down there.');
+    await d.look(atStove.at, 0.49, { acting: 'sanjay-wave' });
+    await d.say({ ...SANJAY, to: KAVI }, w.has('far-phone') ? 'Kav! Nine years I’ve been waving this spoon at you. You finally looked down!' : 'Kav! I saved you a seat. Come round the back. You know where I keep the key.');
     w.did('Kavi proved a full train can cross above the houses.');
   }
 }
