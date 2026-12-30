@@ -270,9 +270,9 @@ export function homecoming(beat: Homecoming, at: THREE.Vector3, cast: Cast, set:
   const hold = reachWith(child, 'r', new THREE.Vector3(0.8, -0.5, 1));
   const point = new THREE.Vector3();
   let t = 0, openEyes: (() => void) | undefined, wake: (() => void) | undefined;
-  at.set(14.09, last ? 1.14 : 0.86, 7.08);
+  at.set(14.09, last ? 0.9 : 0.86, 7.08);
   return closeUp(cast, [mother, child], {
-    nameSide: 'above', framing: apart ? frame(4.4, 3.47) : last ? frame(2.92, 2.39) : frame(3.53, 2.94),
+    nameSide: 'above', framing: apart ? frame(4.4, 3.47) : last ? frame(3.12, 2.78) : frame(3.53, 2.94),
     tick(dt, still) {
       t = still ? 2 : t + dt;
       const run = apart ? 0 : beat === 'catch' ? smoothstep(t, 0, 0.51) : 1;

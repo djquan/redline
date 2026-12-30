@@ -3,6 +3,7 @@ import { askToPlay, noseFlick, numberFour } from './bell-friend';
 import { hourTogether } from './an-hour';
 import { firstArrival, handshake, scratchEars, windowAnswer } from './night-porter';
 import { looseWire } from './glass-cord';
+import { callAnchovy, foundAda, lowerChair } from './street-arrival';
 import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
 import { betweenFloors, passErrand } from './between-floors';
@@ -636,6 +637,9 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'keyhole': case 'thirteen': return windHour(at, set, shot === 'thirteen');
     case 'peel': case 'salt-please': return wrongSupper(at, set, cast, shot === 'peel');
     case 'twelfth-bowl': return lastBowl(at, cast, set);
+    case 'ada-calls': return callAnchovy(at, cast, set);
+    case 'nurse-chair': return lowerChair(at, cast, set);
+    case 'excuse-me': case 'ada-found': return foundAda(at, cast, shot === 'ada-found');
     case 'measure-ada': return measureAda(at, set, cast);
     case 'empty-setting': return emptySetting(at, set);
     case 'joes-fork': case 'still-hot': return firstBite(at, cast, set, shot === 'still-hot');

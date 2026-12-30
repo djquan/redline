@@ -16028,7 +16028,33 @@ test('bring Ada home, open the trunk and give a companion the doorstop on a narr
   await expect(page.locator('.dialogue')).toContainText('Six houses');
   await advanceTo(page, '.dialogue:has-text("Anchovy!") .next');
   await expect.poll(() => adaAndAnchovy(page)).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const cat = stage.world.getObjectByName('anchovy')!;
+    const ada = stage.units.get('extra-ada')!.actor;
+    return cat.getWorldPosition(cat.position.clone()).distanceTo(ada.root.position) < 2;
+  })).toBe(true);
   await pick('tenants');
+  await expect(page.locator('.dialogue')).toContainText('chair on a rope');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const chair = stage.world.getObjectByName('lowered-chair')!;
+    const nurse = stage.units.get('extra-nurse')!.actor;
+    const hand = nurse.grip('off')!.getWorldPosition(chair.position.clone());
+    const seat = chair.getWorldPosition(chair.position.clone());
+    const p = stage.project(seat.clone());
+    return hand.distanceTo(seat) < 0.8 && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("I’m her kid") .next');
+  await expectCastInView(page, ['extra-alba', 'extra-ada']);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => readableInsert(page, 'ada-photograph')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'ada-photograph')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("looking for you") .next');
+  await expectCastInView(page, ['extra-alba', 'extra-ada']);
+  expect(await readableInsert(page, 'ada-photograph')).toBe(false);
   await pick('line');
   await reach(page, '.dialogue:has-text("just got that floor back") .next');
   await expect(page.locator('.dialogue')).toContainText('Ada gets one shoe off');

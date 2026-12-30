@@ -1275,6 +1275,7 @@ export class Stage {
     if (typeof shot === 'object' && 'rig' in shot) return this.bounceLight(act, new THREE.Vector3(1.5, 2.6, 2.5));
     if (typeof shot === 'object' && 'pulling' in shot) return this.bounceLight(act, new THREE.Vector3(0.45, 3.15, 0.4));
     if (typeof shot === 'object' && ('homecoming' in shot || 'bells' in shot)) return this.bounceLight(act, new THREE.Vector3(1.37, 1.99, 2.48));
+    if (shot === 'excuse-me' || shot === 'ada-found' || shot === 'nurse-chair') return this.bounceLight(act, new THREE.Vector3(1.64, 1.7, 2.25));
     if (shot === 'matching-hands' || shot === 'bag-luz' || shot === 'bag-sylvie' || shot === 'cat-shoes' || shot === 'joes-fork' || shot === 'still-hot') return this.bounceLight(act, new THREE.Vector3(1.7, 1.4, 2.25));
     if (shot === 'loose-wire' || shot === 'market-call' || shot === 'market-plug' || shot === 'market-father') return this.bounceLight(act, new THREE.Vector3(1.74, 1.81, 2.1));
     if (shot === 'show-of-hands') return this.bounceLight(act, new THREE.Vector3(-1.4, 2.3, 1.94));

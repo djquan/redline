@@ -34,14 +34,14 @@ export const BLUE_DOOR: Chapter = {
     const rig = { id: 'extra-jaw', look: MONSTER_LOOKS.excavator!, at: { x: 13, y: 5 }, facing: { x: 12, y: 9 } };
     await d.crowd([...crowd, rig]);
     await d.look({ x: 10.6, y: 0.3 }, 0.79);
-    await d.say(null, 'Six houses left on Plover Street. The seventh is a hole in the road.');
+    await d.say(null, 'Six houses left on Plover Street. Someone’s packed everything down to the doormats. Number Six still has its bunting up.');
     const stoop = { x: 10, y: 0.9 };
-    await d.look(stoop, 0.62, { line: 1, at: stoop, wide: 0.62 });
+    await d.look(stoop, 0.62, { acting: 'ada-calls' });
     await d.say(ADA, 'Anchovy! You rotten old thing. See the cat on the step? That’s my house.');
-    await d.say({ ...ALBA, to: ADA }, 'Stay behind the yellow line, please. I’ve already had to fish your cat out twice.');
-    if (w.has('green-radio')) await d.say(null, 'The voice from the car radio. The woman who ordered the trucks.');
-    await d.say(ALBA, 'Alba Vidal, Transit Authority. I’m trying to get these people out. There’s a train coming up through the street.');
-    const question = await d.choose(ALBA, 'Do you need a moving truck? I’ve got one left.', [
+    await d.say({ ...ALBA, to: ADA }, 'Behind the yellow line, love. I’ve fished that cat out of the hole twice today.');
+    if (w.has('green-radio')) await d.say(null, 'You know that voice from the car radio. “Send the trucks down to Plover.” This is her street too.');
+    await d.say(ALBA, 'Alba Vidal, Transit Authority. I need everybody out. We’ve got a train coming up through the street.');
+    const question = await d.choose(ALBA, 'Need a truck? I’ve got one left.', [
       { id: 'through', text: 'A train coming up through the street?' },
       { id: 'where', text: 'Where are you taking the tenants?' },
       ...only(w.has('plover-knock'), { id: 'tenants', text: 'Sylvie Bell asked me to call the tenants together.', why: 'Three knocks under the door' }),
@@ -53,7 +53,8 @@ export const BLUE_DOOR: Chapter = {
     } else {
       if (question.id === 'tenants') {
         w.flag('neighbors-called');
-        await d.say(null, 'One whistle from the woman in blue and every upstairs window opens. Someone lowers a chair on a rope.');
+        await d.look({ x: 5, y: 1 }, 0.48, { acting: 'nurse-chair' });
+        await d.say(null, 'The night nurse whistles through her teeth. Upstairs windows fly open. Someone sends down a chair on a rope.');
       } else if (question.id === 'where') {
         w.flag('knows-shelter');
         await d.say(ALBA, 'Union Market. I have a cot there myself. Bring a pillow if you can. We ran through those on Wednesday.');
@@ -61,12 +62,13 @@ export const BLUE_DOOR: Chapter = {
         await d.say(ALBA, 'Yes. Vertically. A week ago I could stand up straight in the tunnel. Now I have to crawl.');
       }
       await d.say(ALBA, 'Mrs Bell won’t go. Says her kid won’t know where to find her.');
-      await d.say({ ...ADA, to: ALBA }, 'Excuse me.');
-      await d.say(null, 'Alba looks at Ada. Then at the photograph clipped to the top of her list.');
-      await d.say({ ...ALBA, to: ADA }, 'Oh, thank God. I’ve had four crews out looking for you.');
+      await d.say({ ...ADA, to: ALBA, acting: 'excuse-me' }, 'Excuse me. I’m her kid.');
+      await d.look(stoop, 0.51, { photograph: [ADA.look], location: 'ada' });
+      await d.say(null, 'Alba looks at Ada. Then at the school photograph clipped to her list. Then back at Ada.');
+      await d.say({ ...ALBA, to: ADA, acting: 'ada-found' }, 'Oh, thank God. I’ve had four crews out looking for you.');
       await d.look(rig.at, 0.63, { acting: { rig: 'bite' } });
       await d.say(null, 'The shovel catches a kitchen beam. Six houses jump. Red clay squeezes out of the hinge.');
-      const job = await d.choose({ ...ALBA, acting: { rig: 'blocked' } }, 'The machine’s already got the foundations in its teeth. Help me stop it before you go in.', [
+      const job = await d.choose({ ...ALBA, acting: { rig: 'blocked' } }, 'It’s got the foundations in its teeth. Help me get them free.', [
         ...only(w.has('hem-water'), { id: 'wash-jaw', text: 'Aim the hydrant hose at the hinge. Knock twice on the pipe.', why: 'Sylvie’s signal · save the truck' }),
         ...only(w.has('neighbors-called'), { id: 'line', text: 'Pass the emergency cable up through the windows. Pull together.' }),
         ...only(w.has('half-plan'), { id: 'brace', text: 'Brace the kitchen wall where the red pencil marks it.', why: 'Plan from the Siding' }),
