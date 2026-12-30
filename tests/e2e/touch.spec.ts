@@ -16531,9 +16531,32 @@ test('the emergency brake leads to a passenger rescue, two visible Bells and lev
   await expect.poll(() => readableInsert(page, 'pocket-fares')).toBe(false);
   await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('ticket-punch')?.visible)).toBe(true);
   await reach(page, '[data-choice=pass-taps]');
-  await reach(page, '.dialogue:has-text("very fast, like a dancer") .next');
-  expect(await page.evaluate(() => ['extra-driver', 'extra-sylvie'].every(id =>
-    window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("very fast, like a dancer") .next');
+  const blocks = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const girl = stage.units.get('extra-driver')?.actor;
+    if (!girl?.root.visible || !stage.units.get('extra-sylvie')?.actor.root.visible) return 'missing';
+    const wood = stage.world.getObjectsByProperty('name', 'pedal-block');
+    if (wood.length !== 2) return 'absent';
+    const positions = wood.map(item => item.getWorldPosition(item.position.clone()));
+    if (!positions.every(pos => {
+      const p = stage.project(pos.clone());
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })) return 'covered';
+    if (positions.every(pos => pos.distanceTo(girl.grip('main')!.getWorldPosition(pos.clone())) < 0.46)) return 'carried';
+    return wood.every((block, i) => {
+      const shoe = block.parent?.getObjectByName('school-shoe');
+      return shoe && shoe.getWorldPosition(shoe.position.clone()).y > positions[i]!.y + 0.16;
+    }) ? 'worn' : 'loose';
+  });
+  await expect.poll(blocks).toBe('worn');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('for next year');
+  await expect.poll(blocks).toBe('worn');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(blocks).toBe('carried');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(blocks).toBe('absent');
   await reach(page, '[data-grow=you] [data-talent=early-service]');
   await page.locator('.growth .primary').tap();
   await expect.poll(async () => (await saved(page)).tale.level).toBe(8);
@@ -19631,8 +19654,30 @@ test('the blue records bring Clancy home and give Vera back her first dance', as
   await reach(page, '[data-choice=call-clancy]');
   await expect(page.locator('.dialogue')).toContainText('square dents');
   await expect.poll(() => readableInsert(page, 'works-whistle')).toBe(true);
-  await reach(page, '.dialogue:has-text("down the stairs") .next');
+  const stairs = await advanceTo(page, '.dialogue:has-text("down the stairs") .next');
+  const clancy = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const dog = stage.units.get('foe-0')?.actor.root, sylvie = stage.units.get('extra-sylvie')?.actor;
+    const mouth = dog?.getObjectByName('fetch-ticket')?.parent;
+    if (!mouth || !dog?.visible || !sylvie?.root.visible) return 'missing';
+    const grip = sylvie.grip('main')!;
+    const nose = mouth.localToWorld(mouth.position.clone().set(0, 0.13, 1.13));
+    const hand = grip.getWorldPosition(nose.clone());
+    if (nose.distanceTo(hand) > 0.45) return 'out of reach';
+    const lead = mouth.getObjectByName('clancy-lead');
+    for (const mark of [hand, nose, ...(lead ? [lead.localToWorld(nose.clone().set(0.55, -0.8, 0))] : [])]) {
+      const p = stage.project(mark);
+      if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return 'covered';
+    }
+    return lead?.visible ? 'lead' : 'greeting';
+  });
+  await expect.poll(clancy).toBe('greeting');
+  await stairs.tap();
   await expect(page.locator('.dialogue')).toContainText('lead in his mouth');
+  await expect.poll(clancy).toBe('lead');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(clancy).toBe('lead');
   await page.locator('.open-pack').tap();
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('[data-icon=blue-record]')).toContainText('Clancy knew the call');

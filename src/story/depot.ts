@@ -75,9 +75,10 @@ async function hounds(d: Director, w: World) {
       w.flag('clancy-home');
       w.flag('hound-friend');
       await d.look({ x: 13.7, y: 6.4 }, 0.83, { acting: { sleeve: 'whistle' } });
-      await d.say(null, 'The dog runs at you so hard you have to sit down. Its front paws make two square dents in your coat.');
-      await d.say(SYLVIE, 'Clancy? Oh, you great lump. I used to have to carry you down the stairs.');
-      await d.say(null, 'She whistles again. Clancy races the length of the tram, noses both lamps green and comes back with a lead in his mouth.');
+      await d.say(null, 'Two short whistles. You’re halfway through the long one when Clancy knocks you flat. Two square dents in your sleeve.');
+      await d.say({ ...SYLVIE, acting: 'clancy-home' }, 'Clancy? Oh, you great lump. You’d let me carry you down the stairs, then race me back to the top.');
+      await d.look({ x: 11, y: 4 }, 0.58, { acting: 'clancy-lead' });
+      await d.say(null, 'Sylvie gives him the whole whistle. Clancy races off, noses both lamps green and comes back with a lead in his mouth.');
       w.did('Clancy remembered the way home. He brought his own lead.');
     }
     if (choice.id === 'motor') await d.say(null, 'There’s a flash of light. The dog folds its feet under itself. Both signals go green.');
@@ -198,9 +199,11 @@ export const DEPOT: Chapter = {
     await d.say(null, 'A girl in a blue coat steps down from the cab. The wrench she’s carrying is nearly as long as her arm.');
     await d.say(BIRDIE, 'You made me miss my stop.');
     if (w.has('carry-brannoch')) {
+      await d.look({ x: 10, y: 4 }, 0.45, { acting: { pedalBlocks: 'stamp' } });
       await d.say(null, 'She’s been driving on tiptoe. You buckle Brannoch’s blocks over her shoes. She stamps each foot. Once, then very fast, like a dancer.');
-      await deliver(d, w, 'brannoch', 'Brannoch’s pedal blocks fit the school driver.', 'A little room to grow into. Best leave it.');
-      await d.say(BIRDIE, 'Can I keep these? There’s a window in the classroom I’d like to see out of.');
+      if (w.along('brannoch')) await d.look({ x: 10, y: 4 }, 0.45, { acting: { pedalBlocks: 'fit' } });
+      await deliver(d, w, 'brannoch', 'Brannoch’s pedal blocks fit the school driver.', 'A thumb’s width to spare at the toe. That bit’s for next year.');
+      await d.say({ ...BIRDIE, acting: { pedalBlocks: 'keep' } }, 'Can I keep these? There’s a window in the classroom I’d like to see out of.');
     }
     const pair = { x: 9.46, y: 3.33 };
     const together = () => d.look(pair, 0.34, { line: 1, at: pair, wide: 0.34 });

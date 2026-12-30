@@ -169,24 +169,27 @@ export function betweenFloors(at: THREE.Vector3, cast: ReadonlyMap<string, Perfo
   });
 }
 
+export function pedalBlock({ panel, oval, cord }: ReturnType<typeof swatch>, x: number) {
+  panel('#b27141', 0.31, 0.22, 0.5, x, 0.06, 0);
+  panel('#eab26e', 0.32, 0.06, 0.51, x, 0.19, 0);
+  for (const dx of [-0.09, 0.09]) oval('#ffd483', 0.029, 0.029, 0.018, x + dx, 0.08, 0.25);
+  panel('#914c31', 0.24, 0.018, 0.014, x, 0.005, 0.25, 0.07);
+  cord('#763625', 0.041, [[x - 0.14, 0.19, 0], [x, 0.39, 0], [x + 0.14, 0.19, 0]]);
+}
+
 export function passErrand(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D,
   id: ErrandItem, hero: Performer) {
   const friend = cast.get(id);
   if (!friend) return;
-  const { round, oval, panel, cord, finish } = swatch('errand-' + id);
+  const fabric = swatch('errand-' + id);
+  const { round, oval, panel, cord, finish } = fabric;
   switch (id) {
     case 'maren':
       cord('#f6dfb1', 0.045, [[0, 0.29, 0], [0, 0, 0], [-0.21, -0.36, 0], [0, -0.61, 0], [0.21, -0.36, 0], [0, -0.09, 0]]);
       round('#96392c', 0.076, 0.068, 0.13, 0, -0.12, 0);
       break;
     case 'brannoch':
-      for (const x of [-0.17, 0.17]) {
-        panel('#b27141', 0.31, 0.22, 0.5, x, 0.06, 0);
-        panel('#eab26e', 0.32, 0.06, 0.51, x, 0.19, 0);
-        for (const dx of [-0.09, 0.09]) oval('#ffd483', 0.029, 0.029, 0.018, x + dx, 0.08, 0.25);
-        panel('#914c31', 0.24, 0.018, 0.014, x, 0.005, 0.25, 0.07);
-        cord('#763625', 0.041, [[x - 0.14, 0.19, 0], [x, 0.39, 0], [x + 0.14, 0.19, 0]]);
-      }
+      for (const x of [-0.17, 0.17]) pedalBlock(fabric, x);
       break;
     case 'pip':
       panel('#312532', 0.09, 0.34, 0.09, 0, 0, 0);

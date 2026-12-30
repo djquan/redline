@@ -8,7 +8,7 @@ import { callAnchovy, foundAda, lowerChair, oneLastStep, schoolBell } from './st
 import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
 import { betweenFloors, listenIn, passErrand, readTrail } from './between-floors';
-import { punchTicket, matchingHands } from './depot';
+import { clancy, fitting, punchTicket, matchingHands } from './depot';
 import { meetAtLift, receiveBag } from './school-bag';
 import { takeCabKeys } from './street-brake';
 import { halfHouse } from './half-house';
@@ -423,6 +423,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('pedalBlocks' in shot) return fitting(at, cast, set, shot.pedalBlocks);
     if ('schoolBell' in shot) return schoolBell(at, cast, shot.schoolBell);
     if ('movingDay' in shot) return movingDay(at, cast, set, shot.movingDay);
     if ('atPool' in shot) {
@@ -477,6 +478,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'ray-arrives': case 'ray-pet': return numberFour(at, cast, shot === 'ray-arrives');
     case 'ray-bell': return askToPlay(at, cast, hero, set);
     case 'ray-flick': return noseFlick(at, cast);
+    case 'clancy-home': case 'clancy-lead': return clancy(at, cast, shot === 'clancy-lead');
     case 'hound-ticket': return punchTicket(at, cast, set);
     case 'supper-list': case 'round-window': return atTheList(at, cast, hero, set, shot === 'supper-list');
     case 'wait-for-bells': return waitForBells(at, cast, set);

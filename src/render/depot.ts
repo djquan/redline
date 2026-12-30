@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { release } from './assets';
+import { pedalBlock } from './between-floors';
 import { closeup, printedFace } from './closeup';
-import { closeUp, e, frame, reachWith, type Performer } from './performance';
+import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import type { Beast } from './beasts';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+import { swatch } from './wardrobe';
 
 const bogies = [-3.58, 3.58];
 const wheelCenters = bogies.flatMap(x => [x - 0.53, x + 0.53]);
@@ -221,6 +223,121 @@ export function punchTicket(at: THREE.Vector3, cast: ReadonlyMap<string, Perform
       ticket.position.copy(rest);
       ticket.visible = visible;
       reset();
+    },
+  });
+}
+
+function dogLead() {
+  const { cord, panel, finish } = swatch('clancy-lead');
+  const blue = '#2f89cb', brass = '#ffba3b';
+  cord(blue, 0.061, [[-0.46, -0.35, 0], [-0.47, -0.15, 0], [-0.41, 0, 0],
+    [0.39, 0, 0], [0.52, -0.13, 0.04], [0.55, -0.29, 0.04]]);
+  cord(blue, 0.053, [[0.55, -0.25, 0.04], [0.34, -0.56, 0.18], [0.55, -0.8, 0.06],
+    [0.76, -0.56, -0.04], [0.55, -0.25, 0.04]]);
+  panel(brass, 0.17, 0.1, 0.14, 0.55, -0.24, 0.04);
+  panel(brass, 0.14, 0.18, 0.14, -0.46, -0.36, 0);
+  cord(brass, 0.033, [[-0.46, -0.41, 0], [-0.59, -0.61, 0], [-0.47, -0.72, 0], [-0.37, -0.65, 0], [-0.46, -0.41, 0]]);
+  return finish();
+}
+
+export function clancy(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, returning: boolean) {
+  const sylvie = cast.get('extra-sylvie')?.actor, dog = cast.get('foe-0')?.actor;
+  const jaw = dog?.root.getObjectByName('fetch-ticket')?.parent, head = jaw?.parent;
+  if (!sylvie || !dog || !jaw || !head) return;
+  const legs = head.parent!.children.filter(part => part !== head && part.name === 'punch-joint');
+  const wait = sylvie.takeMark(21.01, 9.86, 1.38, { 'head.quaternion': e(-0.19, 0.16) });
+  const run = dog.takeMark(22.64, 8.31, -0.39, {});
+  const stroke = reachWith(sylvie, 'r', new THREE.Vector3(-0.1, -1, 0.79));
+  const lead = returning ? dogLead() : undefined;
+  if (lead) {
+    lead.position.set(0, -0.24, 1.07);
+    jaw.add(lead);
+  }
+  const nose = new THREE.Vector3(), hand = new THREE.Vector3();
+  const { smoothstep } = THREE.MathUtils;
+  at.set(22.04, 1.12, 9.13);
+  let time = 0;
+  return closeUp(cast, [sylvie, dog], {
+    framing: frame(5.22, 3.93), nameSide: 'above',
+    tick(dt, still) {
+      time = still ? 2 : Math.min(time + dt, 2);
+      const approach = 1 - smoothstep(time, 0, returning ? 0.81 : 0.48);
+      const stride = Math.min(1, approach * 6) * Math.sin(time * 19);
+      const jump = Math.sin(Math.PI * smoothstep(time, 0.06, 0.55)) * (returning ? 0 : 0.25);
+      dog.root.position.set(22.64 + approach * (returning ? 2.59 : 0.81), 0.067 * Math.abs(stride) + jump, 8.31 - approach * 0.81);
+      legs.forEach((leg, i) => { leg.rotation.x = (i === 1 || i === 2 ? 1 : -1) * stride * 0.7; });
+      const lift = smoothstep(time, 0.35, 0.85);
+      head.rotation.set(-0.26 * lift, -0.12 * lift, (returning ? 0.09 : -0.18) * lift);
+      if (lead) lead.rotation.z = -head.rotation.z + 0.18 * stride;
+      const pat = returning ? 0 : Math.sin(11 * time) * (1 - smoothstep(time, 1.42, 2)) * 0.09;
+      head.localToWorld(nose.set(0.13, 0.16 + pat, 1.09));
+      stroke(hand.set(21.42, 0.86, 9.84).lerp(nose, smoothstep(time, returning ? 0.57 : 0.12, returning ? 1.21 : 0.65)));
+    },
+    dispose() {
+      if (lead) { lead.removeFromParent(); release(lead); }
+      head.rotation.set(0, 0, 0);
+      wait(); run();
+    },
+  });
+}
+
+/** She tries the blocks on, shows the maker, then holds them up by the straps. */
+export function fitting(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D,
+  beat: 'stamp' | 'fit' | 'keep') {
+  const child = cast.get('extra-driver')?.actor, mother = cast.get('extra-sylvie')?.actor;
+  if (!child || !mother) return;
+  const smith = cast.get('brannoch')?.actor;
+  const carry = beat === 'keep';
+  const left = mother.takeMark(19.26, 9.44, 1.7, { 'head.quaternion': e(0.02, 0.15) });
+  const center = child.takeMark(20.94, 8.91, carry ? 0.16 : 0.6, {
+    'head.quaternion': e(carry ? -0.44 : -0.21, beat === 'fit' ? 0.76 : -0.07),
+  });
+  const right = smith?.takeMark(21.94, 6.96, -0.16, { 'head.quaternion': e(0.21, -0.24) });
+  const pair = (['l', 'r'] as const).map((side, i) => {
+    const wood = swatch('pedal-block');
+    pedalBlock(wood, 0);
+    const block = wood.finish();
+    if (carry) set.add(block);
+    else {
+      block.scale.setScalar(1.31);
+      block.rotation.x = -2.374;
+      block.position.set(0, -0.43, 0.1).applyEuler(block.rotation);
+      child.root.getObjectByName('foot' + side)!.add(block);
+    }
+    const s = i === 0 ? -1 : 1;
+    const thigh = turn(child, 'upperleg' + side, e(2.89, 0, 0.07 * s), e(1.46, 0, 0.12 * s));
+    const calf = turn(child, 'lowerleg' + side, e(0.27), e(1.72));
+    const arm = turn(child, 'upperarm' + side, e(2.55, 0, 0.51 * s), e(2.08, 0, 0.95 * s));
+    return { block, thigh, calf, arm };
+  });
+  const raise = reachWith(child, 'r', new THREE.Vector3(-1, -1, 0.4)), hand = new THREE.Vector3();
+  at.set(smith ? 20.54 : 20.06, 1.04, 8.69);
+  let elapsed = 0;
+  return closeUp(cast, smith ? [mother, child, smith] : [mother, child], {
+    framing: frame(smith ? 5.75 : 4.2, 3.84), nameSide: 'above',
+    tick(dt, still) {
+      elapsed = still ? 2 : Math.min(2, elapsed + dt);
+      if (carry) {
+        raise(hand.set(20.49, 0.79 + 0.54 * THREE.MathUtils.smoothstep(elapsed, 0.04, 0.67), 9.43));
+        child.grip('main')!.getWorldPosition(hand);
+        pair.forEach(({ block }, i) => {
+          const offset = i ? 0.123 : -0.123;
+          block.position.set(hand.x + offset, hand.y - 0.37, hand.z - offset);
+          block.rotation.y = Math.PI / 4;
+        });
+        return;
+      }
+      child.root.position.y = 0.27;
+      const steps = beat === 'fit' ? 0 : elapsed < 0.84 ? elapsed / 0.42 : Math.min(6, 2 + (elapsed - 0.84) / 0.18);
+      const phase = Math.sin(steps * Math.PI);
+      pair.forEach(({ thigh, calf, arm }, i) => {
+        const lift = Math.max(0, phase * (i ? -1 : 1));
+        thigh(lift); calf(lift); arm(beat === 'fit' ? 0 : 1 - lift);
+      });
+    },
+    dispose() {
+      for (const { block } of pair) { block.removeFromParent(); release(block); }
+      left(); center(); right?.();
     },
   });
 }

@@ -198,7 +198,15 @@ export class Actor {
       else if (f === 'lock-crown') head?.add(lockCrown());
       else if (f === 'cook-hat') head?.add(cookHat());
       else if (f === 'mail-cap') head?.add(mailCap(look.cloth));
-      else if (f === 'driver-jacket') chest?.add(driverJacket());
+      else if (f === 'driver-jacket') {
+        chest?.add(driverJacket());
+        // The pupils wear the full uniform, right down to the navy shoes.
+        if (look.features.includes('cap')) for (const foot of ['footr', 'footl']) {
+          const shoe = sneaker('school-shoe', '#263951');
+          shoe.rotation.x = -2.374;
+          bones.get(foot)?.add(shoe);
+        }
+      }
       else if (f === 'racing-pigeon') chest?.add(sixpence());
       else if (f === 'boxing-band') head?.add(boxingBand(look.hair, look.cloth));
       else if (f === 'kettle-apron' || f === 'market-apron') chest?.add(apron(f));
