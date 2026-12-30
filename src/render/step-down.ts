@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { StepBeat } from '../story/director';
 import { release } from './assets';
+import { inkAndShoe } from './chalk-railway';
 import { printedFace } from './closeup';
 import { littleSteps } from './eleven';
 import { closeUp, e, frame, reachWith, type Performer } from './performance';
@@ -49,15 +50,16 @@ function passHat(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat: 'pass
   const nico = cast.get('extra-nico')?.actor, may = cast.get('extra-flowers')?.actor;
   if (!nico || !may) return;
   const watch = beat === 'watch';
+  const clean = inkAndShoe(nico);
   const a = nico.takeMark(watch ? 23.13 : 17.24, watch ? 7.35 : 5.49, 0.11, { 'head.quaternion': e(watch ? -0.24 : 0.21, -0.32) });
   if (!watch) nico.root.position.y = 1.46;
-  const b = may.takeMark(watch ? 21.71 : 16.54, watch ? 8.64 : 7.06, watch ? 1.37 : 1.39, { 'head.quaternion': e(watch ? 0.12 : -0.31, 0.31) });
+  const b = may.takeMark(watch ? 21.71 : 15.91, watch ? 8.64 : 7.03, watch ? 1.37 : 1.28, { 'head.quaternion': e(watch ? 0.12 : -0.31, 0.31) });
   const cap = operatorCap({ ...nico.look, cloth: '#293459', accent: '#e6ae4c' });
   cap.scale.setScalar(watch ? 1 : 0.79);
   if (watch) may.root.getObjectByName('head')!.add(cap);
   else set.add(cap);
   const give = reachWith(nico, 'r', new THREE.Vector3(-1, -1, 0.4));
-  const take = reachWith(may, 'l', new THREE.Vector3(0.87, -0.56, 1));
+  const take = reachWith(may, 'l', new THREE.Vector3(0.87, -0.56, -1));
   const target = new THREE.Vector3();
   at.set(watch ? 22.46 : 16.78, watch ? 1.29 : 1.69, watch ? 8.01 : 6.47);
   let t = 0;
@@ -67,12 +69,12 @@ function passHat(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat: 'pass
       if (watch) return;
       t = still ? 2 : Math.min(2, t + dt);
       const pass = beat === 'hat' ? smoothstep(t, 0.06, 1.09) : 0;
-      cap.position.set(16.82 - 0.19 * pass, 1.26 - pass * 0.44, 6.23 + 0.54 * pass);
-      cap.rotation.set(-0.15, 0.32 + pass * 0.65, 0.1 - 0.31 * pass);
-      give(cap.localToWorld(target.set(-0.48, 0.83 + pass * 0.48, 0.13)));
-      if (beat === 'hat') take(cap.localToWorld(target.set(0.43, 0.82, 0.24)));
+      cap.position.set(16.86 - 0.2 * pass, 1.38 - pass * 0.49, 6.08 + 0.29 * pass);
+      cap.rotation.set(0.12, 0.74, 0.09 - 0.12 * pass);
+      give(cap.localToWorld(target.set(0.56, 1.02, -0.11)));
+      if (beat === 'hat') take(cap.localToWorld(target.set(-0.62, 0.84, -0.02)));
     },
-    dispose() { cap.removeFromParent(); release(cap); a(); b(); },
+    dispose() { cap.removeFromParent(); release(cap); clean(); a(); b(); },
   });
 }
 

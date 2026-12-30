@@ -59,7 +59,7 @@ export interface HourShot { appointment: Mate; greeting?: 'hand' | 'sign'; answe
 export type ErrandItem = 'maren' | 'pip' | 'ilyrene' | 'brannoch';
 export type PressShot = 'press-class' | 'press-turn' | 'press-children' | 'press-shoe' | 'press-rule' | 'press-years' | 'press-elbow' | 'press-tooth';
 export interface MillBank { bank: 'water' | 'towels' | 'gate' | 'sela' | 'niece' | 'pella' | 'bus' }
-export type DismissalBeat = 'clock' | 'salt' | 'amos' | 'door' | 'dog' | 'chin' | 'name' | 'ow' | 'tooth' | 'double';
+export type DismissalBeat = 'clock' | 'salt' | 'called' | 'amos' | 'door' | 'dog' | 'chin' | 'name' | 'ow' | 'tooth' | 'double';
 export type StepBeat = 'arrival' | 'pass' | 'hat' | 'watch' | 'book' | 'pocket' | 'rail' | 'hand' | 'wait' | 'blocks' | 'pear' | 'down' | 'landed';
 export type SaltBeat = 'stop' | 'recognition' | 'feet' | 'boots' | 'edge' | 'witness' | 'lower' | 'regret' | 'decoy' | 'order' | 'salute' | 'kite' | 'hook';
 export type HillBeat = 'weddings' | 'last-train' | 'sleeve' | 'portrait' | 'bins' | 'ewes' | 'mind-cart' | { freight: Load; sledge: boolean };

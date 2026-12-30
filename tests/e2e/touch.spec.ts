@@ -17901,6 +17901,18 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   await expect.poll(() => hillGuide(page, 'last-passenger')).toBe(true);
   await advanceTo(page, '.dialogue:has-text("Give us the hat") .next');
   await expect.poll(() => schoolCast(page, ['flowers', 'nico'])).toBe(true);
+  const hasSneaker = () => page.evaluate(() => {
+    const nico = window.redline.stage.units.get('extra-nico')!.actor.root;
+    return nico.getObjectByName('nico-right')?.parent?.name === 'footr';
+  });
+  await expect.poll(hasSneaker).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    const cap = world.getObjectByName('operator-cap')!;
+    const brim = cap.localToWorld(cap.position.clone().set(-0.6, 0.84, 0));
+    const hand = units.get('extra-flowers')!.actor.grip('off')!;
+    return brim.distanceTo(hand.getWorldPosition(hand.position.clone()));
+  })).toBeLessThan(0.07);
   await reach(page, '.dialogue:has-text("Give us the hat") .next');
   await expect.poll(() => hillGuide(page, 'relief-book')).toBe(true);
   const boards = await page.evaluate(() => {
@@ -17918,12 +17930,34 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   await expect.poll(() => platformTeachers(page)).toEqual([0, 0, 0]);
   await advanceTo(page, '.dialogue:has-text("my mum") .next');
   await expect.poll(() => schoolCast(page, ['mila', 'salt'])).toBe(true);
-  await reach(page, '.dialogue:has-text("You can speak now") .next');
+  await advanceTo(page, '.dialogue:has-text("You can speak now") .next');
   await expect.poll(() => schoolCast(page, ['nico', 'driver', 'sutter'])).toBe(true);
+  await expect.poll(hasSneaker).toBe(true);
+  const waiting = () => page.evaluate(() => {
+    const actor = window.redline.stage.units.get('extra-sutter')!.actor;
+    const head = actor.root.getObjectByName('head')!;
+    const hand = actor.grip('main')!, other = actor.grip('off')!;
+    const mouth = head.localToWorld(head.position.clone().set(0, 0.19, 0.57));
+    return hand.getWorldPosition(hand.position.clone()).y > mouth.y &&
+      other.getWorldPosition(other.position.clone()).distanceTo(mouth) < 0.15;
+  });
+  await expect.poll(waiting).toBe(true);
+  await reach(page, '.dialogue:has-text("You can speak now") .next');
+  await expect(page.locator('.dialogue')).toContainText('permission slips');
+  await expect.poll(waiting).toBe(false);
   await reach(page, '[data-choice=slip-nico]');
   await reach(page, '.dialogue:has-text("got a name") .next');
   await expect.poll(() => schoolCast(page, ['nico', 'shoe'])).toBe(true);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('shoe-trail'))).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("I thought so.") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { units } = window.redline.stage;
+    const shoe = units.get('extra-nico')!.actor.root.getObjectByName('nico-right')!;
+    const head = units.get('extra-shoe')!.actor.root.getObjectByName('animal-head')!;
+    const chin = head.localToWorld(head.position.clone().set(0, -0.21, 0.34));
+    const toe = shoe.localToWorld(shoe.position.clone().set(0, 0.12, 0.32));
+    return chin.distanceTo(toe);
+  })).toBeLessThan(0.105);
   const clock = () => page.evaluate(() => {
     const stage = window.redline.stage;
     return { dog: stage.units.has('extra-shoe'), minute: stage.world.getObjectByName('school-minute')?.rotation.z };
@@ -17931,6 +17965,7 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   expect(await clock()).toEqual({ dog: true, minute: -Math.PI / 3 });
   await advanceTo(page, '.dialogue:has-text("clean shirt") .next');
   await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'keene'])).toBe(true);
+  expect(await hasSneaker()).toBe(false);
   await page.setViewportSize({ width: 715, height: 390 });
   await reach(page, '.dialogue:has-text("expensive sound") .next');
   await expect(page.locator('.dialogue')).toContainText('Eleven minutes', { timeout: 12_000 });

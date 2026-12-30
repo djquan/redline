@@ -135,8 +135,8 @@ async function register(d: Director, w: World) {
   }
   if (w.has('sutter-with')) {
     await d.look({ x: 7.8, y: 3 }, 0.84);
-    if (w.has('sutter-invited')) await d.say(inClass(GIRL, 'amos'), 'You can speak now, Amos. Anybody who wants to go can go.');
-    await d.say(inClass(SUTTER, 'amos'), 'I’ve been printing names for this class. Some of them belong to your families. I thought you could go home if I sent another class in your place.');
+    if (w.has('sutter-invited')) await d.say(inClass(GIRL, 'called'), 'You can speak now, Amos. Anybody who wants to go can go.');
+    await d.say(inClass(SUTTER, 'amos'), 'I copied the signatures off your permission slips. All thirty. I was going to send thirty other children on this trip so you could go home.');
     await d.say(inClass(NICO, 'amos'), 'You could have asked us.');
     await d.say(inClass(SUTTER, 'amos'), 'Yes.');
     await d.look({ x: 7.8, y: 3 }, 0.76, { acting: { dismissal: 'amos' } });
@@ -159,7 +159,7 @@ async function register(d: Director, w: World) {
   await d.say({ ...GIRL, acting: 'class-three' }, 'Here.');
   await d.say({ ...MISS_KEENE, acting: 'class-three' }, 'And tomorrow?');
   await d.say({ ...GIRL, acting: 'class-three' }, 'Am I allowed to come back?');
-  await d.say({ ...MISS_KEENE, acting: 'class-three' }, 'If you do you’ll have to bring a clean shirt. We’ve got pictures.');
+  await d.say({ ...MISS_KEENE, acting: 'class-three' }, 'If you do, wear a clean shirt. We’ve got pictures.');
   await d.look({ x: 14, y: 0.3 }, 0.43, { acting: { dismissal: 'clock' } });
   await d.say(null, 'The clock makes a small, expensive sound.');
   await d.showObject('school-minute', true);
