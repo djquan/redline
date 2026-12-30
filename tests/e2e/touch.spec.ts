@@ -23104,7 +23104,8 @@ for (const [line, width, height] of [
   }
 });
 
-for (const key of [true, false]) test('Four fares make a map · ' + (key ? 'brass key' : 'flip'), async ({ page }) => {
+for (const route of ['brass', 'map', 'low']) test('Four fares make a map · ' + route, async ({ page }) => {
+  const key = route === 'brass';
   await page.setViewportSize(key ? { width: 360, height: 650 } : { width: 740, height: 405 });
   await openStory(page, 'plover-map', tale(['maren', 'pip', 'grukka'], w => {
     w.tale.level = 5; w.end('open');
@@ -23118,9 +23119,25 @@ for (const key of [true, false]) test('Four fares make a map · ' + (key ? 'bras
   await expect(page.locator('.dialogue')).toContainText('The holes line up');
   for (const line of ['blue', 'green', 'orange', 'silver']) expect(await sheet('fare-' + line)).toBe(true);
   expect(await sheet('number-six')).toBe(true);
-  await reach(page, key ? '[data-choice=brass]' : '[data-choice=map]');
-  if (key) await reach(page, '.dialogue:has-text("staircase") .next');
+  await advanceTo(page, '.dialogue:has-text("cat flap lift") .next');
+  await expect.poll(() => sheet('sylvie-cuff')).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const finger = stage.world.getObjectByName('beckon')!;
+    const p = stage.project(finger.getWorldPosition(finger.position.clone()));
+    return finger.rotation.x < -0.7 && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await reach(page, '[data-choice=' + route + ']');
+  if (key) {
+    await expect.poll(() => sheet('cellar-step-5')).toBe(true);
+    expect(await sheet('sylvie-cuff')).toBe(false);
+    await reach(page, '.dialogue:has-text("staircase") .next');
+  } else if (route === 'low') {
+    await expect.poll(() => sheet('plover-flap')).toBe(true);
+    await reach(page, '.dialogue:has-text("Three knocks") .next');
+  }
   await expect(page.locator('.dialogue')).toContainText('On the backs');
+  expect(await sheet('plover-flap')).toBe(false);
   await expect.poll(() => sheet('plover-street-map')).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -23128,7 +23145,7 @@ for (const key of [true, false]) test('Four fares make a map · ' + (key ? 'bras
   expect(await sheet('plover-street-map')).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Ada Bell');
-  await expect(page.locator('.dialogue')).toContainText(key ? 'cellar' : 'blue line stops');
+  await expect(page.locator('.dialogue')).toContainText(key ? 'cellar' : route === 'low' ? 'The tenants' : 'blue line stops');
   expect(await sheet('plover-street-map')).toBe(false);
 });
 

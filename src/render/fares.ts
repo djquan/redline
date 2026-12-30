@@ -203,25 +203,55 @@ export function streetMap() {
   const page = new THREE.Group();
   const plan = printedFace('plover-street-map', new THREE.PlaneGeometry(3.9, 2.8), 975, 700, g => {
     g.fillStyle = '#faedcb'; g.fillRect(0, 0, 975, 700);
+    // Four scraps of street plan from different towns, stitched across the fares.
+    for (const [i, angle] of [0.27, -0.18, -0.18, 0.63].entries()) {
+      g.save();
+      g.beginPath(); g.rect(0, i * 175, 975, 175); g.clip();
+      g.translate(469, 304); g.rotate(angle);
+      const blocks = ['#adc0b5', '#dbb789', '#d4a97f', '#b2a7a0'];
+      for (let x = -7; x <= 7; x++) for (let y = -9; y <= 9; y++) {
+        const left = x * 104 + 10, top = y * 75 + 9;
+        const park = (x * x + y * y) % 5 === 0;
+        g.fillStyle = park ? '#96ae84' : blocks[i]!;
+        g.fillRect(left, top, 84, 56);
+        if (park) {
+          g.fillStyle = '#638272';
+          for (let j = 0; j < 3; j++) {
+            g.beginPath(); g.arc(left + 22 + j * 20, top + (j === 1 ? 19 : 36), 9, 0, Math.PI * 2); g.fill();
+          }
+        } else {
+          g.fillStyle = '#f9e5bf80';
+          g.fillRect(left + 32, top, 4, 56);
+          g.fillRect(left + 36, top + 21, 48, 4);
+        }
+      }
+      g.restore();
+    }
     g.save();
     g.translate(469, 304); g.rotate(-0.18);
-    for (let x = -6; x <= 6; x++) for (let y = -6; y <= 6; y++) {
-      g.fillStyle = (x * x + y * y) % 5 === 0 ? '#9ca68c' : '#d3b789';
-      g.fillRect(x * 104 + 13, y * 75 + 11, 82, 51);
-    }
-    g.strokeStyle = '#659da5'; g.lineWidth = 43;
-    g.beginPath(); g.moveTo(109, -410); g.bezierCurveTo(-162, 108, 408, -190, 457, 600); g.stroke();
-    g.strokeStyle = '#194a89'; g.lineWidth = 11;
-    g.beginPath(); g.moveTo(-521, 0); g.lineTo(50, 0); g.stroke();
-    g.fillStyle = '#194a89'; g.font = 'bold 49px Georgia, serif'; g.fillText('PLOVER ST', -385, -19);
+    const river = new Path2D('M109 -410 C-162 108 408 -190 457 600');
+    g.strokeStyle = '#faedcb'; g.lineWidth = 66; g.stroke(river);
+    g.strokeStyle = '#578f9f'; g.lineWidth = 47; g.stroke(river);
+    g.strokeStyle = '#add3ce'; g.lineWidth = 4; g.stroke(river);
+    g.fillStyle = '#fff1ce'; g.fillRect(-455, -82, 379, 106);
+    g.fillStyle = '#194a89'; g.fillRect(-521, -7, 455, 14);
+    g.font = 'bold 55px Georgia, serif'; g.fillText('PLOVER ST', -399, -22, 264);
     g.restore();
+    for (let i = 1; i < 4; i++) {
+      const y = i * 175;
+      g.fillStyle = '#61442866'; g.fillRect(29, y, 946, 3);
+      for (let x = 48; x < 975; x += 37) {
+        g.fillStyle = '#523424aa'; g.fillRect(x, y - 10, 7, 21);
+        g.fillStyle = '#fff4d6'; g.fillRect(x, y - 8, 5, 16);
+      }
+    }
+    g.fillStyle = '#fff1ce'; g.beginPath(); g.arc(404, 315, 55, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#a1342b'; g.beginPath(); g.arc(404, 315, 48, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff7d7'; g.font = 'bold 72px Georgia, serif'; g.fillText('6', 385, 338);
     g.fillStyle = '#39283b'; g.fillRect(35, 598, 905, 73);
     g.fillStyle = '#fff7d7'; g.font = 'bold 50px Georgia, serif'; g.fillText('THE UNFINISHED CITY', 63, 652);
     for (let i = 0; i < 4; i++) {
       g.fillStyle = inks[i]!; g.fillRect(0, i * 175, 29, 175);
-      g.fillStyle = '#51312b70'; g.fillRect(29, i * 175, 946, 3);
     }
   });
   page.add(plan);

@@ -124,7 +124,7 @@ export const MIDWAY: Chapter = {
     if (survey === 'pip') {
       w.regard('pip', 1);
       w.flag('half-key');
-      await d.say(as('pip'), 'Cold fingers. Oh! She’s pressed a brass key into my hand. Look at the teeth. Same shape as the holes in Ada’s tickets.');
+      await d.say(as('pip'), 'Oh, her fingers are freezing. She’s pressed a brass key into my hand. See the narrow bit? I bet it fits through all four tickets.');
       w.did('A hand below the Siding passed Pip a brass key.');
     } else if (survey === 'write') {
       w.flag('half-note');
@@ -156,21 +156,24 @@ export const CROSSING: Chapter = {
     await d.say(null, 'Ada lays the four tickets on the glass. The holes line up. Through them you can see a blue door.');
     await d.look({ x: 7, y: 6 }, 0.55);
     await d.say(guide, 'Mum? We did it. You can let go now.');
-    await d.say(null, 'A hand slips under the door. One finger curls. Come here. But the whole street is sliding away.');
-    const call = await d.choose(guide, 'She’s trying to tell us something.', [
+    await d.look({ x: 7, y: 6 }, 0.55, { acting: { threshold: 'beckon' } });
+    await d.say(null, 'Through the holes in the tickets you see the cat flap lift. A hand in a green cuff. One finger curls. Come here.');
+    const call = await d.choose(guide, 'That’s Mum’s good green jumper. Do you think she can hear me?', [
       { id: 'low', text: 'Knock low, down by the cat flap.' },
       ...only(w.has('half-key'), { id: 'brass', text: 'Put the brass key through the holes.', why: 'Pip took it from her hand' }),
       { id: 'map', text: 'Turn all four tickets over.' },
     ]);
     if (call.id === 'brass') {
       w.flag('plover-under');
+      await d.look({ x: 7, y: 6 }, 0.55, { acting: { threshold: 'stairs' } });
       await d.say(null, 'A staircase lights up under the street, one step at a time. A way in without going past the guards.');
     } else if (call.id === 'low') {
       w.flag('plover-knock');
+      await d.look({ x: 7, y: 6 }, 0.55, { acting: { threshold: 'answer' } });
       await d.say(null, 'Three knocks come back. A voice, hoarse with dust. “Send for the tenants. All of them.”');
     }
     await d.look({ x: 7.4, y: 5.8 }, 0.84, { acting: 'street-map' });
-    await d.say(null, 'On the backs, a map. A hundred streets have been cut from a hundred towns and stitched into a city. Plover Street is a thin blue line at the edge. A crew is already taking up the pavement.');
+    await d.say(null, 'On the backs, a map. A hundred streets cut from a hundred towns and stitched into a city. The blue line ends at Number Six. A crew is already taking up the pavement.');
     await d.look({ x: 7, y: 6 }, 0.55);
     await d.say(guide, call.id === 'brass' ? 'I know those stairs. That’s our cellar. Come on, we can get in round the back.'
       : call.id === 'low' ? 'The tenants. That’s everyone on our street. Come on, I’ll show you where they live.'

@@ -136,6 +136,7 @@ import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
 import { purchaseOrder } from './half-house';
 import { clubMenu } from './club';
+import { threshold } from './threshold';
 import { porchlightPacket } from './seed-library';
 import { adasLunch, fourFares, paidFare, streetMap } from './fares';
 import { nightRegister } from './night-register';
@@ -1193,6 +1194,7 @@ export class Stage {
     if (shot === 'porchlight-packet') return this.insert(porchlightPacket());
     if (shot === 'adas-lunch') return this.insert(adasLunch());
     if (typeof shot === 'object' && 'paidFare' in shot) return this.insert(paidFare(shot.paidFare));
+    if (typeof shot === 'object' && 'threshold' in shot) return this.insert(threshold(shot.threshold));
     if (shot === 'four-fares') return this.insert(fourFares());
     if (typeof shot === 'object' && 'hem' in shot) return this.insert(queensHem(shot.hem, shot.sewn));
     if (shot === 'tooth-receipt') return this.insert(toothReceipt());
