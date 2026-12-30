@@ -148,7 +148,7 @@ import { setBreakfast, cupInHand, passingTrain, wedgeInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { lunchTray, plateAddress, pressLocks, typeCase } from './type-case';
 import { filedLabel, printersMouse } from './pica';
-import { carolsKitchen } from './whitlock';
+import { carolsKitchen } from './kitchen-photo';
 import { guestList } from './supper-list';
 import { charcoalDrawing, drawingTogether, supperChairs } from './charcoal';
 import { bellRecording } from './bell-recording';

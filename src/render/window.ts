@@ -34,15 +34,16 @@ export function cabinets(first: number) {
     drawer.visible = false;
     drawer.position.set(number === 147 ? -0.48 : 0.48, 0.24, 0.89);
     g.add(drawer);
-    const brass = mat('#e1ac58'), oak = mat('#91432b');
+    const brass = mat('#e1ac58'), oak = mat('#91432b'), frontPaint = mat('#396460');
     box(drawer, 0.92, 0.12, 1.31, 0, 0, 0.46, oak);
     for (const x of [-0.42, 0.42]) box(drawer, 0.09, 0.45, 1.3, x, 0.1, 0.46, oak);
     box(drawer, 0.71, 0.43, 1.1, 0, 0.12, 0.45, mat('#faeec5'));
     box(drawer, 0.3, 0.03, 0.99, 0, 0.56, 0.46, mat(number === 147 ? '#6799ea' : '#cb5231')).rotation.y = 0.16;
-    box(drawer, 0.96, 0.63, 0.16, 0, 0, 1.14, oak);
+    box(drawer, 0.96, 0.63, 0.16, 0, 0, 1.14, frontPaint);
+    box(drawer, 0.87, 0.39, 0.034, 0, 0.215, 1.227, brass);
     box(drawer, 0.83, 0.36, 0.05, 0, 0.23, 1.25, sign([{ text: String(number), size: 163, color: '#24181a' }], 0.83, 0.36, '#ffda8e'));
     box(drawer, 0.49, 0.08, 0.16, 0, 0.1, 1.29, brass);
-    batchSolids(drawer, [oak, brass]);
+    batchSolids(drawer, [oak, brass, frontPaint]);
   }
   if (first === 91) {
     const drawer = box(g, 0.94, 0.62, 0.36, -1.52, 2.3, 0.91, mat('#995d37'));
