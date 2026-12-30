@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SEAT_COUNT_SECONDS, SEAT_TAPS } from '../audio/knocks';
 import type { PloverMove } from '../story/director';
+import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
 const { smoothstep } = THREE.MathUtils;
@@ -40,7 +41,8 @@ export function streetBrake(set: THREE.Group, lamps: { base: number }[]) {
   batchSolids(lid, [iron, brass, steel]);
   batchSolids(street, [iron, brass, steel, white, enamel]);
 
-  const skin = mat('#c27851'), gold = glow('#ffb92b', 0.72), cuff = mat('#468675');
+  // May identifies herself by the worn ring when she signs up to drive.
+  const skin = mat('#653924'), gold = glow('#ffb92b', 0.72), cuff = mat('#1e676c');
   cyl(below, 0.22, 0.26, 0.44, 0, 0, 0, cuff);
   cyl(below, 0.235, 0.25, 0.09, 0, 0.38, 0, white);
   box(below, 0.46, 0.33, 0.28, 0, 0.47, 0, skin);
@@ -119,4 +121,32 @@ export function streetBrake(set: THREE.Group, lamps: { base: number }[]) {
     }
   }
   return { move };
+}
+
+/** Keep the ring on the passenger's hand while the keyring changes hands. */
+export function takeCabKeys(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, player: Performer) {
+  const hand = set.getObjectByName('ring-hand'), keys = hand?.getObjectByName('cab-keys');
+  const hero = player.actor, grip = hero.grip('main');
+  if (!hand || !keys || !grip) return;
+  const start = keys.position.clone(), target = keys.getWorldPosition(new THREE.Vector3());
+  const short = Math.max(0, 1 - hero.look.scale);
+  const reset = hero.takeMark(20.47 - short * 0.66, 5.11, -0.62, { 'head.quaternion': e(-0.01, -0.46) });
+  const reach = reachWith(hero, 'r', new THREE.Vector3(-0.25, -1, 1));
+  const bend = turn(hero, 'spine', e(0.21, -0.19), e(-0.12, 0.26));
+  const point = new THREE.Vector3(), local = new THREE.Vector3();
+  at.set(19.63, 1.02, 5.24);
+  let time = 0;
+  return closeUp(cast, [hero], {
+    featured: hand, framing: frame(4.07, 3.59),
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      const lift = smoothstep(time, 0.61, 1.27);
+      const approach = 1 - smoothstep(time, 0.01, 0.54);
+      bend(lift);
+      reach(point.copy(target).add(local.set(0.39 * approach + 0.61 * lift, 0.16 * lift - 0.22 * approach, 0.53 * lift + 0.18 * approach)));
+      keys.position.lerpVectors(start, hand.worldToLocal(grip.getWorldPosition(local)), smoothstep(time, 0.43, 0.65));
+      keys.rotation.z = Math.sin(lift * Math.PI) * 0.39;
+    },
+    dispose() { keys.position.copy(start); keys.rotation.z = 0; reset(); },
+  });
 }

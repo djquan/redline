@@ -73,6 +73,24 @@ export function radioVest() {
   return finish();
 }
 
+/** May travelled in both coats so there would be room for the jars. */
+export function spareCoat() {
+  const { panel, round, finish } = swatch('spare-coat');
+  const rust = '#bb5c32', wool = '#1e676c', check = '#77b8aa', thread = '#ffcc73';
+  round(rust, 0.453, 0.49, 0.76, 0, -0.15, 0);
+  round('#773229', 0.505, 0.512, 0.081, 0, -0.53, 0);
+  round(wool, 0.497, 0.553, 0.64, 0, -0.07, 0);
+  panel(rust, 0.36, 0.64, 0.094, 0, -0.07, 0.506);
+  for (const side of [-1, 1]) {
+    panel(wool, 0.31, 0.61, 0.68, side * 0.35, -0.072, 0.012);
+    panel(check, 0.128, 0.48, 0.105, side * 0.206, 0.065, 0.531, -0.42 * side);
+    panel(wool, 0.19, 0.37, 0.074, side * 0.278, -0.172, 0.435);
+    panel(thread, 0.173, 0.026, 0.057, side * 0.292, -0.18, 0.475);
+  }
+  for (const y of [0.071, -0.092, -0.255]) panel(thread, 0.055, 0.058, 0.051, 0, y, 0.565);
+  return finish();
+}
+
 export function driverJacket() {
   const { panel, round, finish } = swatch('driver-jacket');
   const wool = '#243447', piping = '#e8b752';

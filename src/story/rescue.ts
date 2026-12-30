@@ -10,6 +10,7 @@ import { MAY } from './exchange';
 import type { World } from './world';
 
 export const FLOWERS = { ...MAY, name: 'May Flowers' };
+export const BUNDLED_MAY = { ...FLOWERS, look: { ...FLOWERS.look, features: [...FLOWERS.look.features, 'spare-coat' as const] } };
 
 async function onEighth(d: Director, w: World) {
   await d.scene('plover', 'night', { marks: [{ x: 10, y: 3 }, { x: 11, y: 3 }, { x: 9, y: 4 }, { x: 8, y: 3 }] });
@@ -103,7 +104,7 @@ const crossingGuards: Cast[] = [
 ];
 
 async function overTheBeam(d: Director, crew: Bystander[], last: boolean) {
-  const walkers = last ? [FLOWERS] : [
+  const walkers = last ? [BUNDLED_MAY] : [
     { name: 'A florist', look: { ...TRAVELLER, cloth: '#81c452', hair: '#ae5846' } },
     { name: 'A passenger', look: { ...WORKER, cloth: '#344c8d' } },
     { name: 'A nurse', look: { ...TRAVELLER, hair: '#221c1c', cloth: '#cc4539' } },
@@ -238,7 +239,7 @@ async function above(d: Director, w: World) {
 
 export function passengers(): Bystander[] {
   return [
-    here({ name: 'A passenger in two coats', look: { ...WORKER, cloth: '#435c76', hair: '#d6c3a1', features: ['beard', 'glasses'] } }, 'rider-1', 7, 8, 6, 8),
+    here({ name: 'A passenger with silver hair', look: { ...WORKER, cloth: '#435c76', hair: '#d6c3a1', features: ['beard', 'glasses'] } }, 'rider-1', 7, 8, 6, 8),
     here({ name: 'A girl from the train', look: { ...TRAVELLER, scale: 0.69, cloth: '#ffcb55', features: ['braids', 'red-sneakers'] } }, 'rider-2', 13, 8, 14, 8),
     here({ name: 'A father', look: { ...WORKER, skin: '#74392e', cloth: '#558e73', features: ['beard'] } }, 'rider-3', 14, 8, 13, 8),
     here({ name: 'A passenger in green', look: { ...TRAVELLER, skin: '#bd7856', cloth: '#277a73', features: ['cap'] } }, 'rider-4', 8, 8, 8, 10),
@@ -255,15 +256,15 @@ async function lostProperty(d: Director, w: World) {
   await d.crowd([{ ...here(LUZ, 'luz', 9, 8, 10, 8), offset: { x: 0.06, y: 0.76 },
     ...(w.has('live-witness') && { holding: { main: 'lit-phone' } }) },
     { ...here(SYLVIE, 'sylvie', 11, 8, 11, 10), offset: { x: 0.41, y: 0.26 } }, ...passengers(),
-    here(FLOWERS, 'may', 10, 8, 11, 10)]);
+    here(BUNDLED_MAY, 'may', 10, 8, 11, 10)]);
   await d.look({ x: 10.1, y: 6.55 }, 0.99);
   await d.showObject('market-lift', true);
   await d.showObject('schoolbag-may', true);
   await d.say(null, 'The pavement lifts. Eight cars empty onto the cobbles. The first people off the train are already buying apples.');
   await d.look({ x: 10.1, y: 8.18 }, 0.45);
-  await d.say({ ...FLOWERS, to: LUZ }, 'I thought you’d be taller. Over the phone you sounded tall.');
-  await d.say({ ...LUZ, to: FLOWERS }, 'Must be the phone. I thought you were taller too. Everybody’s out, May. Just the four luggage cars left below.');
-  await d.say({ ...FLOWERS, addressParty: true }, 'I went to grab my red case as the doors shut. Look what I caught instead.');
+  await d.say({ ...BUNDLED_MAY, to: LUZ, acting: 'meet-luz' }, 'You’re Luz? Over the phone I had you down for six foot two.');
+  await d.say({ ...LUZ, to: BUNDLED_MAY, acting: 'meet-may' }, 'I was standing on a crate. Everybody’s out, May. Just the four luggage cars left below.');
+  await d.say({ ...BUNDLED_MAY, acting: 'bag-may' }, 'I reached for my red case just as the doors shut. Look what I came away with.');
   const bag = await d.choose(null, 'A blue school bag. Whose is it?', [
     ...only(w.has('live-witness'), { id: 'roll', text: 'Ask on the open line.' }),
     ...only(w.has('measured'), { id: 'chalk', text: 'Check Ada’s height marks.' }),
@@ -290,7 +291,7 @@ async function lostProperty(d: Director, w: World) {
     await d.look({ x: 10.1, y: 7.72 }, 0.55, { acting: 'bag-contents' });
     await d.say(null, 'A pot of glue, a biscuit in wax paper and a little locked tin. Underneath, a permission slip for a school trip to First Station. The date is tomorrow.');
   }
-  await d.say({ ...FLOWERS, to: LUZ }, w.has('cut-cars') || w.has('flowers-witness')
+  await d.say({ ...BUNDLED_MAY, to: LUZ, acting: 'may-list' }, w.has('cut-cars') || w.has('flowers-witness')
     ? 'Put my husband on your list, Luz. Under passengers, if you would. I can’t leave him down there another sixty years.'
     : 'Put my red case on your list, Luz. Write “keep upright.” I can’t leave it down there another sixty years.');
   w.did('Eight passenger cars reached the market. Four carriages of lost property remain below.');
@@ -332,7 +333,9 @@ async function stopped(d: Director, w: World) {
   } else if (listen.id === 'cut') {
     await d.look({ x: 9, y: 2.1 }, 0.31);
     await d.showObject('street-air', true);
-    await d.say(null, 'Hot air pours out. A hand comes up through the hatch. A wedding ring, worn flat on one side. A set of keys slips into your hand.');
+    await d.look({ x: 9, y: 2 }, 0.36, { acting: 'hatch-keys' });
+    await d.say(null, 'Hot air pours out. A hand reaches up through the hatch and presses a set of keys into yours. You feel the flat side of a wedding ring.');
+    await d.showObject('ring-hand', false, false);
     w.flag('cold-air');
   } else {
     await d.cue('knock');

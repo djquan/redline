@@ -3,14 +3,14 @@ import { KAVI, LUZ } from './market';
 import { ALBA, here } from './number-six';
 import { TRAVELLER, WORKER, as, only } from './people';
 import { tomatoSeeds } from './porchlight';
-import { FLOWERS } from './rescue';
+import { BUNDLED_MAY } from './rescue';
 import { FOURTH_ACT, GIRL } from './school';
 import { FIN } from './water-and-wood';
 import type { World } from './world';
 
 const quay = { ...FIN, name: FIN.name + ' · on the phone' };
 const market = [
-  here(FLOWERS, 'flowers', 12, 6, 10, 6), here(GIRL, 'driver', 10, 6, 12, 6),
+  here(BUNDLED_MAY, 'flowers', 12, 6, 10, 6), here(GIRL, 'driver', 10, 6, 12, 6),
   here(KAVI, 'kavi', 8, 3, 10, 6), here(LUZ, 'luz', 3, 5, 5, 7), here(ALBA, 'alba', 17, 4, 15, 6),
 ] as const;
 const queue = [
@@ -25,30 +25,30 @@ const queue = [
 async function firstTwenty(d: Director, w: World) {
   await d.look({ x: 11, y: 6 }, 0.92);
   await d.say(null, 'Back at Union Market. The line at the mail cart stretches out into the street. The woman at the front is wearing two coats.');
-  await d.say(FLOWERS, 'May Flowers. I was a passenger on Car Three. I’d like a turn in the front.');
+  await d.say(BUNDLED_MAY, 'May Flowers. I was a passenger on Car Three. I’d like a turn in the front.');
   if (w.has('city-brake')) {
-    await d.say(FLOWERS, w.has('cold-air') ? 'I’ll have those keys back, please. You’d be surprised what else they open.'
+    await d.say(BUNDLED_MAY, w.has('cold-air') ? 'I’ll have those keys back, please. You’d be surprised what else they open.'
       : w.has('tapping-back') ? 'I was the one tapping back with my wedding ring. Here, feel the little flat side.'
       : 'I walked all the way out under Plover. If you think I’m going to walk back you’re badly mistaken.');
-  } else if (w.has('city-roof')) await d.say(FLOWERS, w.has('light-rail') ? 'You can see all the way to Virginia from up on that beam. I’d have enjoyed it more with a handrail.' : 'My car went over the roofs. I saw the nest on top of the water tower. Three little blue eggs.');
-  else if (w.has('city-flats')) await d.say(FLOWERS, 'I came up right through somebody’s kitchen. A green tile fell in my lap. Who do I give it back to?');
-  else if (w.has('city-divide') && !w.has('flowers-sent')) await d.say(FLOWERS, w.has('sack-labels') ? 'Luz found my bag tag. Even had the number of a house I haven’t lived in since I was sixteen.' : 'There’s four cars of luggage downstairs. When I can drive I’m going back for mine.');
+  } else if (w.has('city-roof')) await d.say(BUNDLED_MAY, w.has('light-rail') ? 'You can see all the way to Virginia from up on that beam. I’d have enjoyed it more with a handrail.' : 'My car went over the roofs. I saw the nest on top of the water tower. Three little blue eggs.');
+  else if (w.has('city-flats')) await d.say(BUNDLED_MAY, 'I came up right through somebody’s kitchen. A green tile fell in my lap. Who do I give it back to?');
+  else if (w.has('city-divide') && !w.has('flowers-sent')) await d.say(BUNDLED_MAY, w.has('sack-labels') ? 'Luz found my bag tag. Even had the number of a house I haven’t lived in since I was sixteen.' : 'There’s four cars of luggage downstairs. When I can drive I’m going back for mine.');
   if (w.has('flowers-sent')) {
-    await d.say(FLOWERS, 'There’s a man at the end of the line with my case. Been following me all morning.');
+    await d.say(BUNDLED_MAY, 'There’s a man at the end of the line with my case. Been following me all morning.');
     await d.look({ x: 17.44, y: 7.09 }, 0.63);
     await d.say(null, 'The porter straightens the handle. “They said keep it upright.”');
-  } else if (w.has('city-brake')) await d.say(FLOWERS, 'Once I’ve got my license, I’m going back down for my red case.');
+  } else if (w.has('city-brake')) await d.say(BUNDLED_MAY, 'Once I’ve got my license, I’m going back down for my red case.');
   await d.say(GIRL, 'I told them about the rule. They can go home when they’ve taught somebody else. It might take a long time.');
-  await d.say(FLOWERS, 'That part she told us twice. What I want to know is, do we get to pick who we teach?');
-  const terms = await d.choose(FLOWERS, 'We don’t want to do to somebody else what they did to her.', [
+  await d.say(BUNDLED_MAY, 'That part she told us twice. What I want to know is, do we get to pick who we teach?');
+  const terms = await d.choose(BUNDLED_MAY, 'We don’t want to do to somebody else what they did to her.', [
     { id: 'pairs', text: '“Pick somebody you trust. Ask them in person.”', why: 'Train a friend on the return trip' },
     { id: 'open-book', text: '“Leave the book here. Anybody can put their name down.”', why: 'Recruit at the market' },
     ...only(w.has('pledge-kept') || w.has('soup-witness'), { id: 'public-roll', text: '“Let’s read every name and every condition aloud.”', why: w.has('guest-roll') ? 'Read each promise back, as Joe asked' : 'Hold a public vote before each trip' }),
   ]);
   w.flag('terms-' + terms.id);
-  if (terms.id === 'pairs') await d.say(FLOWERS, 'I’ll ask my sister. We don’t speak, but I’m the only one she’ll get in a car with.');
-  else if (terms.id === 'open-book') await d.say(FLOWERS, 'Put a pencil on a string. Leave room for people who want to take their names off.');
-  else await d.say(FLOWERS, 'Good. I’ll read the small print. I was an auctioneer. I can do a whole farm in an afternoon.');
+  if (terms.id === 'pairs') await d.say(BUNDLED_MAY, 'I’ll ask my sister. We don’t speak, but I’m the only one she’ll get in a car with.');
+  else if (terms.id === 'open-book') await d.say(BUNDLED_MAY, 'Put a pencil on a string. Leave room for people who want to take their names off.');
+  else await d.say(BUNDLED_MAY, 'Good. I’ll read the small print. I was an auctioneer. I can do a whole farm in an afternoon.');
   await d.say(null, 'May signs for Car Two. Nineteen more names underneath hers. With Birdie’s pupil that makes twenty-one.');
   await d.say(GIRL, 'I need nine more. And something for the ones who get carsick. It’s worse if you can see out both ends.');
   w.flag('first-twenty');

@@ -82,10 +82,19 @@ export function twoCoats(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>
   child.root.position.y = 1.46;
   const right = pupil.takeMark(15.97, 6.74, 1.46, { 'head.quaternion': e(-0.66, 0.16) });
   const clean = inkAndShoe(child);
+  const show = reachWith(child, 'r', new THREE.Vector3(-1, -0.35, 0.25));
+  const wave = reachWith(child, 'l', new THREE.Vector3(1, -0.35, 0.25));
+  const point = new THREE.Vector3();
+  let time = 0;
   at.set(16.83, 1.77, 6.22);
   return closeUp(cast, [child, pupil], {
     framing: frame(5.25, 4.34), nameSide: 'above',
-    tick() {},
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      const lift = smooth(time, 0.11, 0.74);
+      show(point.set(16.92, 2.22 + 0.3 * lift, 6.18));
+      wave(point.set(18.29, 2.18 + 0.22 * lift, 6.24));
+    },
     dispose() { clean(); left(); right(); },
   });
 }

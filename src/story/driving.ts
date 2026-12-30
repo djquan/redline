@@ -16,6 +16,10 @@ type Driver = Required<Speaker>;
 const volunteer = (name: string, skin: string, hair: string, cloth: string): Driver =>
   ({ name, look: { ...TRAVELLER, skin, hair, cloth } });
 
+export const NICO_IN_WOOL: Driver = {
+  ...NICO, look: { ...NICO.look, features: [...NICO.look.features, 'spare-coat'] },
+};
+
 export const THIRD: Driver = {
   name: 'Minna', look: { ...GIRL.look, skin: '#88412a', hair: '#291c20', cloth: '#933552', features: ['cap', 'driver-jacket'] },
 };
@@ -24,7 +28,7 @@ export function teachers() {
   const step = (child: Driver, id: string, x: number) => ({
     ...here(child, id, x, 3, x === 8 ? 10 : x - 1, 4), lift: 1.46, offset: { x: -0.12, y: -0.67 },
   });
-  return [step(GIRL, 'driver', 14), step(NICO, 'nico', 8), step(THIRD, 'third-driver', 2)];
+  return [step(GIRL, 'driver', 14), step(NICO_IN_WOOL, 'nico', 8), step(THIRD, 'third-driver', 2)];
 }
 
 /** The first six cars fit on the set. The pupils take over the same cabs on the night shift. */
@@ -32,7 +36,7 @@ export function trainCrew(w: World, lesson: boolean): { adult: Driver; child?: D
   const adults = [student(w) ?? w.you, FLOWERS,
     volunteer('Len', '#d8a670', '#a53621', '#284b78'), volunteer('Pat', '#74351d', '#e3d2c3', '#d25928'),
     volunteer('Ruth', '#ab7252', '#251829', '#4e6b3c'), volunteer('Flo', '#efbc91', '#543029', '#89465c')];
-  const children = [GIRL, NICO, THIRD,
+  const children = [GIRL, NICO_IN_WOOL, THIRD,
     volunteer('Judy', '#e0a166', '#382130', '#275960'), volunteer('Ollie', '#86442b', '#291f19', '#8f422d'),
     volunteer('Kit', '#b36b44', '#512515', '#346798')];
   return adults.map((adult, i) => lesson ? { adult, child: children[i]! } : { adult });
@@ -123,7 +127,7 @@ async function lastCar(d: Director, w: World) {
   await d.look(mark, 0.82, { acting: beat('track') });
   await d.say(null, 'She looks back at the empty track.');
   await d.say(mila, 'That day I rang and I rang. We went right on through him.');
-  await d.say({ ...NICO, acting: beat('nico') }, 'There was a little window in her cab. You could see the brakes go on up front. They painted it over.');
+  await d.say({ ...NICO_IN_WOOL, acting: beat('nico') }, 'There was a little window in her cab. You could see the brakes go on up front. They painted it over.');
   if (w.has('paid-omission')) {
     await d.look(mark, 0.82, { acting: beat('nico') });
     await d.say(null, 'The receipt in Drawer 148 comes back to you. Six silver to leave a line out. How much to paint a window?');
@@ -166,8 +170,8 @@ export const DRIVING: Chapter = {
     await d.crowd(pupils(w));
     await d.look({ x: 10, y: 3.4 }, 1.37);
     await d.say(null, 'The yard at First Station. Thirty motor cars coupled nose to tail. Every one of them has a child waiting on the step.');
-    await d.say({ ...NICO, acting: 'two-coats' }, 'I’ve got a lady with two coats. She says I can have the spare one.');
-    await d.say({ ...FLOWERS, to: NICO, acting: 'two-coats' }, 'It’s a bit big. Roll the sleeves up a couple of turns.');
+    await d.say({ ...NICO_IN_WOOL, acting: 'two-coats' }, 'I got the lady with two coats. Look! She gave me the spare one.');
+    await d.say({ ...FLOWERS, to: NICO_IN_WOOL, acting: 'two-coats' }, 'Two turns at the cuffs, sweetheart. You’ll want your hands for the brake.');
     if (w.has('thirty-pears')) {
       await d.look({ x: 10, y: 2 }, 0.68, { acting: 'pear-bite' });
       await d.say(null, 'A pear on every windowsill. The one by Nico has a bite out of it.');

@@ -9,7 +9,8 @@ import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
 import { betweenFloors, passErrand } from './between-floors';
 import { punchTicket, matchingHands } from './depot';
-import { receiveBag } from './school-bag';
+import { meetAtLift, receiveBag } from './school-bag';
+import { takeCabKeys } from './street-brake';
 import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
 import { connectCall } from './connect-call';
@@ -494,8 +495,10 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'key-in-glass': return player && keyInGlass(at, cast, set, player);
     case 'class-pair': case 'class-three': case 'recognition': return atTheBoard(at, cast, shot);
     case 'matching-hands': return matchingHands(at, cast);
-    case 'bag-luz': case 'bag-sylvie':
-      return receiveBag(shot === 'bag-luz' ? 'luz' : 'sylvie', at, cast);
+    case 'hatch-keys': return player && takeCabKeys(at, cast, set, player);
+    case 'meet-luz': case 'meet-may': case 'may-list': return meetAtLift(shot, at, cast);
+    case 'bag-may': case 'bag-luz': case 'bag-sylvie':
+      return receiveBag(shot === 'bag-may' ? 'may' : shot === 'bag-luz' ? 'luz' : 'sylvie', at, cast);
     case 'height-rubbing': case 'cat-shoes': case 'clock-roll': case 'reversed-roll':
       return kitchenClue(shot, at, cast, set);
     case 'fetch-boy': case 'fetch-roll': case 'fetch-bluff': case 'fetch-pear':

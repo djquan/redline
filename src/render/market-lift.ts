@@ -125,7 +125,10 @@ export function schoolBag(set: THREE.Group, cast: Company) {
   let hand: string | undefined;
   let carried = false;
   function tick() {
-    if (carried && hand) cast.get(hand)?.actor.grip('off')?.getWorldPosition(bag.position);
+    if (!carried || !hand) return;
+    const owner = cast.get(hand)?.actor;
+    bag.visible = !!owner?.root.visible;
+    if (bag.visible) owner?.grip('off')?.getWorldPosition(bag.position);
   }
   return {
     tick,

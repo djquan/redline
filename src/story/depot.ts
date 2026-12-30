@@ -3,7 +3,7 @@ import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { CITY_ACT, SYLVIE, here } from './number-six';
 import { TRAVELLER, as, only } from './people';
-import { FLOWERS, passengers } from './rescue';
+import { BUNDLED_MAY, passengers } from './rescue';
 import type { Mate, World } from './world';
 
 export const BIRDIE: Required<Speaker> = {
@@ -123,10 +123,10 @@ async function walkway(d: Director, w: World) {
     } else await d.say(null, 'By the last car you’ve answered the same question a hundred times. Yes, you say again. I’ll stay till you’re out.');
     const landing = [{ x: 10, y: 4 }, { x: 9, y: 5 }, { x: 9, y: 4 }, { x: 10, y: 6 }];
     const queue = passengers().slice(0, 4).map((rider, i) => ({ ...rider, at: landing[i]!, facing: { x: 9, y: 6 } }));
-    await d.crowd([here(SYLVIE, 'sylvie', 10, 5, 9, 6), ...queue, here(FLOWERS, 'may', 9, 6, 10, 5)]);
+    await d.crowd([here(SYLVIE, 'sylvie', 10, 5, 9, 6), ...queue, here(BUNDLED_MAY, 'may', 9, 6, 10, 5)]);
     await d.showObject('cross-pit', true);
     await d.look({ x: 9.25, y: 5.95 }, 0.6);
-    await d.say(FLOWERS, 'Has anybody seen a little red case? I sent it on ahead in sixty-four.');
+    await d.say(BUNDLED_MAY, 'Has anybody seen a little red case? I sent it on ahead in sixty-four.');
     if (w.has('flowers-claim')) {
       w.flag('flowers-sent');
       await d.showObject('depot-case', true);

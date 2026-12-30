@@ -17266,6 +17266,15 @@ test('Mila stops the school train until the last brake lights up, even across re
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('brake-bank')?.visible)).toBe(false);
   await advanceTo(page, '.dialogue:has-text("two coats") .next');
   await expect.poll(() => schoolCast(page, ['flowers', 'nico'])).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['flowers', 'nico'].filter(id => {
+      const coat = stage.units.get('extra-' + id)?.actor.root.getObjectByName('spare-coat');
+      if (!coat?.visible) return false;
+      const p = stage.project(coat.getWorldPosition(coat.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toEqual(['nico']);
   await advanceTo(page, '.dialogue:has-text("has a bite") .next');
   await expect.poll(() => page.evaluate(() => {
     const { stage } = window.redline;
@@ -22017,6 +22026,11 @@ for (const radio of [true, false]) test('the market lift brings May, a crowd and
   await expect(line).toContainText('Eight cars', { timeout: 12_000 });
   await expect.poll(stage).toMatchObject({ car: true, party: 9, may: true, owner: 'may', door: expect.closeTo(1.72) });
   await advanceTo(page, '.dialogue:has-text("Over the phone") .next');
+  await expect.poll(() => schoolCast(page, ['luz', 'may'])).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const may = window.redline.stage.units.get('extra-may')?.actor.root;
+    return may?.getObjectByName('spare-coat')?.visible;
+  })).toBe(true);
   await expect.poll(() => page.evaluate(() => {
     const { units } = window.redline.stage;
     const may = units.get('extra-may')!.actor.root, luz = units.get('extra-luz')!.actor.root;
@@ -22024,6 +22038,11 @@ for (const radio of [true, false]) test('the market lift brings May, a crowd and
     const front = (root: typeof may) => root.getObjectByName('actor-body')!.getWorldDirection(root.position.clone());
     return front(may).dot(toward) > 0.98 && front(luz).dot(toward) < -0.98;
   })).toBe(true);
+  await line.locator('.next').tap();
+  await expect(line).toContainText('standing on a crate');
+  await expect.poll(() => schoolCast(page, ['luz', 'may'])).toBe(true);
+  await line.locator('.next').tap();
+  await expect.poll(stage).toMatchObject({ owner: 'may', bag: true, close: true });
   await reach(page, radio ? '[data-choice=roll]' : '[data-choice=list]');
   await expect(line).toContainText(radio ? 'S. B.' : 'first watch');
   if (radio) await line.locator('.next').tap();
@@ -22031,6 +22050,9 @@ for (const radio of [true, false]) test('the market lift brings May, a crowd and
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect.poll(stage).toMatchObject({ party: 9, owner: radio ? 'sylvie' : 'luz', bag: true, close: true, door: expect.closeTo(1.72) });
+  await advanceTo(page, '.dialogue:has-text("sixty years") .next');
+  await expect.poll(() => schoolCast(page, ['luz', 'may'])).toBe(true);
+  await expect.poll(stage).toMatchObject({ bag: !radio });
   await reach(page, '.dialogue:has-text("thirty of us") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain(radio ? 'bag-home' : 'bag-waiting');
 });
@@ -22082,6 +22104,21 @@ for (const response of ['answer', 'count', 'cut']) test('under Plover Street · 
     }
     await expect(page.locator('.dialogue')).toContainText(response === 'count' ? 'cab' : response === 'answer' ? 'knuckles' : 'keys');
     await expect.poll(under).toMatchObject({ dark: true, close: true, lid: response === 'cut' ? -1.96 : 0, ring: response === 'cut', handle: -0.95 });
+    if (response === 'cut') await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const keys = stage.world.getObjectByName('cab-keys');
+      const hand = stage.units.get('you')?.actor.grip('main');
+      if (!keys || !hand) return false;
+      const at = keys.getWorldPosition(keys.position.clone());
+      if (at.distanceTo(hand.getWorldPosition(hand.position.clone())) > 0.04) return false;
+      const p = stage.project(at);
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })).toBe(true);
+  }
+  if (response === 'cut') {
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('school depot');
+    await expect.poll(under).toMatchObject({ ring: false, dark: true });
   }
 });
 

@@ -6,8 +6,30 @@ import { swatch } from './wardrobe';
 
 const ink = '#173357', purple = '#6a2563', red = '#ad3928', cream = '#ffefc3';
 
+/** The switchboard voices finally meet at eye level. */
+export function meetAtLift(shot: 'meet-luz' | 'meet-may' | 'may-list', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const luz = cast.get('extra-luz')?.actor, may = cast.get('extra-may')?.actor;
+  if (!luz || !may) return;
+  const left = luz.takeMark(19.31, 18.48, Math.PI * 0.75, {});
+  const right = may.takeMark(20.99, 16.8, -Math.PI * 0.25, {});
+  const answer = shot === 'meet-may', serious = shot === 'may-list';
+  const ask = turn(may, 'head', e(-0.16, 0.42), serious ? e(0.08, 0.6) : e(-0.33, 0.45, -0.22));
+  const reply = turn(luz, 'head', e(-0.24, -0.44), serious ? e(-0.18, -0.29) : e(-0.56, -0.52, 0.17));
+  at.set(20.15, 1.17, 17.64);
+  let time = 0;
+  return closeUp(cast, [luz, may], {
+    nameSide: 'above', framing: frame(4.97, 4.03),
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      ask(answer ? 1 : THREE.MathUtils.smoothstep(time, 0.19, 0.78));
+      reply(answer || serious ? THREE.MathUtils.smoothstep(time, 0.12, 0.59) : 0);
+    },
+    dispose() { left(); right(); },
+  }, luz);
+}
+
 /** Keep the original bag in the same hand, including when resuming mid-speech. */
-export function receiveBag(id: 'luz' | 'sylvie', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+export function receiveBag(id: 'may' | 'luz' | 'sylvie', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
   const keeper = cast.get('extra-' + id)?.actor;
   if (!keeper) return;
   const { x, z } = keeper.root.position;

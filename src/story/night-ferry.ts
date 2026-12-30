@@ -4,7 +4,7 @@ import { MOORING, RETURN_LIGHTS } from '../world/ferry';
 import type { Chapter, Director } from './director';
 import { here } from './number-six';
 import { as, only } from './people';
-import { NICO } from './recess';
+import { NICO_IN_WOOL as NICO } from './driving';
 import { ferryChest } from './relief-fund';
 import { FLOWERS } from './rescue';
 import { FOURTH_ACT } from './school';
