@@ -56,13 +56,13 @@ async function arrival(d: Director, w: World) {
 async function open(d: Director, w: World) {
   await d.look({ x: 11.4, y: 12.3 }, 0.62);
   await d.lid(chest, true);
-  const item = w.openChest(millChest(w));
+  w.openChest(millChest(w));
   w.earn(9);
   w.flag('mill-chest');
   await d.look({ x: 11.4, y: 12.3 }, 0.62, { acting: 'mill-silk' });
-  await d.say(null, 'The lid lifts with a sigh. Inside, a strip of oiled silk. A childish hand has written FOR THE PEOPLE WHO COME WHEN THE RIVER GETS IN.');
-  await d.say(null, item ? `Nine silver and ${item.name}. ${item.text}` : 'Nine silver in a little purse shaped like a fish.');
-  if (w.has('sela-home')) await d.say(atMill(HOME_SELA, 'bus'), 'I put that in there when I was six. I thought you might have had to take the bus.');
+  await d.say(null, 'A child has printed on the oiled silk, “For the people who come when the river gets in.”');
+  await d.say(null, 'Nine silver in a little purse shaped like a fish. You unhook its mouth to get the coins out.');
+  if (w.has('sela-home')) await d.say(atMill(HOME_SELA, 'bus'), 'I was six when I made that fish. I thought you might have to take the bus.');
 }
 
 async function watch(d: Director, w: World) {
