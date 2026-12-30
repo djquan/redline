@@ -9,6 +9,27 @@ import { swatch } from './wardrobe';
 
 type Cast = ReadonlyMap<string, Performer>;
 
+/** The stool stayed put for Linn's ninth attempt. */
+function ninthSitting() {
+  return printedFace('crooked-portrait', new THREE.PlaneGeometry(1.35, 0.89), 576, 380, g => {
+    g.fillStyle = '#ffedc6'; g.fillRect(0, 0, 576, 380);
+    g.beginPath(); g.rect(14, 14, 548, 352); g.clip();
+    g.fillStyle = '#ffdb99'; g.fillRect(0, 0, 576, 380);
+    g.translate(284, 184); g.rotate(0.16);
+    const fill = (color: string, path: string) => { g.fillStyle = color; g.fill(new Path2D(path)); };
+    fill('#cc8d66', 'M-360 38L360 4V290H-360Z');
+    fill('#813b38', 'M-360 -290H-124Q-227 -105 -207 179H-360Z');
+    fill('#432535', 'M-206 115Q-102 90 -25 125L-38 143H-201Z M-181 12H-154L-167 128H-192Z M-75 9H-51L-35 126H-64Z');
+    fill('#ab4540', 'M-207 -30Q-153 -66 -42 -37Q-16 -14 -39 11Q-106 46 -214 8Z');
+    // One flying ear, a cream blaze, and a pair of muddy paws in mid-leap.
+    g.translate(-15, 3); g.scale(0.82, 0.85);
+    fill('#332331', 'M8 30Q-121 -13 -112 -134Q-72 -52 45 -41Q101 -70 182 -53L212 -106L176 -187L288 -139L395 -126V42L299 -15L222 29L326 83L304 111L159 53L77 50L-14 138L-91 133Q-92 100 -37 98Z');
+    fill('#fff1d1', 'M162 -47L215 -98L276 -87L216 -43L212 35L173 44Z M-88 112L-52 106L-52 136H-92Z');
+    fill('#ffedc6', 'M281 -114a9 9 0 1 0 18 0a9 9 0 1 0 -18 0');
+    fill('#dc553b', 'M187 -92L216 -133L280 -56L252 -27Z');
+  });
+}
+
 /** Linn tilts the glass to the sky. The camera owners can still make their own print. */
 function negative() {
   const raw = flagmanPrint(false);
@@ -23,8 +44,8 @@ function negative() {
 function photographer(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat: 'weddings' | 'last-train' | 'sleeve') {
   const linn = cast.get('extra-linn')?.actor;
   if (!linn) return;
-  const packing = beat === 'sleeve', showing = beat === 'last-train';
-  const reset = linn.takeMark(24.17, 22.14, 1.02, { 'head.quaternion': e(showing ? -0.24 : 0.05, -0.16) });
+  const packing = beat === 'sleeve';
+  const reset = linn.takeMark(24.17, 22.14, 1.02, { 'head.quaternion': e(packing ? 0.05 : -0.16, -0.16) });
   const glass = new THREE.Group();
   glass.name = 'linn-plate';
   const sleeve = swatch('black-sleeve');
@@ -33,7 +54,9 @@ function photographer(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat: 
   sleeve.panel('#f2d69b', 0.61, 0.22, 0.05, -0.24, -0.16, 0.043);
   sleeve.panel('#4f3428', 0.42, 0.025, 0.06, -0.25, -0.17, 0.054);
   const slip = sleeve.finish();
-  if (showing) glass.add(negative());
+  glass.scale.setScalar(0.89);
+  slip.scale.copy(glass.scale);
+  if (!packing) glass.add(beat === 'weddings' ? ninthSitting() : negative());
   if (packing) {
     const plate = swatch('glass-plate');
     plate.panel('#7098ac', 1.34, 0.89, 0.034, 0, 0, 0);
@@ -42,31 +65,31 @@ function photographer(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat: 
     glass.add(plate.finish());
   }
   set.add(glass, slip);
-  slip.visible = !showing;
+  slip.visible = packing;
   const left = reachWith(linn, 'l', new THREE.Vector3(0.37, -0.48, -0.52));
   const right = reachWith(linn, 'r', new THREE.Vector3(-0.56, -0.71, 0.62));
   const target = new THREE.Vector3();
-  at.set(24.91, 1.17, 22.34);
+  at.set(24.5, 1.23, 22.42);
   let time = 0;
   return closeUp(cast, [linn], {
-    framing: showing ? frame(3.48, 3.61) : frame(5.71, 4.45), nameSide: 'above',
+    framing: packing ? frame(4.21, 3.72) : frame(3.02, 3.01), nameSide: 'above',
     tick(dt, still) {
       time = still ? 2 : Math.min(2, time + dt);
       const lift = THREE.MathUtils.smoothstep(time, 0.09, 0.92);
       slip.rotation.set(-0.43, 0.81, -0.06, 'YXZ');
-      slip.position.set(24.93, 0.85, 22.72);
-      if (showing) {
-        glass.position.set(25.1, 0.95 + 0.38 * lift, 22.75);
+      slip.position.set(24.65, 0.94, 22.6);
+      if (!packing) {
+        glass.position.set(24.61, 0.91 + 0.15 * lift, 22.61);
         glass.rotation.set(-0.49, 0.76, -0.12 + lift * 0.19, 'YXZ');
-      } else if (packing) {
+      } else {
         glass.quaternion.copy(slip.quaternion);
         glass.position.copy(slip.position);
         glass.translateZ(-0.058);
         glass.translateY(0.81 * (1 - lift));
       }
-      const held = showing ? glass : slip;
+      const held = packing ? slip : glass;
       right(held.localToWorld(target.set(-0.62, 0.04, 0)));
-      left((packing ? glass : held).localToWorld(target.set(0.57, packing ? 0.37 : 0.04, 0)));
+      left(glass.localToWorld(target.set(0.59, packing ? 0.37 : 0.16, 0)));
     },
     dispose() { reset(); for (const piece of [glass, slip]) { piece.removeFromParent(); release(piece); } },
   });
@@ -112,15 +135,16 @@ function sunday(at: THREE.Vector3, cast: Cast, set: THREE.Object3D) {
   });
 }
 
-function byTheHurdles(at: THREE.Vector3, cast: Cast, hero: string, speaking: boolean) {
+function byTheHurdles(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, hero: string, speaking: boolean) {
   const visitor = cast.get(speaking ? 'grukka' : hero)?.actor;
-  if (!visitor) return;
-  const reset = visitor.takeMark(6.42, 12.32, -0.76, { 'head.quaternion': e(0.21, 0.12) });
-  const offer = reachWith(visitor, 'r', new THREE.Vector3(0.3, -0.5, 0.6));
-  const target = new THREE.Vector3(5.87, 1.14, 11.71);
-  at.set(5.34, 0.99, 10.6);
+  const muzzle = set.getObjectByName('ewe-muzzle');
+  if (!visitor || !muzzle) return;
+  const target = muzzle.getWorldPosition(new THREE.Vector3());
+  const reset = visitor.takeMark(target.x - 0.55 * visitor.look.scale, target.z + 0.37 * visitor.look.scale, 1.78, { 'head.quaternion': e(0.21, 0.28) });
+  const offer = reachWith(visitor, 'l', new THREE.Vector3(-0.3, -0.5, -0.6));
+  at.set(5.39, 0.99, 10.78);
   return closeUp(cast, [visitor], {
-    framing: frame(7.45, 5.75), nameSide: 'above',
+    framing: frame(6.81, 5.22), nameSide: 'above',
     tick() { offer(target); }, dispose: reset,
   });
 }
@@ -129,7 +153,7 @@ export function onTheHill(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, he
   if (typeof beat === 'object') return lastLoad(at, cast, set, beat);
   if (beat === 'portrait') return holdStill(at, cast, set);
   if (beat === 'bins') return sunday(at, cast, set);
-  if (beat === 'ewes' || beat === 'mind-cart') return byTheHurdles(at, cast, hero, beat === 'mind-cart');
+  if (beat === 'ewes' || beat === 'mind-cart') return byTheHurdles(at, cast, set, hero, beat === 'mind-cart');
   return photographer(at, cast, set, beat);
 }
 

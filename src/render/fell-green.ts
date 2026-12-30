@@ -33,6 +33,14 @@ export function ewes(trotting: boolean) {
     const e = new THREE.Group();
     e.position.set((i - 1) * 1.77, 0, i === 1 ? -0.6 : 0.29);
     e.rotation.y = [0.87, -0.55, -0.32][i]!;
+    if (!trotting && i === 2) {
+      // The oldest leans over the near rail. Keep her muzzle as a mark after batching.
+      e.position.z = 0.68;
+      const lip = new THREE.Object3D();
+      lip.name = 'ewe-muzzle';
+      lip.position.set(0, 0.98, 1.1);
+      e.add(lip);
+    }
     if (trotting) {
       e.name = 'ewe-' + i;
       e.position.set((i - 1) * 1.61, 0, i === 1 ? 0.73 : -0.34);

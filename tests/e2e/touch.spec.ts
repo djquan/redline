@@ -17826,13 +17826,34 @@ test('the village common · the coat, crew, cart and last load stay where you pu
   })).toBe(true);
   await reach(page, '.marker:has-text("Three ewes")');
   await expect(page.locator('.dialogue')).toContainText('brass in their ears', { timeout: 15_000 });
+  await expect.poll(() => page.evaluate(() => {
+    const { units, world } = window.redline.stage;
+    const nose = world.getObjectByName('ewe-muzzle')!;
+    const wrist = units.get('you')!.actor.root.getObjectByName('handslotl')!;
+    return nose.getWorldPosition(nose.position.clone()).distanceTo(wrist.getWorldPosition(wrist.position.clone()));
+  })).toBeLessThan(0.12);
   expect(await green()).toEqual([true, true, true, true, true]);
+  const holding = (name: string) => page.evaluate(key => {
+    const { stage } = window.redline;
+    const photo = stage.world.getObjectByName(key);
+    if (!photo) return false;
+    const linn = stage.units.get('extra-linn')!.actor.root;
+    return ['r', 'l'].every((side, i) => {
+      const hand = linn.getObjectByName('handslot' + side)!;
+      const grip = photo.worldToLocal(hand.getWorldPosition(hand.position.clone()));
+      const p = stage.project(photo.localToWorld(photo.position.clone().set(i ? 0.66 : -0.66, 0, 0)));
+      return Math.abs(grip.x - (i ? 0.6 : -0.6)) < 0.13 && Math.abs(grip.y) < 0.45 && Math.abs(grip.z) < 0.15
+        && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  }, name);
   await reach(page, '.marker:has-text("Glass negatives")');
   await expect(page.locator('.dialogue')).toContainText('weddings', { timeout: 15_000 });
+  await expect.poll(() => holding('crooked-portrait')).toBe(true);
   await expect.poll(() => schoolCast(page, ['linn'])).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('waving to me');
-  await expect.poll(() => hillGuide(page, 'last-train-glass')).toBe(true);
+  await expect.poll(() => holding('last-train-glass')).toBe(true);
+  expect(await hillGuide(page, 'crooked-portrait')).toBe(false);
   await page.setViewportSize({ width: 719, height: 390 });
   await reach(page, '.marker:has-text("Seed potatoes")');
   await expect(page.locator('.dialogue')).toContainText('Six kinds', { timeout: 15_000 });

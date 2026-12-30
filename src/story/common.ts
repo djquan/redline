@@ -125,8 +125,8 @@ async function inspect(d: Director, w: World, load: Load) {
       await d.say(null, 'You know some of these names from the Walking Orchard. One of them is yours.');
     }
   } else {
-    await d.say({ ...LINN, acting: { hill: 'weddings' } }, 'Forty years of weddings. A few funerals. Nine crooked pictures of the same dog. I’ve never been able to get him to sit.');
-    await d.say({ ...LINN, acting: { hill: 'last-train' } }, 'Here’s the last train that stopped at Low Fell. See that man in front with his hand up? I thought he was waving to me.');
+    await d.say({ ...LINN, acting: { hill: 'weddings' } }, 'Forty years of weddings. A few funerals. Nine crooked pictures of the same dog. The stool came out beautifully in all nine.');
+    await d.say({ ...LINN, acting: { hill: 'last-train' } }, 'Last train to stop at Low Fell. See his hand, there? I thought he was waving to me. I waved back.');
     if (w.tale.pack?.some(f => f.id === 'boxcamera') && w.once('flagman-print')) {
       await d.look(f.at, 0.66, { acting: { flagman: 'flagman-print' } });
       await d.say(null, 'Linn holds the glass up against a white cloud. You make a copy with the Box Camera. In the print you can see the two empty fingers of his glove.');
