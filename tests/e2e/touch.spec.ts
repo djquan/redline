@@ -19196,7 +19196,12 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     await reach(page, '.dialogue:has-text("same pane of glass") .next');
     await advanceTo(page, '.dialogue:has-text("You turn out your pocket") .next');
     await expect.poll(() => trainKeepsake(page, end)).toBe(true);
-    if (end === 'seated') await expect(line).toContainText('spout fits the flask');
+    const detail: Record<End, string> = {
+      open: 'thumbprints', dark: 'battery', exchange: 'thread', relieved: 'pencil',
+      nonstop: 'paper cup', seated: 'spout fits the flask', terminus: 'tuning peg',
+      dean: 'last door', forward: 'line left blank',
+    };
+    await expect(line).toContainText(detail[end]);
     await line.locator('.next').tap();
     const choice = page.locator('[data-choice=' + way.id + ']');
     await expect(choice).toBeVisible();

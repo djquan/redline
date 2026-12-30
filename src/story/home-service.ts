@@ -13,7 +13,6 @@ import { isEnding, type End } from './letters';
 import { reflection } from './long-distance';
 import { HOME_SELA, MILLER } from './low-fell';
 import { LUZ } from './market';
-import { trace } from './network-notes';
 import { here } from './number-six';
 import { JOAN, platform, sleeve } from './other-side';
 import { as, DENISE, TRAVELLER, VELL } from './people';
@@ -244,15 +243,26 @@ async function coat(d: Director, w: World, end: End) {
   }
 }
 
+/** The first time you saw it, the clerk had to tell you what it was. */
+const keepsake: Record<End, string> = {
+  open: 'You fit your wrist to the dent in the rubber. Turn it over. Three thumbprints, close together. You had help.',
+  dark: 'The battery is still warm. You tuck it under your arm, just as the man on the dark train did.',
+  exchange: 'A thread of yellow wool slips out of the seat cloth. You wind it round one finger. It keeps coming.',
+  relieved: 'Your pencil. You put the end between your teeth. They settle straight into the little dents.',
+  nonstop: 'Eighteen names inside the paper cup. You read them aloud. For once the train is quiet enough to hear your own voice.',
+  seated: 'The little spout fits the flask perfectly. This time the train takes the bend and you don’t spill a drop.',
+  terminus: 'The tuning peg rolls against your thumb. You can still feel where the string dug in.',
+  dean: 'Vell’s crossed out “Absent” and written “Home”. Beside one name, just “last door”. You know the house.',
+  forward: 'On the back of the photograph, a little drawing of each face. Under yours, a line left blank. You know what goes there.',
+};
+
 async function luggage(d: Director, w: World, end: End) {
   if (w.has('kept-trace')) {
     const cut = { acting: { trainKeepsake: end } };
     if (end === 'seated') await d.look({ x: 4.8, y: 3.65 }, 0.64, cut);
     else if (end === 'nonstop') await d.look({ x: 5.4, y: 3.7 }, 0.88, cut);
     else await d.look({ x: 9.2, y: 4.1 }, 0.96, cut);
-    await d.say(null, end === 'seated'
-      ? 'You turn out your pocket. The little spout fits the flask perfectly. This time the train takes the bend and you don’t spill a drop.'
-      : 'You turn out your pocket. ' + trace(end).name + '. Three weeks ago you could have told the whole story with that.');
+    await d.say(null, 'You turn out your pocket. ' + keepsake[end]);
   } else if (w.has('post-help')) await d.say(null, 'A reply to your call for help has caught in the door. Thirty signatures. ' + (w.has('drove-one') ? 'One of them is yours.' : 'May Flowers has drawn a little hat by hers.'));
   else if (w.has('post-here')) await d.say(null, end === 'exchange'
     ? 'The envelope comes back. Someone at Claims has written “I delivered it myself.” There’s no reply inside.'
@@ -310,7 +320,7 @@ async function station(d: Director, w: World, end: End) {
     await d.say(agent, 'I brought a torch. Give me a hand with the gate. You can get right down to the window from here.');
   } else if (end === 'forward') {
     await d.say(agent, 'I know who you are. You’re the one I rang about the little girl. Did you ever find her house?');
-    await d.say(null, 'It’s the first time anyone here has recognized you since the nine hundred signed your coat.');
+    await d.say(null, 'It’s the first time anyone here has recognized you since the nine hundred signed the tag on your coat.');
   } else if (end === 'exchange') {
     const love = MATES.find(m => w.has('exchanged-' + m));
     await d.say(null, 'The train goes by. For a few awful seconds you’re searching every window for ' + (love ? firstName(love) : 'the person who took your seat') + '.');
