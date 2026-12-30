@@ -12,7 +12,7 @@ import { CastSign, signCenters } from './class-magic';
 import { post } from './sixpence';
 import { cyl, glow } from './solids';
 import { type Cab, dressCars, lendCarriage, seatDrivers, takingTheStrain } from './school-train';
-import { pocketFares, rollingRoad, transferSlip } from './depot';
+import { caseMail, pocketFares, rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { separateCopies } from './carbon';
 import { compareForms, schoolThings, toothReceipt, underFlap } from './school-bag';
@@ -1204,6 +1204,7 @@ export class Stage {
     if (shot === 'bag-contents') return this.insert(schoolThings());
     if (shot === 'bag-corner' || shot === 'bag-signed') return this.insert(underFlap(shot === 'bag-signed'));
     if (shot === 'separate-copies') return this.insert(separateCopies());
+    if (shot === 'claim-37' || shot === 'postman-letter') return this.insert(caseMail(shot === 'claim-37'));
     if (shot === 'pocket-fares') return this.insert(pocketFares());
     if (shot === 'both-forms') return this.insert(compareForms());
     if (shot === 'matching-fives') return this.insert(matchingFives());

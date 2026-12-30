@@ -16516,6 +16516,22 @@ test('the Siding between floors remembers every errand, including friends who st
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['margin-boats', ...friends.map(m => 'carry-' + m)]));
 });
 
+for (const [choice, paper, width, height] of [
+  ['letters', 'postman-letter', 344, 594], ['labels', 'claim-37', 741, 366],
+] as const) test('the humming case goes up to the market by ' + choice, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'depot', tale([], w => {
+    w.end('open'); w.tale.level = 7; w.flag('city-divide'); w.flag('suds-scrapped');
+  }), 16, { reduceMotion: true, largeText: true });
+  await reach(page, '[data-choice=motor]');
+  await reach(page, '.dialogue:has-text("still humming") .next');
+  await reach(page, '[data-choice=' + choice + ']');
+  await expect.poll(() => readableInsert(page, paper)).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => readableInsert(page, paper)).toBe(false);
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('sack-' + choice);
+});
+
 test('the emergency brake leads to a passenger rescue, two visible Bells and level eight', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await openStory(page, 'depot', tale(['brannoch'], w => {

@@ -138,6 +138,49 @@ export function rollingRoad(car: THREE.Object3D) {
   };
 }
 
+/** The two ways to identify the humming case before it reaches Union Market. */
+export function caseMail(tag: boolean) {
+  const group = new THREE.Group();
+  const paper = printedFace(tag ? 'claim-37' : 'postman-letter', new THREE.PlaneGeometry(3.76, 2.08), 940, 520, g => {
+    const ink = '#203d56', red = '#ad3930';
+    g.fillStyle = tag ? '#f4d591' : '#fff1cf';
+    g.fillRect(0, 0, 940, 520);
+    g.fillStyle = g.strokeStyle = ink;
+    g.lineWidth = 7;
+    g.strokeRect(24, 24, 892, 472);
+    if (tag) {
+      g.font = 'bold 57px Overpass, sans-serif';
+      g.fillText('BAGGAGE CLAIM', 70, 116);
+      g.fillRect(70, 143, 488, 7);
+      g.font = 'bold 230px Alegreya, serif';
+      g.fillText('37', 182, 355);
+      g.font = 'bold 51px Overpass, sans-serif';
+      g.fillText('UNION MARKET', 94, 446);
+      g.setLineDash([14, 13]); g.beginPath(); g.moveTo(612, 0); g.lineTo(612, 520); g.stroke();
+      g.translate(762, 260); g.rotate(-Math.PI / 2);
+      g.fillStyle = red; g.font = 'bold 57px Overpass, sans-serif'; g.textAlign = 'center';
+      g.fillText('KEEP IN SHADE', 0, 18, 399);
+      return;
+    }
+    g.fillStyle = red; g.fillRect(719, 53, 161, 149);
+    g.fillStyle = '#ffe7a6'; g.font = 'bold 72px Alegreya, serif'; g.fillText('5¢', 764, 149);
+    g.strokeStyle = '#273c55a1'; g.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      g.save(); g.translate(535, 83 + i * 25);
+      g.stroke(new Path2D('M0 0 Q60 -21 120 0 T240 0 T360 0')); g.restore();
+    }
+    g.fillStyle = ink; g.font = 'italic bold 103px Alegreya, serif';
+    g.fillText('To the postman', 85, 275);
+    g.font = 'italic 75px Alegreya, serif'; g.fillText('Union Market', 171, 370);
+    g.fillStyle = red; g.font = 'bold 42px Overpass, sans-serif'; g.fillText('RE · CASE 37', 609, 453);
+  });
+  group.add(paper);
+  return closeup(group, true, (_, lift) => {
+    group.position.y = -0.8 * (1 - lift);
+    group.rotation.z = tag ? 0.05 : -0.035;
+  });
+}
+
 /** One trip to the staff room. Clancy only wants the paper. */
 export function pocketFares() {
   const group = new THREE.Group();

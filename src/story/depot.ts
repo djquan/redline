@@ -144,18 +144,20 @@ async function walkway(d: Director, w: World) {
     w.flag('lift-jammed');
     w.did('You walked everyone out through the service tunnel. The empty train blocks the street lift.');
   } else if (w.has('city-divide')) {
-    await d.say(null, 'Beyond the tram, four luggage cars rest on a slope. Someone has already opened the nearest door a crack.');
+    await d.say(null, 'The rollers fall silent. Below the tram, in one of four cars full of luggage, something’s still humming.');
     if (w.has('flowers-claim')) {
       w.flag('flowers-sent');
       await d.say(null, 'The umbrella on your ticket matches a little red case by the door. One person on each step, hand to hand, all the way up to May.');
     }
-    const send = await d.choose(SYLVIE, 'The dumbwaiter takes one sack. What goes up to Luz?', [
+    await d.look({ x: 10, y: 4 }, 0.44);
+    const send = await d.choose({ ...SYLVIE, addressParty: true }, 'Luz has the passengers upstairs. We’ve got their things. The dumbwaiter takes one sack. What do we send up?', [
       { id: 'labels', text: 'The luggage tags, in order.' },
       { id: 'letters', text: 'Sixty years of mail.' },
     ]);
     w.flag('sack-' + send.id);
-    await d.say(null, send.id === 'labels' ? 'You number each case in chalk. On the way back down the sack contains thirty-seven claim slips.'
-      : 'You find one addressed to the postman. You put it on top.');
+    await d.look({ x: 10, y: 4 }, 0.54, { acting: send.id === 'labels' ? 'claim-37' : 'postman-letter' });
+    await d.say(null, send.id === 'labels' ? 'You chalk a number on each case. Thirty-seven claim slips come back down. The last one sticks to your thumb.'
+      : 'There’s a letter for the postman. It smells of clover and the flap’s stuck down with wax. You put it on top.');
     w.did(send.id === 'labels' ? 'Luz is matching luggage tags to owners upstairs.' : 'You sent sixty years of letters up to the market.');
   } else if (w.has('city-roof')) {
     await d.say(SYLVIE, 'Hear that whine? The brake up on the roof. They’ll be there all night unless we lock it from this end.');
