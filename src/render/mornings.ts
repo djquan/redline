@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { SHIFT_CREW } from '../rules/time-cards';
 import type { SleeveArt } from '../story/mornings';
+import { release } from './assets';
 import { closeup, printedFace } from './closeup';
+import { frame, type Performance } from './performance';
 
 type Ink = CanvasRenderingContext2D;
 const ink = '#173c42', red = '#b63821', cream = '#ffedc6', gold = '#f6a332';
@@ -12,6 +14,46 @@ function text(g: Ink, words: string, x: number, y: number, size: number, color =
 
 function circle(g: Ink, x: number, y: number, r: number, color: string) {
   g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+}
+
+/** The label survives long enough for the rider to recognize the paw print. */
+export function burningRecord(set: THREE.Object3D): Performance | undefined {
+  const furnace = set.getObjectByName('furnace-3')?.parent;
+  if (!furnace) return;
+  const record = printedFace('dog-record', new THREE.PlaneGeometry(1.91, 1.91, 18, 18), 320, 320, g => {
+    circle(g, 160, 160, 159, '#fa642c');
+    circle(g, 160, 160, 154, '#1c1525');
+    g.strokeStyle = '#6a5263'; g.lineWidth = 3;
+    for (let r = 87; r < 151; r += 13) {
+      g.beginPath(); g.arc(160, 160, r, 0, 2 * Math.PI); g.stroke();
+    }
+    circle(g, 160, 160, 76, gold);
+    circle(g, 160, 181, 32, ink);
+    for (const x of [-46, -17, 17, 46]) circle(g, 160 + x, Math.abs(x) > 30 ? 147 : 125, 14, ink);
+    circle(g, 160, 160, 6, cream);
+  });
+  record.material.alphaTest = 0.5;
+  record.material.side = THREE.DoubleSide;
+  record.scale.setScalar(0.84);
+  furnace.add(record);
+  const points = record.geometry.getAttribute('position');
+  let t = 0;
+  return {
+    featured: furnace, framing: frame(8.1, 7.42),
+    tick(dt, still) {
+      if (t >= 1.67) return;
+      t = still ? 2 : t + dt;
+      const soften = THREE.MathUtils.smoothstep(t, 0.21, 1.67);
+      record.position.set(0, 1.35 - 0.12 * soften, 1.47 - 0.39 * soften);
+      record.rotation.set(-0.71 + 0.39 * soften, 0.38, 0.48 - 0.59 * soften);
+      for (let i = 0; i < points.count; i++) {
+        const x = points.getX(i), y = points.getY(i);
+        points.setZ(i, soften * (0.57 * x * x - 0.28 * y * y));
+      }
+      points.needsUpdate = true;
+    },
+    dispose() { record.removeFromParent(); release(record); },
+  };
 }
 
 /** The back of the file cabinet faces the time clock at Furnace No. 3. */

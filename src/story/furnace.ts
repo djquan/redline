@@ -14,12 +14,12 @@ async function examine(d: Director, w: World, pick: string) {
     w.flag('orange-ledger');
     await d.look({ x: 18, y: 5 }, 0.65, { acting: 'noon-card' });
     await d.say(null, 'Vera Noon punched in on Monday at six. At ten she fed the first four hours into the furnace. At ten past she asked if she was late.');
-    await d.say(VERA, 'I did wonder about the blisters.');
+    await d.say(VERA, 'Four hours. Well, that explains the blisters.');
   } else {
     w.flag('orange-song');
     await d.look({ x: 9, y: 11 }, 0.65, { acting: { sleeve: 'breakfast' } });
     await d.say(null, 'You drop the needle. A knife scrapes burnt toast over a sink. A woman hums a tune. A much smaller voice comes in half a beat behind.');
-    if (w.along('fizzwick')) await d.say(as('fizzwick'), 'Don’t tell her she’s late. She’s learning the part where her mother comes in.');
+    if (w.along('fizzwick')) await d.say(as('fizzwick'), 'Hear how her mum slows down a touch? By the end they’re singing together.');
   }
   await d.look({ x: 9, y: 6 }, 0.78);
 }
@@ -27,7 +27,7 @@ async function examine(d: Director, w: World, pick: string) {
 async function bargain(d: Director, w: World): Promise<Chosen> {
   let keep = false;
   for (;;) {
-    const trade = await d.choose(VERA, keep ? 'All right. You keep your morning. What else have we got?' : 'What do I put on the belt instead?', [
+    const trade = await d.choose(VERA, keep ? 'All right. You keep your morning. What else have we got?' : 'How do we keep the ward warm without burning Ada’s breakfast?', [
       ...only(w.has('punch-green'), { id: 'prunings', text: 'Try Leon’s pear cutting. It’ll grow faster than you can burn it.', why: 'Walking Orchard' }),
       ...only(w.has('orange-ledger'), { id: 'strike', text: 'Show the crew their cards. Shut this line down together.', why: 'The hospital has an emergency boiler' }),
       ...only(w.has('punch-silver'), { id: 'wine', text: 'Send the heat bill to the Long Table.', why: 'You have the club’s account number' }),
@@ -50,9 +50,10 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
   await d.scene('kiln');
   const foreman = { ...VERA, id: 'extra-vera' as const, at: { x: 9, y: 6 }, facing: { x: 6, y: 8 } };
   await d.crowd([{ ...foreman, at: { x: 16, y: 2 } }, ...workers('on-duty')]);
-  await d.look({ x: 10.6, y: 3.8 }, 1.12, { line: 2, at: { x: 15.6, y: 0.65 }, wide: 0.58 });
+  await d.look({ x: 10.6, y: 3.8 }, 1.12, { line: 2, at: { x: 15.6, y: 0.65 }, wide: 0.58, insert: { line: 2, shot: 'dog-record' } });
   await d.say(null, 'Orange Line. The Memory Works.', 'A record curls in the heat of Furnace No. 3. For a second you remember the weight of a dog’s head on your knee. You’ve never met that dog.');
-  await d.say(VERA, 'Don’t call him. That’s somebody else’s dog. We press memories onto records here. Once they burn, the owner forgets.');
+  await d.look({ x: 16, y: 2 }, 0.42);
+  await d.say(VERA, 'Don’t whistle. He won’t come. That’s somebody else’s dog. We press memories onto records here. Burn one and the owner forgets.');
   await d.look({ x: 12, y: 4 }, 1.06);
   await d.walk(foreman.id, [foreman.at]);
   const pick = await d.roam([
@@ -60,8 +61,8 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
     { id: 'dial', label: 'Play a sleeve', at: { x: 9, y: 11 }, footprint: [8, 9, 10, 11].map(x => ({ x, y: 11 })), purpose: 'lead' },
   ]);
   await examine(d, w, pick);
-  await d.say(VERA, 'Next on the belt is Ada’s breakfast. Her mum singing over the toast. That record buys the children’s ward six minutes of heat.',
-    'I need those six minutes to get the spare boiler lit. I could take your first morning in Washington instead. You won’t miss it. I’m told.');
+  await d.say(VERA, 'Ada’s breakfast is next on the belt. Her mum singing over the toast. Burn that record and I can heat the children’s ward for six minutes.',
+    'That’s how long it takes to light the spare boiler. I could use your first morning in Washington instead. They tell me you won’t miss it.');
   const trade = await bargain(d, w);
   if (trade.id === 'furnace' || trade.passed === false) {
     if (trade.passed === false) await d.say(VERA, 'That got us a minute. Do you know a longer one? Oh hell, here come the stokers.');

@@ -22009,9 +22009,12 @@ async function atThirdFurnace(page: Page) {
   await expect.poll(() => page.evaluate(() => {
     const stage = window.redline.stage;
     const plate = stage.world.getObjectByName('furnace-3')!;
+    const record = stage.world.getObjectByName('dog-record') as Mesh | undefined;
+    if (!record || record.geometry.getAttribute('position').getZ(0) < 0.15) return false;
+    const paw = record.getWorldPosition(record.position.clone());
     const label = plate.getWorldPosition(plate.position.clone());
     const vera = stage.middle('extra-vera');
-    return vera.distanceTo(label) < 6 && [vera, label].every(point => {
+    return vera.distanceTo(label) < 6 && paw.distanceTo(label) < 3 && [vera, label, paw].every(point => {
       const p = stage.project(point);
       return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
     });
@@ -22028,6 +22031,7 @@ test('the spare boiler · twenty-three hands and a map in each boot', async ({ p
   await expect.poll(() => clockRoom(page)).toMatchObject({ count: 5, rosa: true });
   await atThirdFurnace(page);
   await reach(page, '.marker:has-text("Read the time cards")');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('dog-record'))).toBe(false);
   await advanceTo(page, '.dialogue:has-text("Ada’s breakfast") .next');
   await expect(page.locator('.dialogue')).toContainText('children’s ward');
   await reach(page, '[data-choice=strike]');

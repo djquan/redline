@@ -1,3 +1,4 @@
+import { burningRecord } from './mornings';
 import { askToPlay, noseFlick, numberFour } from './bell-friend';
 import { hourTogether } from './an-hour';
 import { firstArrival, handshake, scratchEars, windowAnswer } from './night-porter';
@@ -544,6 +545,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'say-goodbye': case 'mirror-hands': case 'em-changes': case 'you-change': return handshake(shot, at, cast, hero);
     case 'wet-scarf': case 'little-laugh': return windowAnswer(at, cast, shot === 'little-laugh');
     case 'yard-line': return yardLine(at, cast, hero, set);
+    case 'dog-record': return burningRecord(set);
     case 'leon-board': return showBoard(at, cast, set);
     case 'read-peaches': return player && readPeaches(at, cast, player.actor, set);
     case 'snagged-hem': case 'ward-pressure': return player && finAtWork(at, cast, player.actor, shot === 'snagged-hem');
