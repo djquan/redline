@@ -144,7 +144,7 @@ import { marketBoard } from './market-board';
 import { notifyCars } from './stop-order';
 import { flagmanPrint } from './flagman';
 import { lastDrop, elevenSneezes } from './late-plates';
-import { setBreakfast, cupInHand, wedgeInHand } from './bell-cup';
+import { setBreakfast, cupInHand, passingTrain, wedgeInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { lunchTray, plateAddress, pressLocks, typeCase } from './type-case';
 import { printersMouse } from './pica';
@@ -1131,6 +1131,7 @@ export class Stage {
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
     if (shot === 'borrowed-pencil') return this.insert(borrowedPencil());
+    if (typeof shot === 'object' && 'underTable' in shot) return this.insert(passingTrain(shot.underTable));
     if (typeof shot === 'object' && 'bellCup' in shot) return this.insert(cupInHand(shot.bellCup, !!shot.picnic));
     if (typeof shot === 'object' && 'mileSignal' in shot) {
       const mila = this.units.get('extra-mila'), rider = this.units.get(hero);

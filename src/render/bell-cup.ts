@@ -149,3 +149,30 @@ export function cupInHand(kind: CupHandle, picnic: boolean) {
     handle.rotation.z = 0.287 * drop;
   });
 }
+
+/** The train passes beneath Number Six before we ever see it. The loose
+ * handle is still attached if Ada hasn't tried to pick up the cup yet. */
+export function passingTrain(kind: CupHandle) {
+  const table = new THREE.Group(), cup = mug('breakfast');
+  cup.add(paintedTrain(), ear(kind, true));
+  table.add(tablecloth('passing-train', false), cup);
+  cup.rotation.set(0.86, 0, 0.02);
+  const rings = [0, 1, 2].map(() => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.665, 40),
+      new THREE.MeshBasicMaterial({ color: '#ffce8d', transparent: true, depthWrite: false }));
+    ring.name = 'coffee-ripple';
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.849;
+    cup.add(ring);
+    return ring;
+  });
+  return closeup(table, true, (t, lift, _, still) => {
+    const time = still ? 0.31 : t;
+    cup.position.x = 0.015 * Math.sin(time * 37) * lift;
+    rings.forEach((ring, i) => {
+      const wave = (time * 0.79 + i / 3) % 1;
+      ring.scale.setScalar(0.12 + wave * 0.91);
+      ring.material.opacity = 0.78 * Math.sin(Math.PI * wave);
+    });
+  });
+}

@@ -24459,6 +24459,12 @@ for (const [breakfast, repair, echo, width, height] of [
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect.poll(sitting).toEqual([9, 6]);
   }
+  await advanceTo(page, '.dialogue:has-text("See the coffee") .next');
+  await expect.poll(() => readableInsert(page, 'passing-train')).toBe(true);
+  await expect.poll(() => page.evaluate(kind => {
+    const mug = window.redline.stage.world.getObjectByName('story-closeup')?.getObjectByName('breakfast-cup');
+    return !!mug?.getObjectByName('handle-' + kind) && !!mug.getObjectByName('coffee-ripple');
+  }, repair)).toBe(true);
   await reach(page, '[data-choice=count]');
   const birthday = (await saved(page)).tale;
   expect(birthday.flags).toContain('cup-' + repair);
