@@ -96,6 +96,7 @@ async function supper(d: Director, w: World) {
   await d.look(place, 0.68);
   await d.say(JOE, 'I’ll just get you a fork.');
   await d.say(NILES, 'Joe. That one’s yours.');
+  await d.look(place, 0.5, { acting: 'joes-fork' });
   await d.say(null, 'Joe sits with both hands round the potato. For a minute the loudest sound in the room is twelve forks on china.');
   await d.say({ ...JOE, acting: 'still-hot' }, 'It’s still hot.');
   w.flag('joe-dinner');
@@ -118,20 +119,22 @@ export const SILVER: Chapter['play'] = async (d, w) => {
   ]);
   if (seat.id === 'menu') {
     w.flag('silver-menu');
+    await d.look(NILES_SEAT, 0.46, { acting: 'club-menu' });
     await d.say(null, 'Ada’s address is on the menu. “One year of life in exchange for 6 Plover Street.” In the small print, “Leave before dessert and the house reverts to the tenants.”');
   } else if (seat.id === 'hum') {
     await d.say(null, 'Niles joins in on the last verse. Half a beat late. Then he sees the address on Ada’s ticket.');
     w.flag('silver-hum');
   }
   await d.say(NILES, seat.id === 'family' ? 'You know my granddaughter? I used to do the washing up with Ada in one arm. Lost a few plates that way.'
-    : 'Six Plover Street. Is that where you got that ticket? From my granddaughter Ada?',
-    'She was six weeks old. The doctor gave me three weeks to live. I signed the house over to this club for one more year with my family.');
+    : seat.id === 'menu' ? 'I never turned it over. Same soup every year. That ticket of yours … did my granddaughter Ada give it to you?'
+      : 'Six Plover Street. Is that where you got that ticket? From my granddaughter Ada?',
+    'Ada was six weeks old. My doctor gave me three weeks to live. I gave the club our house for one more year of life. I wanted to see her walk.');
   if (w.has('punch-green')) await d.say(null, 'You unfold the rubbing from the orchard. He holds his hand level with his chest. “Tall enough to see out.”');
   await chorus(d, w, {
     pip: 'One year. Did they say where you had to spend it?',
     maren: 'How long have you been sitting here, sir?',
   }, 1);
-  await d.say(NILES, 'It’s been eight years outside. In here it’s my hundred and fourteenth Christmas. At midnight the clock goes back and they bring the soup round again.');
+  await d.say(NILES, 'Eight years have gone by outside. In here it’s my hundred and fourteenth Christmas. At midnight the clock goes back and they bring the soup round again.');
   const bill = await d.choose(NILES, 'I can go home when dinner’s over. How do I get to the end of it?', [
     ...only(w.has('silver-menu') || w.has('ada-receipt'), { id: 'walk', text: 'Walk out before dessert. The house goes back to your family.', why: w.has('silver-menu') ? 'The small print' : 'Ada’s rent receipt' }),
     ...only(w.has('silver-hum') || w.has('punch-green'), { id: 'birthday', text: 'Ask him to come home for Ada’s next birthday.', why: 'He remembers what he came here for' }),
@@ -166,8 +169,11 @@ export const SILVER: Chapter['play'] = async (d, w) => {
     w.flag('silver-left');
     await d.say(NILES, 'Will you do me a kindness? Hold the chair while I stand. I seem to have forgotten the order my knees go in.');
   }
-  if (!w.has('silver-broken')) await d.crowd(w.has('silver-twelve') ? [up] : [up, ...diners.filter(person => person.id !== up.id)]);
-  await d.look(up.at, 0.58);
+  if (!w.has('silver-broken')) {
+    const beside = { ...waiter, at: { x: 9, y: 6 }, facing: up.at };
+    await d.crowd(w.has('silver-twelve') ? [up, beside] : [up, ...diners.filter(person => person.id !== up.id)]);
+  }
+  await d.look(up.at, 0.47);
   await d.say(NILES, bill.id === 'birthday' ? 'What do you get a girl for her ninth birthday? I was going to buy her first pair of shoes.'
     : w.has('joe-dinner') ? 'Joe’s going to walk a bit of the way with me. A hundred and fourteen Christmases together and I never asked him where he lived.'
     : 'I’ll go on foot. That gives me a good long while to think of what to say to my daughter.');

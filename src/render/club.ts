@@ -1,8 +1,43 @@
 import * as THREE from 'three';
 import { release } from './assets';
+import { closeup, printedFace } from './closeup';
 import { steamRibbon } from './steam';
-import { e, frame, turn, type Performance, type Performer } from './performance';
+import { e, frame, reachWith, turn, type Performance, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat } from './solids';
+
+/** The price is printed on the back of the Christmas menu. */
+export function clubMenu() {
+  const menu = new THREE.Group();
+  const back = printedFace('club-menu', new THREE.PlaneGeometry(3.12, 3.14), 800, 808, g => {
+    const wine = '#591832', gold = '#e4ad53', paper = '#fff0c7';
+    g.fillStyle = wine; g.fillRect(0, 0, 800, 808);
+    g.strokeStyle = gold; g.lineWidth = 5; g.strokeRect(18, 18, 764, 772);
+    g.fillStyle = paper; g.fillRect(39, 196, 722, 570);
+    for (const x of [40, 760]) for (const y of [196, 765]) {
+      g.fillStyle = wine; g.beginPath(); g.arc(x, y, 32, 0, 2 * Math.PI); g.fill();
+      g.strokeStyle = gold; g.lineWidth = 3; g.stroke();
+    }
+    const line = (words: string, y: number, font: string, color = wine) => {
+      g.fillStyle = color; g.font = font; g.textAlign = 'center'; g.fillText(words, 400, y, 645);
+    };
+    line('The Annuity Club', 115, 'bold 81px Alegreya, serif', paper);
+    line('CHRISTMAS DINNER     •     A/C 006', 167, 'bold 34px Overpass, sans-serif', gold);
+    line('One year of life', 301, 'italic 81px Alegreya, serif');
+    line('in exchange for', 365, 'italic 52px Alegreya, serif');
+    line('6 Plover Street', 466, 'bold 87px Alegreya, serif');
+    g.fillStyle = '#b57134';
+    for (const x of [112, 440]) g.fillRect(x, 521, 248, 4);
+    g.save(); g.translate(400, 523); g.rotate(Math.PI / 4); g.fillRect(-12, -12, 24, 24); g.restore();
+    line('Leave before dessert', 609, 'bold 58px Alegreya, serif');
+    line('and the house reverts', 666, '53px Alegreya, serif');
+    line('to the tenants.', 721, '53px Alegreya, serif');
+  });
+  menu.add(back);
+  return closeup(menu, true, (_, lift) => {
+    menu.rotation.set(0, 1.45 * (1 - lift), -0.029);
+    menu.position.y = -0.41 * (1 - lift);
+  });
+}
 
 /** On the two sideboards sit the ledger and the hot dish. Each dining
  * table has two covers facing each other on opposite corners. */
@@ -93,7 +128,7 @@ export function dinner(table: THREE.Group, service: number, tablePaints: readonl
 }
 
 /** Joe has spent a century leaning over other people's suppers. */
-export function firstBite(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D): Performance | undefined {
+export function firstBite(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, answer: boolean): Performance | undefined {
   const joe = cast.get('extra-joe')?.actor;
   const spud = set.getObjectByName('joe-supper');
   if (!joe || !spud?.visible) return;
@@ -105,26 +140,35 @@ export function firstBite(at: THREE.Vector3, cast: ReadonlyMap<string, Performer
   spud.getWorldPosition(at);
   at.lerp(joe.root.position, 0.59);
   at.y = 1.64;
-  const look = turn(joe, 'head', e(0.19, -0.05, 0.08), e(-0.44, 0.5, -0.08));
-  const arms = [-1, 1].map(sign => {
-    const side = sign < 0 ? 'l' : 'r';
-    return [
-      turn(joe, 'upperarm' + side, e(2.4, 0, 0.42 * sign), e(1.73, 0, 0.27 * sign)),
-      turn(joe, 'lowerarm' + side, e(-0.32, 0, -0.6 * sign), e(-0.24, 0, -0.18 * sign)),
-    ] as const;
-  });
+  const look = turn(joe, 'head', e(-0.15, 0.14, 0.08), e(-0.44, 0.5, -0.08));
+  const chair = joe.root.position.clone(), plate = spud.position.clone();
+  const lean = turn(joe, 'spine', e(0.19), e(0.06));
+  const left = reachWith(joe, 'l', new THREE.Vector3(1, -1, 0));
+  const right = reachWith(joe, 'r', new THREE.Vector3(-1, -1, 0));
+  const goal = spud.getWorldPosition(new THREE.Vector3()), point = new THREE.Vector3();
+  joe.root.position.z += 0.34;
   let elapsed = 0;
   return {
     framing: frame(4.29, 3.64), nameSide: 'above',
     tick(dt, still) {
       elapsed = still ? 2 : elapsed + dt;
       if (!still) curl(elapsed);
-      look(THREE.MathUtils.smoothstep(elapsed, 0.47, 1.18));
-      arms.forEach(([upper, lower], i) => {
-        const touch = THREE.MathUtils.smoothstep(elapsed, 0.04 + i * 0.112, 0.61 + i * 0.112);
-        upper(touch); lower(touch);
-      });
+      const lift = answer ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.24, 1.26);
+      lean(lift);
+      look(answer ? THREE.MathUtils.smoothstep(elapsed, 0.21, 0.96) : 0);
+      // Bring his supper back from the edge of the plate, keeping the two halves in his palms.
+      point.copy(goal);
+      point.z -= 0.28 + 0.13 * lift;
+      point.y += 0.26 + 0.13 * lift;
+      point.x += 0.31;
+      left(point);
+      point.x -= 0.62;
+      right(point);
+      joe.grip('main')!.getWorldPosition(spud.position);
+      spud.position.lerp(joe.grip('off')!.getWorldPosition(point), 0.5);
+      spud.position.y -= 0.25;
+      spud.parent!.worldToLocal(spud.position);
     },
-    dispose() { steam.removeFromParent(); release(steam); },
+    dispose() { joe.root.position.copy(chair); spud.position.copy(plate); steam.removeFromParent(); release(steam); },
   };
 }

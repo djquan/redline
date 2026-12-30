@@ -634,7 +634,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'twenty-miles': return twentyMiles(at, set);
     case 'last-minute': return lastMinute(at, cast, hero, set);
     case 'keyhole': case 'thirteen': return windHour(at, set, shot === 'thirteen');
-    case 'still-hot': return firstBite(at, cast, set);
+    case 'joes-fork': case 'still-hot': return firstBite(at, cast, set, shot === 'still-hot');
     case 'show-of-hands': return showOfHands(at, cast);
     case 'twelve-lines': case 'read-back': return testimony(shot, at, cast, set);
     case 'an-lunch': case 'an-address': case 'an-bard': return anOnBoard(shot, at, cast, hero, set);

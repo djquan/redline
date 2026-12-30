@@ -15827,6 +15827,7 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
   expect(await guests()).toEqual({ seated: 11, joe: false, apron: true, book: true, cover: true });
   expect(await holdingWeapon()).toBe(false);
   await pick('menu');
+  await expect.poll(() => readableInsert(page, 'club-menu')).toBe(true);
   await pick('last-order');
   await marker('Order book');
   await expect(page.locator('.dialogue')).toContainText('Eleven served');
@@ -15852,15 +15853,30 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
   expect(await meal()).toEqual([true, false, true, false]);
   await marker('Serve supper');
   await pick('serve-joe');
-  await reach(page, '.dialogue:has-text("twelve forks") .next');
+  const inBothHands = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const joe = stage.units.get('extra-joe')!.actor;
+    const meal = stage.world.getObjectByName('joe-supper')!;
+    const center = meal.getWorldPosition(meal.position.clone());
+    center.y += 0.26;
+    const p = stage.project(center.clone());
+    return center.y > 1.39 && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement &&
+      (['main', 'off'] as const).every(hand => joe.grip(hand)!.getWorldPosition(center.clone()).distanceTo(center) < 0.4);
+  });
+  await advanceTo(page, '.dialogue:has-text("twelve forks") .next');
+  await expect.poll(inBothHands).toBe(true);
+  await page.locator('.dialogue .next').tap();
   expect(await guests()).toMatchObject({ seated: 12, joe: true });
   expect(await meal()).toEqual([false, false, false, true]);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('still hot');
   await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('hot-potato')?.visible)).toBe(true);
+  await expect.poll(inBothHands).toBe(true);
   expect(await meal()).toEqual([false, false, false, true]);
   expect((await guests()).seated).toBe(12);
+  await advanceTo(page, '.dialogue:has-text("never asked him") .next');
+  await expectCastInView(page, ['extra-joe', 'extra-niles']);
   await reach(page, '.dialogue:has-text("six silver") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['silver-twelve', 'joe-dinner', 'punch-silver']));
 });
