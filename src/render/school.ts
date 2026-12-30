@@ -103,14 +103,18 @@ export function classroomDoor() {
   box(g, 2.85, 1.43, 0.13, 0, 3.39, 0.53, glow('#ffda83', 0.78));
   for (const x of [-0.48, 0.48]) box(g, 0.09, 1.47, 0.11, x, 3.36, 0.6, frame);
   box(g, 3.37, 0.19, 0.07, 0, 0.29, 0.45, cream);
-  box(g, 0.44, 0.86, 0.09, 1.27, 1.38, 0.47, frame);
-  box(g, 0.17, 0.17, 0.13, 1.27, 1.74, 0.51, edge);
+  // The square spindle is low enough for a pupil to operate unaided.
+  box(g, 0.44, 0.86, 0.09, 1.27, 0.78, 0.47, frame);
+  box(g, 0.17, 0.17, 0.13, 1.27, 1.14, 0.51, edge);
   const knob = new THREE.Group();
   knob.name = 'inside-handle';
+  knob.position.set(1.27, 1.21, 1);
   knob.visible = false;
   g.add(knob);
-  cyl(knob, 0.32, 0.32, 0.35, 1.27, 1.64, 0.82, gold).rotation.x = Math.PI / 2;
-  cyl(knob, 0.16, 0.23, 0.12, 1.27, 1.76, 1, cream).rotation.x = Math.PI / 2;
+  box(knob, 0.15, 0.15, 0.25, 0, -0.075, -0.4, edge);
+  cyl(knob, 0.32, 0.32, 0.35, 0, -0.175, -0.18, gold).rotation.x = Math.PI / 2;
+  cyl(knob, 0.16, 0.23, 0.12, 0, -0.06, 0, cream).rotation.x = Math.PI / 2;
+  box(knob, 0.047, 0.207, 0.018, 0, -0.1, 0.06, frame);
   return batchSolids(g, [frame, wood, cream, edge]);
 }
 

@@ -101,22 +101,23 @@ async function explore(d: Director, w: World) {
       await margin(d, w);
     } else if (target === 'knob') {
       w.flag('door-checked');
-      await d.look({ x: 2.65, y: 0.65 }, 0.42);
+      await d.look({ x: 2.65, y: 0.65 }, 0.42, w.has('carry-pip') ? { acting: { classroom: 'fit' } } : undefined);
       if (w.has('carry-pip')) {
         await d.showObject('inside-handle', true);
         await d.say(null, 'Both hands. A quarter turn. The brass knob catches with a click you feel in your wrists.');
-        await deliver(d, w, 'pip', 'Pip’s doorknob opens the schoolroom from the inside.', 'That’s it. Go on then. Try it.');
-        await d.say(GIRL, 'Does Miss Keene know how to take it off?');
-        await d.say(null, 'You show her how to put it back.');
+        await deliver(d, w, 'pip', 'Pip’s doorknob opens the schoolroom from the inside.', 'Try it, Birdie. Best sound in the world, a lock giving in.', { classroom: 'knob' });
+        await d.say({ ...GIRL, acting: { classroom: 'turn' } }, 'Does Miss Keene know how to take it off?');
+        await d.look({ x: 3, y: 1 }, 0.42, { acting: { classroom: 'catch' } });
+        await d.say(null, 'You show her how to put it back. Then she does it again with her eyes shut.');
       } else await d.say(null, 'The door has no handle on this side. Through a little square hole you can see a yard full of wet leaves.');
     } else if (target === 'rope') {
       w.flag('alarm-checked');
-      await d.look({ x: 5, y: 0.35 }, 0.47);
+      await d.look({ x: 5, y: 0.35 }, 0.47, w.has('carry-maren') ? { acting: { classroom: 'splice' } } : undefined);
       if (w.has('carry-maren')) {
         await d.showObject('bell-extension', true);
         await d.say(null, 'You splice in the extra rope. The loop hangs just off the boards.');
-        await deliver(d, w, 'maren', 'Maren’s loop lets the smallest pupil sound the alarm.', 'Have a go. I’ve always wanted to know who comes running.');
-        await d.say(GIRL, 'I’m saving it. When I ring this everybody has to come outside. Even the people in the offices.');
+        await deliver(d, w, 'maren', 'Maren’s loop lets the smallest pupil sound the alarm.', 'At the watch house we had to be out the door by the third stroke. Give it a pull. Let’s see who comes running.', { classroom: 'loop' });
+        await d.say({ ...GIRL, acting: { classroom: 'wait' } }, 'I’m saving it. When I ring this, everybody has to come outside. Even the people in the offices.');
       } else await d.say(null, 'Half a dozen little dents in the wall where someone has tried to hit the bell with a piece of chalk.');
     } else {
       w.flag('clock-checked');
@@ -126,8 +127,8 @@ async function explore(d: Director, w: World) {
         await d.showObject('fast-mirror', true);
         await d.look({ x: 14, y: 0.4 }, 0.48, { acting: 'key-in-glass' });
         await d.say(null, 'An hour from now it will still be ten past ten. Your reflection is a little out of breath. It has a brass key between its teeth.');
-        await deliver(d, w, 'ilyrene', 'Ilyrene’s mirror caught a glimpse of a brass key, an hour ahead.', 'I distinctly remember saying not to tell me.');
-        await d.say(GIRL, 'That’s the key to the duplicator. Mr. Sutter sleeps with it round his neck.');
+        await deliver(d, w, 'ilyrene', 'Ilyrene’s mirror caught a glimpse of a brass key, an hour ahead.', 'I distinctly remember saying not to tell me. Was it a big key?', { classroom: 'mirror' });
+        await d.say({ ...GIRL, acting: { classroom: 'key' } }, 'That’s the key to the duplicator. Mr. Sutter sleeps with it round his neck.');
       }
     }
   }

@@ -1,6 +1,6 @@
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Cast } from '../rules/monster';
-import type { Chapter, Director, Speaker } from './director';
+import type { ActingShot, Chapter, Director, Speaker } from './director';
 import { CITY_ACT, SYLVIE, here } from './number-six';
 import { TRAVELLER, as, only } from './people';
 import { BUNDLED_MAY, passengers } from './rescue';
@@ -10,11 +10,11 @@ export const BIRDIE: Required<Speaker> = {
   name: 'Driver Bell', look: { ...TRAVELLER, hair: '#33242b', cloth: '#376575', accent: '#f0b354', scale: 0.76, features: ['braids', 'driver-jacket', 'cap'] },
 };
 
-export async function deliver(d: Director, w: World, m: Mate, deed: string, response: string) {
+export async function deliver(d: Director, w: World, m: Mate, deed: string, response: string, acting?: ActingShot) {
   if (!w.once('delivered-' + m)) return;
   w.did(deed);
   w.regard(m, 1);
-  if (w.along(m)) await d.say(as(m), response);
+  if (w.along(m)) await d.say({ ...as(m), acting }, response);
 }
 
 async function hounds(d: Director, w: World) {

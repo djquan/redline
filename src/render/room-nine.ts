@@ -1,10 +1,65 @@
 import * as THREE from 'three';
-import type { PressShot } from '../story/director';
+import type { ActingShot, PressShot } from '../story/director';
 import { inkAndShoe } from './chalk-railway';
 import { release } from './assets';
 import { CAMERA_OFFSET } from './projection';
 import { swatch } from './wardrobe';
 import { closeUp, e, frame, handOver, reachWith, turn, type Performance, type Performer } from './performance';
+
+type ErrandBeat = Extract<ActingShot, { classroom: string }>['classroom'];
+
+/** Follow Birdie to the actual fittings. She can try the knob or touch the
+ * rope without sounding the alarm before Mila needs it at the press. */
+export function classroomErrand(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: string, beat: ErrandBeat) {
+  const door = beat === 'fit' || beat === 'knob' || beat === 'turn' || beat === 'catch';
+  const bell = beat === 'splice' || beat === 'loop' || beat === 'wait';
+  const child = cast.get('extra-driver')?.actor;
+  const player = beat === 'fit' || beat === 'splice' || beat === 'catch';
+  const friend = cast.get(player ? hero : door ? 'pip' : bell ? 'maren' : 'ilyrene')?.actor;
+  const prop = set.getObjectByName(door ? 'inside-handle' : bell ? 'bell-extension' : 'fast-mirror');
+  if (!child || !prop?.visible) return;
+  const target = prop.localToWorld(door ? new THREE.Vector3(0, 0, 0.06)
+    : bell ? new THREE.Vector3(0, 1.16, 0.23) : new THREE.Vector3(0, 0.95, 0.1));
+  const { x, z } = target;
+  const stand = child.takeMark(x + (door ? 0.75 : bell ? 0.86 : 1.47), z + (bell ? 0.24 : door ? 0.17 : 0.05), door || bell ? -1.12 : -0.8, {
+    'head.quaternion': e(-0.18, -0.12),
+  });
+  const watch = friend?.takeMark(x - (player ? 0.65 : door || bell ? 1 : 1.44), z + (player ? 0.58 : 1.26), player ? 2.15 : 1.56, {
+    'head.quaternion': e(door ? -0.38 : 0.16, 0.23),
+  });
+  const touch = reachWith(child, 'r', new THREE.Vector3(0.3, -1, 0.6));
+  const steady = player && beat !== 'catch' && friend && reachWith(friend, 'r', new THREE.Vector3(-0.1, -1, 1));
+  const show = friend && reachWith(friend, 'l', new THREE.Vector3(0.35, -1, 0.5));
+  const glance = turn(child, 'head', e(-0.18, -0.12), e(-0.41, 0.62));
+  const hand = new THREE.Vector3();
+  let elapsed = 0;
+  const { smoothstep } = THREE.MathUtils;
+  at.set(x + (friend ? 0.08 : 0.58), bell ? 2.15 : door ? 1.29 : 1.88, z + 0.53);
+  const angle = prop.rotation.z;
+  return closeUp(cast, friend ? [child, friend] : [child], {
+    framing: frame(friend ? door ? 4.81 : 5.49 : 3.8, bell ? 5.53 : door ? 3.76 : 4.72),
+    nameSide: 'above', featured: prop.parent ?? prop,
+    tick(dt, still) {
+      elapsed = still ? 2 : Math.min(2, elapsed + dt);
+      const t = smoothstep(elapsed, 0, 0.56);
+      if (door) {
+        const twist = beat === 'turn' || beat === 'fit' ? 1 - t : beat === 'catch' ? Math.sin(t * Math.PI) : 0;
+        prop.rotation.z = angle + twist * Math.PI / 2;
+        if (beat !== 'fit') touch(hand.set(x + 0.24 - 0.13 * twist, target.y - 0.04 + 0.23 * twist, z + 0.03));
+      } else {
+        const rest = beat === 'wait' ? t : beat === 'mirror' ? 1 : 1 - t;
+        touch(hand.set(x + 0.23, target.y - 0.46 * rest, z + 0.03));
+      }
+      if (beat === 'turn' || beat === 'wait' || beat === 'key') glance(smoothstep(elapsed, 0.29, 0.82));
+      if (steady) steady(hand.set(x - 0.04, target.y - 0.21, z + 0.08));
+      if (show) {
+        const withdraw = beat === 'catch' || beat === 'mirror' ? t : 0;
+        show(hand.set(x - 0.21 - 0.51 * withdraw, target.y - 0.07 + (beat === 'mirror' ? 0.61 : -0.39) * withdraw, z + (player ? 0.12 : 0.51)));
+      }
+    },
+    dispose() { prop.rotation.z = angle; stand(); watch?.(); },
+  });
+}
 
 /** Keep the two Sylvies on the same sides of the frame as their teacher joins them. */
 export function atTheBoard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'class-pair' | 'class-three' | 'recognition') {

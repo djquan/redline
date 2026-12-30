@@ -37,7 +37,7 @@ import { checkLights, dashboardPear, drivingLesson, twoCoats } from './driving';
 import { drill, nightCounter } from './file-room';
 import { lastTurn, returnProof } from './composing';
 import { schoolyard } from './chalk-railway';
-import { atTheBoard, atThePress, fileKey, keyInGlass, ringAlarm, spareKey } from './room-nine';
+import { atTheBoard, atThePress, classroomErrand, fileKey, keyInGlass, ringAlarm, spareKey } from './room-nine';
 import { schoolDesk } from './night-class';
 import { foundFriend } from './fox-drawer';
 import { weatherDesk } from './thursday';
@@ -423,6 +423,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('classroom' in shot) return classroomErrand(at, cast, set, hero, shot.classroom);
     if ('pedalBlocks' in shot) return fitting(at, cast, set, shot.pedalBlocks);
     if ('schoolBell' in shot) return schoolBell(at, cast, shot.schoolBell);
     if ('movingDay' in shot) return movingDay(at, cast, set, shot.movingDay);

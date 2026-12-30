@@ -16615,6 +16615,20 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
     for (const f of ['carry-pip', 'carry-maren', 'carry-ilyrene', 'margin-boats', 'clock-read']) w.flag(f);
   }), 52, { reduceMotion: true });
   const items = () => page.evaluate(() => ['inside-handle', 'bell-extension', 'fast-mirror'].map(n => window.redline.stage.world.getObjectByName(n)?.visible));
+  const fitting = (id: string, name: string) => page.evaluate(({ id, name }) => {
+    const { stage } = window.redline;
+    const prop = stage.world.getObjectByName(name);
+    const child = stage.units.get('extra-driver')?.actor, friend = stage.units.get(id)?.actor;
+    if (!prop?.visible || !child?.root.visible || !friend?.root.visible) return false;
+    const knob = name === 'inside-handle', bell = name === 'bell-extension';
+    const target = prop.localToWorld(prop.position.clone().set(0, knob ? 0 : bell ? 1.16 : 0.95, knob ? 0.06 : bell ? 0.23 : 0.1));
+    if (id === 'you' && !(['main', 'off'] as const).every(hand => friend.grip(hand)!.getWorldPosition(target.clone()).distanceTo(target) < 0.45)) return false;
+    if (id === 'pip' && child.grip('main')!.getWorldPosition(target.clone()).distanceTo(target) > 0.42) return false;
+    return [target, child.root.position.clone().setY(1), friend.root.position.clone().setY(1)].every(point => {
+      const p = stage.project(point);
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  }, { id, name });
   await advanceTo(page, '[data-choice=truth]');
   await expect.poll(() => schoolCast(page, ['sylvie', 'driver'])).toBe(true);
   expect(await page.evaluate(() => {
@@ -16629,9 +16643,14 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   await reach(page, '.marker:has-text("Fit Pip")');
   await expect(page.locator('.dialogue')).toContainText('brass knob');
   expect(await items()).toEqual([true, false, false]);
+  await expect.poll(() => fitting('you', 'inside-handle')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("take it off") .next');
+  await expect.poll(() => fitting('pip', 'inside-handle')).toBe(true);
   await reach(page, '.marker:has-text("Tie Maren")');
   await expect(page.locator('.dialogue')).toContainText('extra rope');
   expect(await items()).toEqual([true, true, false]);
+  await advanceTo(page, '.dialogue:has-text("the offices") .next');
+  await expect.poll(() => fitting('maren', 'bell-extension')).toBe(true);
   await reach(page, '.marker:has-text("Test the mirror")');
   await expect(page.locator('.dialogue')).toContainText('coming out in reverse');
   const reversed = () => readableInsert(page, 'reversed-roll');
@@ -16647,6 +16666,7 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('not to tell me');
+  await expect.poll(() => fitting('ilyrene', 'fast-mirror')).toBe(true);
   expect(await items()).toEqual([true, true, true]);
   await reach(page, '.marker:has-text("exercise book")');
   await expect(page.locator('.dialogue')).toContainText('a quay');
