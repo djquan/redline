@@ -23887,6 +23887,7 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   });
   await reach(page, '.marker:has-text("The sixth silver")');
   await expect(page.locator('.dialogue')).toContainText('print shop');
+  await expect.poll(() => schoolCast(page, ['salt', 'doolan'])).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect.poll(() => readableInsert(page, 'fee-stub')).toBe(true);
   await page.locator('.dialogue .next').tap();
@@ -23894,17 +23895,38 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   expect(await page.evaluate(() => {
     const { stage, heroes } = window.redline;
     const printer = stage.project(stage.middle('extra-doolan'));
-    return heroes.every(c => stage.project(stage.middle(c.id)).x < printer.x - 35);
+    return heroes.every(c => !stage.units.get(c.id)?.actor.root.visible || stage.project(stage.middle(c.id)).x < printer.x - 35);
   })).toBe(true);
   await expect.poll(pail).toEqual([{ id: 'extra-doolan', hung: true }]);
   await reach(page, '.dialogue:has-text("Give me the bucket") .next');
   await expect.poll(pail).toEqual([{ id: 'extra-salt', hung: true }]);
+  const holdingPress = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const sid = stage.units.get('extra-doolan')!.actor;
+    const press = stage.world.getObjectByName('sid-press');
+    if (!press?.visible || !sid.root.visible) return false;
+    return (['main', 'off'] as const).every((side, i) => {
+      const point = press.localToWorld(press.position.clone().set(i ? 1.68 : -1.68, -0.3, -0.29));
+      const p = stage.project(point.clone());
+      return point.distanceTo(sid.grip(side)!.getWorldPosition(point.clone())) < 0.12
+        && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  });
+  await expect.poll(holdingPress).toBe(true);
   if (bike) {
+    await advanceTo(page, '.dialogue:has-text("blue paw") .next');
+    for (const item of ['pica-paper', 'sids-paw']) await expect.poll(() => readableInsert(page, item)).toBe(true);
     await reach(page, '.dialogue:has-text("blue paw") .next');
     await expect(page.locator('.dialogue')).toContainText('first apprentice');
+    expect(await hillGuide(page, 'sids-cuff')).toBe(false);
   }
+  await advanceTo(page, '.dialogue:has-text("for lessons") .next');
+  await expect.poll(() => schoolCast(page, ['mila', 'salt', 'doolan'])).toBe(true);
+  await expect.poll(holdingPress).toBe(true);
   await reach(page, '[data-choice=print-' + ink + ']');
+  if (bike) await expect.poll(() => readableInsert(page, 'notice-type')).toBe(true);
   await reach(page, '.dialogue:has-text("pin it up") .next');
+  expect(await hillGuide(page, 'sid-press')).toBe(false);
   const copy = bike ? 'bicycle' : 'disconnected';
   await expect(page.locator('.dialogue')).toContainText(copy);
   await expect.poll(() => readableInsert(page, 'notice-' + ink)).toBe(true);

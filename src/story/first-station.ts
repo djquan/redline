@@ -104,33 +104,38 @@ async function arrivals(d: Director, w: World) {
 async function sixthSilver(d: Director, w: World) {
   const desk = { x: 12.6, y: 2.6 };
   await d.look(desk, 0.64);
-  await d.say(SALT, 'That fellow from the print shop. The one who lent me the silver. He’s standing right there with a bucket of paste.');
+  const seller = (who: Required<Speaker>) => ({ ...who, acting: { concourse: 'paste' as const } });
+  const notice = (who: Required<Speaker>) => ({ ...who, acting: { concourse: 'notice' as const } });
+  await d.say(seller(SALT), 'There. The fellow with the paste bucket. He lent me the last silver at the print shop.');
   await d.look(desk, 0.64, { acting: { stationPrint: 'fee' } });
   await d.say(null, 'At the foot of your receipt, in pencil. “One short. S. Doolan to make it up.”');
   await d.look({ x: 13, y: 2.2 }, 0.4);
-  await d.say({ ...printer, to: SALT }, 'I lent you my dinner money. You were going to put the notices up for me so I could get home for tea.');
-  await d.say({ ...SALT, to: printer }, 'Give me the bucket, Sid.');
+  await d.say(seller(printer), 'My dinner money, Enoch. You said you’d do my round so I could get home for tea. I’m still carrying the bucket.');
+  await d.say(seller(SALT), 'Give me the bucket, Sid. I’ll do the round.');
   await families(d, w, 'handoff');
-  await d.look({ x: 13, y: 2.7 }, 0.32);
+  await d.look({ x: 13, y: 2.7 }, 0.32, { acting: { concourse: 'pocket' } });
   await d.say(null, 'Sid hands over the bucket, brush and all. He unbuttons a pocket of his yellow coat. Inside, a tiny printing press.');
-  await d.look(desk, 0.64);
   if (w.has('pica-apprentice')) {
+    await d.look(desk, 0.64, { acting: 'printers-cuff' });
     await d.say(null, 'You show him the blue paw on your label. Sid turns his cuff back. The same little print, almost washed away.');
-    await d.say(printer, 'I was her first apprentice. She used to sit on my thumb till I got it right. Here, you set the type.');
+    await d.say(notice(printer), 'Pica! I was her first apprentice. Set a letter upside down and she’d sit on my thumb till I fixed it. Here. Your turn.');
   }
-  await d.say(printer, 'I can fit one more in tonight. Goes up at every stop. Anything you’d like to say?');
-  await d.say(MILA, 'He could tell them I did ring. Or could I put in for lessons?');
-  const pick = await d.choose(MILA, 'I can drive a train. I can’t ride a bike.', [
+  await d.say(notice(printer), 'Room for one more on the sheet, miss. Every stop on the line. What do you want them to read?');
+  await d.say(notice(MILA), 'He could tell them I did ring. Or could I put in for lessons?');
+  const pick = await d.choose(notice(MILA), 'I can drive a train. I can’t ride a bike.', [
     { id: 'print-bell', text: '“Make him put his name to what he did.”', why: 'A public correction' },
     { id: 'print-bike', text: '“What sort of teacher do you want?”', why: 'An ad of Mila’s own' },
   ]);
   const bike = pick.id === 'print-bike';
-  if (w.has('pica-apprentice')) await d.say(null, bike
-    ? 'You set WANTED in the biggest letters in the case. Mila finds the full stop and presses it in with her little finger.'
-    : 'You leave room for a signature. Salt spells his name out for you, very slowly, as you set it backwards.');
-  if (bike) await d.say(MILA, 'A fast one. Mum lets go as soon as I get going.');
-  else await d.say(SALT, 'Do you want your name on it?');
-  await d.say(MILA, bike ? 'I’ll put my name at the bottom. Will you pin it up where the tall people look?' : 'Just yours. And pin it up where the drivers can see.');
+  if (w.has('pica-apprentice')) {
+    await d.look(desk, 0.64, { acting: { typeNotice: bike ? 'bike' : 'bell' } });
+    await d.say(null, bike
+      ? 'You set WANTED in the biggest letters in the case. Mila finds the full stop and presses it in with her little finger.'
+      : 'You leave room for a signature. Salt spells his name out for you, very slowly, as you set it backwards.');
+  }
+  if (bike) await d.say(notice(MILA), 'A fast one. Mum lets go as soon as I get going.');
+  else await d.say(notice(SALT), 'Do you want your name on it?');
+  await d.say(notice(MILA), bike ? 'I’ll put my name at the bottom. Will you pin it up where the tall people look?' : 'Just yours. And pin it up where the drivers can see.');
   await d.look(desk, 0.64, { acting: { stationPrint: bike ? 'bike' : 'bell' } });
   await d.say(null, bike ? 'Wanted. Someone to teach me to ride a bicycle. Must be able to run the length of our street. Mila, Room Nine.'
     : 'Correction. The driver of Car Thirty rang for help. I had her bell disconnected. Enoch Salt, Superintendent.');

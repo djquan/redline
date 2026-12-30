@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { ConcourseBeat } from '../story/director';
+import { release } from './assets';
 import { inkAndShoe } from './chalk-railway';
+import { matchboxPress } from './pica';
 import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 
 type Cast = ReadonlyMap<string, Performer>;
@@ -27,8 +29,46 @@ function spareRoom(at: THREE.Vector3, cast: Cast) {
   });
 }
 
+function atThePress(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat: 'paste' | 'pocket' | 'notice') {
+  const sid = cast.get('extra-doolan')?.actor, salt = cast.get('extra-salt')?.actor;
+  const mila = beat === 'notice' ? cast.get('extra-mila')?.actor : undefined;
+  if (!sid || !salt) return;
+  const a = salt.takeMark(mila ? 24.48 : 24.79, mila ? 4.13 : 5.61, beat === 'paste' ? 1.69 : 0.59, {
+    'head.quaternion': e(mila ? 0.25 : 0, mila ? -0.27 : 0.61),
+  });
+  const b = sid.takeMark(26.53, 4.03, -0.11, { 'head.quaternion': e(mila ? 0.28 : 0.11, mila ? -0.09 : -0.4) });
+  const c = mila?.takeMark(24.64, 6.54, 1.52, { 'head.quaternion': e(-0.22, 0.29) });
+  const press = beat !== 'paste' ? matchboxPress('sid-press') : undefined;
+  if (press) {
+    press.scale.setScalar(0.24);
+    set.add(press);
+  }
+  const right = reachWith(sid, 'r', new THREE.Vector3(-1, -0.41, 0.13));
+  const left = reachWith(sid, 'l', new THREE.Vector3(1, -0.41, -0.14));
+  const point = new THREE.Vector3();
+  let seconds = 0;
+  at.set(mila ? 25.42 : 25.73, 1.03, mila ? 5.23 : 4.89);
+  return closeUp(cast, mila ? [salt, mila, sid] : [salt, sid], {
+    framing: frame(mila ? 5.81 : 4.96, mila ? 4.19 : 3.53), nameSide: 'above',
+    tick(dt, still) {
+      if (!press) return;
+      seconds = still ? 1 : Math.min(1, seconds + dt);
+      const draw = beat === 'pocket' ? smoothstep(seconds, 0.05, 0.71) : 1;
+      press.position.set(26.53, 0.79 + 0.19 * draw, 4.41 + 0.16 * draw);
+      press.rotation.set(-0.16 - 0.56 * draw, 0.21, -0.12 + 0.17 * draw, 'YXZ');
+      right(press.localToWorld(point.set(-1.68, -0.3, -0.29)));
+      left(press.localToWorld(point.set(1.68, -0.3, -0.29)));
+    },
+    dispose() {
+      if (press) { press.removeFromParent(); release(press); }
+      a(); b(); c?.();
+    },
+  }, press ? salt : sid);
+}
+
 /** Keep Mila between Salt and her mother until he has answered them both. */
-export function families(at: THREE.Vector3, cast: Cast, beat: ConcourseBeat) {
+export function families(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat: ConcourseBeat) {
+  if (beat === 'paste' || beat === 'pocket' || beat === 'notice') return atThePress(at, cast, set, beat);
   if (beat === 'nico') return spareRoom(at, cast);
   const mum = cast.get('extra-mother')?.actor, mila = cast.get('extra-mila')?.actor;
   if (!mum || !mila) return;

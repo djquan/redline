@@ -147,7 +147,7 @@ import { lastDrop, elevenSneezes } from './late-plates';
 import { setBreakfast, cupInHand, passingTrain, wedgeInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { lunchTray, plateAddress, pressLocks, typeCase } from './type-case';
-import { filedLabel, printersMouse } from './pica';
+import { apprentices, filedLabel, printersMouse, setNotice } from './pica';
 import { carolsKitchen } from './kitchen-photo';
 import { guestList } from './supper-list';
 import { charcoalDrawing, drawingTogether, supperChairs } from './charcoal';
@@ -1157,6 +1157,8 @@ export class Stage {
     if (shot === 'w-index' || shot === 'fee-note') return this.insert(fileCard(shot === 'fee-note'));
     if (typeof shot === 'object' && 'luggageLock' in shot) return this.insert(luggageLock(shot.luggageLock));
     if (typeof shot === 'object' && 'trainKeepsake' in shot) return this.insert(trainKeepsake(shot.trainKeepsake));
+    if (shot === 'printers-cuff') return this.insert(apprentices());
+    if (typeof shot === 'object' && 'typeNotice' in shot) return this.insert(setNotice(shot.typeNotice === 'bike'));
     if (shot === 'parcel-tag') return this.insert(parcelTag());
     if (shot === 'birth-book') return this.insert(birthBook());
     if (shot === 'mill-purse') return this.insert(millPurse());

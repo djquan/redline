@@ -438,7 +438,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     }
     if ('porter' in shot) return porter(at, cast, set, shot.porter);
     if ('birthday' in shot) return nineToday(at, cast, set, shot.birthday);
-    if ('concourse' in shot) return families(at, cast, shot.concourse);
+    if ('concourse' in shot) return families(at, cast, set, shot.concourse);
     if ('dismissal' in shot) return dismissal(at, cast, set, shot.dismissal);
     if ('stepDown' in shot) return stepDown(at, cast, set, hero, shot.stepDown);
     if ('salt' in shot) return atZero(at, cast, set, shot.salt);

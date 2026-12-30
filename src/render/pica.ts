@@ -5,6 +5,14 @@ import { swatch } from './wardrobe';
 
 const blue = '#2257ad', gold = '#ffb343', enamel = '#286059';
 
+function paw(g: CanvasRenderingContext2D) {
+  g.fillStyle = blue;
+  for (let i = -2; i <= 2; i++) {
+    g.beginPath(); g.ellipse(i * 25, i * i * 9 - 62, 10, 17, i * 0.3, 0, 2 * Math.PI); g.fill();
+  }
+  g.fill(new Path2D('M-42 13 Q-29 -38 -4 -32 Q30 -29 38 21 Q40 47 9 38 Q1 33 -24 40 Q-53 42 -42 13'));
+}
+
 export function drawerLabel(signed: boolean) {
   const paper = document.createElement('canvas');
   paper.width = 920; paper.height = 400;
@@ -20,12 +28,8 @@ export function drawerLabel(signed: boolean) {
   g.font = 'bold 76px serif'; g.fillText('DRAWER', 242, 273);
   g.font = 'bold 172px serif'; g.fillText('148', 578, 302);
   if (signed) {
-    g.fillStyle = blue;
     g.translate(796, 264); g.rotate(0.36);
-    for (let i = -2; i <= 2; i++) {
-      g.beginPath(); g.ellipse(i * 25, i * i * 9 - 62, 10, 17, i * 0.3, 0, 2 * Math.PI); g.fill();
-    }
-    g.fill(new Path2D('M-42 13 Q-29 -38 -4 -32 Q30 -29 38 21 Q40 47 9 38 Q1 33 -24 40 Q-53 42 -42 13'));
+    paw(g);
   }
   return paper;
 }
@@ -129,8 +133,9 @@ function underfoot(beat: 'heel' | 'land' | 'crumb', wheel?: THREE.Object3D) {
   });
 }
 
-function littlePress() {
-  const { oval, panel, cord, finish } = swatch('matchbox');
+/** Sid still builds his presses the way his teacher showed him. */
+export function matchboxPress(name: string) {
+  const { oval, panel, cord, finish } = swatch(name);
   panel('#7f3324', 3.75, 1.86, 0.48, 0, -0.23, -0.47);
   panel('#ebac63', 3.64, 1.71, 0.13, 0, -0.23, -0.18);
   panel(enamel, 3.48, 1.58, 0.14, 0, -0.23, -0.104);
@@ -140,7 +145,11 @@ function littlePress() {
   }
   cord(gold, 0.069, [[1.716,-0.34,0.04],[1.888,0.1,0.02],[1.817,0.94,0.053]]);
   oval('#ce3134', 0.153, 0.163, 0.18, 1.814, 0.94, 0.053);
-  const press = finish();
+  return finish();
+}
+
+function littlePress() {
+  const press = matchboxPress('matchbox');
   const type = printedFace('pica-type', new THREE.PlaneGeometry(3.12, 1.18), 936, 354, g => {
     g.translate(936, 0); g.scale(-1, 1); g.textAlign = 'center'; g.font = 'bold 306px serif';
     for (let i = 0; i < 3; i++) {
@@ -167,6 +176,70 @@ export function printersMouse(beat: PrinterShot['pica'], wheel?: THREE.Object3D)
   if (beat === 'type') return littlePress();
   if (beat === 'proof' || beat === 'apprentice') return showPrint(drawerLabel(beat === 'apprentice'), 'pica-paper', 3.75).view;
   return underfoot(beat, wheel);
+}
+
+export function apprentices() {
+  const pair = new THREE.Group();
+  const proof = printedFace('pica-paper', new THREE.PlaneGeometry(3.52, 1.53), 920, 400, g => g.drawImage(drawerLabel(true), 0, 0));
+  proof.position.set(-0.08, 0.58, 0);
+  proof.rotation.z = -0.046;
+  const cloth = swatch('sids-cuff');
+  cloth.panel('#df8218', 3.33, 1.2, 0.16, 0, 0, 0);
+  cloth.panel('#ffc21b', 3.3, 1.12, 0.16, 0, 0, 0.04);
+  cloth.oval('#894821', 0.17, 0.17, 0.08, -1.27, 0, 0.17);
+  for (const x of [-1.31, -1.23]) cloth.oval('#f9c679', 0.023, 0.027, 0.015, x, 0, 0.25);
+  for (let i = 0; i < 18; i++) for (const y of [-0.46, 0.46]) {
+    cloth.panel('#ac5c15', 0.093, 0.021, 0.015, -1.51 + 0.178 * i, y, 0.123);
+  }
+  const cuff = cloth.finish();
+  const stamp = printedFace('sids-paw', new THREE.PlaneGeometry(0.92, 0.92), 240, 240, g => {
+    g.translate(120, 147); g.rotate(0.36); g.scale(1.57, 1.57);
+    g.globalAlpha = 0.66;
+    paw(g);
+    for (let i = 0; i < 80; i++) g.clearRect(i * 43 % 116 - 58, i * 7 % 119 - 76, 5, 2);
+  });
+  stamp.material.transparent = true;
+  stamp.position.set(1.18, 0, 0.14);
+  cuff.add(stamp);
+  pair.add(proof, cuff);
+  return closeup(pair, true, (_, lift) => {
+    cuff.position.set(0.04, -0.83 - 0.79 * (1 - lift), 0.21);
+    cuff.rotation.set(-1.37 * (1 - lift), 0, 0.047);
+  });
+}
+
+/** Read a line of movable type from the ink side before the impression. */
+export function setNotice(bike: boolean) {
+  const press = matchboxPress('sid-press');
+  const letters = bike ? 'WANTED' : 'ENOCH SALT';
+  const type = printedFace('notice-type', new THREE.PlaneGeometry(3.15, 1.17), 960, 356, g => {
+    g.translate(960, 0); g.scale(-1, 1); g.textAlign = 'center';
+    g.fillStyle = '#242539'; g.fillRect(0, 0, 960, 356);
+    const step = 960 / letters.length;
+    g.font = 'bold ' + (bike ? 156 : 99) + 'px Georgia, serif';
+    for (let i = 0; i < letters.length; i++) {
+      const x = step * (i + 0.5), y = bike ? 197 : 173;
+      g.fillStyle = '#474554'; g.fillRect(i * step + 3, 13, step - 6, 203);
+      g.fillStyle = '#150f21'; g.fillText(letters[i]!, x - 5, y + 6, step - 12);
+      g.fillStyle = '#ffdc97'; g.fillText(letters[i]!, x, y, step - 12);
+    }
+    for (const y of [251, 302]) for (let i = 0; i < 24; i++) {
+      g.fillStyle = i % 7 ? '#b18050' : '#433843'; g.fillRect(16 + i * 37, y, 28, 29);
+    }
+  });
+  type.position.set(0, -0.22, 0.18);
+  press.add(type);
+  const stop = swatch('full-stop');
+  stop.panel('#645267', 0.21, 0.21, 0.13, 0, 0, 0);
+  stop.oval(gold, 0.061, 0.061, 0.046, 0, 0, 0.08);
+  const point = stop.finish();
+  press.add(point);
+  return closeup(press, true, seconds => {
+    press.rotation.set(-0.17, 0.09, -0.07);
+    const t = THREE.MathUtils.smoothstep(seconds, 0.21, 0.78);
+    point.position.set(-1.46, -0.68 - 0.37 * (1 - t), 0.24 + 1.01 * (1 - t));
+    point.rotation.x = 0.78 * (1 - t);
+  });
 }
 
 /** The second impression stays on Arthur’s drawer. On an unsigned copy
