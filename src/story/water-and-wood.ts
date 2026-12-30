@@ -110,8 +110,9 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   await d.showObject('six-fifteen', false);
   const gardener = { ...LEON, id: 'extra-leon' as const, at: { x: 8, y: 5 }, facing: { x: 5, y: 8 } };
   await d.crowd([gardener]);
-  await d.look({ x: 7.8, y: 4.3 }, 1.08);
+  await d.look({ x: 7.8, y: 4.3 }, 1.08, { line: 2, at: { x: 13.5, y: 9.5 }, wide: 0.46 });
   await d.say(null, 'Green Line. The Walking Orchard.', 'A bus stop leans out of the weeds. Someone has taped a new timetable over the old one. It gives the arrival times of individual trees.');
+  await d.look(gardener.at, 0.54);
   await d.say(LEON, 'Mind your toes. That’s the six-fifteen pear backing in. She’s got a wide turn.');
   await d.look({ x: 16.7, y: 1.1 }, 0.84);
   await d.showObject('pear-arrives', true);
@@ -136,8 +137,9 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   await d.look({ x: 10, y: 2 }, 0.75);
   await d.walk(gardener.id, [byDrawer]);
   await d.say(null, 'Leon stops at the foot of the seed library. It has four of them, each wearing a shoe made of green floorboards.');
-  await d.say(LEON, 'We hired a flatbed to move the library. By the time I’d signed for the truck, the library had walked half a mile.',
-    'Those shoes are the kitchen floor from Six Plover Street. Give me five minutes and I can get the nails out.');
+  await d.look({ x: 11.6, y: 3.3 }, 0.49);
+  await d.say(LEON, 'I hired a flatbed to move this place. While I was signing for the truck, the library walked half a mile.',
+    'See those green shoes? That’s the kitchen floor from Six Plover Street. Give me five minutes to pull the nails.');
   const pack: Cast[] = [
     { id: 'wolf', name: 'The Orchard Hound', at: { x: 12, y: 3 }, hp: 34, look: { ...WORKER, body: 'wolf', tint: '#8f4929', features: ['collar'], scale: 1.18 } },
     { id: 'wolf', name: 'Windfall', at: { x: 13, y: 4 } }, { id: 'wolf', name: 'Bramble', round: 2 },
@@ -146,7 +148,7 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   await d.look({ x: 12.1, y: 2.9 }, 0.74);
   await d.showObject('drawer-out', true);
   await d.say(null, 'Leon lifts one end of a board. A hound in a brass collar barks, and a drawer full of seed packets shoots open.');
-  const respond = (read: boolean) => d.choose(LEON, read ? 'She’s waiting. You going to read her something?' : 'She wants to play fetch. How do I get a whole floor past those teeth?', [
+  const respond = (read: boolean) => d.choose(LEON, read ? 'She’s waiting. You going to read her something?' : 'She brings me a stick, I throw it. I take a board, she brings it right back. Any ideas?', [
     read ? { id: 'read-peaches', text: 'Read Peaches the packet with the big red tomato.', why: 'Keep the pack busy while Leon works' }
       : { id: 'drawer-card', text: 'Look at the card on the drawer.', why: 'Take a closer look first' },
     ...only(w.has('ada-pear'), { id: 'stem', text: 'Plant the stem outside the library.', why: 'Ada gave you the key' }),
@@ -169,9 +171,10 @@ export const GREEN: Chapter['play'] = async (d, w) => {
     await d.regroup([byDrawer, { x: 10, y: 5 }, { x: 9, y: 4 }, { x: 9, y: 5 }]);
     await d.showObject('april-packet', false);
     await d.showObject('story-time', true);
-    await d.look({ x: 11.65, y: 3.6 }, 0.55);
+    await d.look({ x: 11.65, y: 3.6 }, 0.55, { acting: 'read-peaches' });
     await d.say(null, '“Porchlight tomatoes. Start indoors six weeks before the last frost.” Both dogs sit down.',
       'You get all the way through the planting instructions. Peaches nudges your hand. There’s a story on the back.');
+    await d.look(byDrawer, 0.55, { acting: 'porchlight-packet' });
     await d.say(null, '“My girls used to sit on the steps with the salt shaker and eat them like apples. I kept waiting for enough to put up. Never did get a jarful.”',
       'Signed, April Flowers. Two seeds left in the packet.');
     await d.say(LEON, 'Take it. Her girls used to come here to read to the dogs. One of them still owes me a book about trucks.');
@@ -208,7 +211,7 @@ export const GREEN: Chapter['play'] = async (d, w) => {
         : 'The graft takes. Tiny roots curl around Leon’s fingers as he eases the boards free.');
     w.flag('green-library');
   }
-  await d.say(LEON, 'Hang on. Somebody’s been measuring a kid on this strip of wood. See that last pencil mark? “Ada. Tall enough to see out.”');
+  await d.say({ ...LEON, acting: 'leon-board' }, 'Hang on. My dad did this on the pantry door every birthday. See that last pencil mark? “Ada. Tall enough to see out.”');
   await d.look({ x: 11.4, y: 2.87 }, 0.9);
   await d.showObject('floor-home', true);
   await d.say(null, 'You take a rubbing of the marks. Leon bites a hole in the ticket and threads a pear cutting through it. The boards start home in single file.');

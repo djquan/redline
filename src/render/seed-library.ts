@@ -1,5 +1,127 @@
 import * as THREE from 'three';
+import type { Actor } from './actor';
+import { release } from './assets';
+import { closeup, printedFace } from './closeup';
+import { marks } from './height-marks';
+import { closeUp, e, frame, reachWith, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+
+/** The loop below the P is how May recognizes her mother's handwriting. */
+export function porchlightPacket() {
+  const paper = new THREE.Group();
+  const note = printedFace('april-flowers', new THREE.PlaneGeometry(2.53, 3.12), 650, 800, g => {
+    const oval = (x: number, y: number, w: number, h: number, fill: string, tilt = 0) => {
+      g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, w, h, tilt, 0, Math.PI * 2); g.fill();
+    };
+    g.fillStyle = '#ffe5ae'; g.fillRect(0, 0, 650, 800);
+    g.fillStyle = '#ffb527'; g.fillRect(0, 0, 650, 66);
+    g.fillStyle = '#af6c30'; g.fillRect(0, 64, 650, 5);
+    g.strokeStyle = '#c68449'; g.lineWidth = 4; g.strokeRect(16, 17, 618, 765);
+    g.fillStyle = g.strokeStyle = '#174d44';
+    g.lineWidth = 10; g.lineCap = 'round';
+    g.stroke(new Path2D('M142 115 C127 194 98 285 62 277 C19 267 66 207 141 241 Q196 258 223 235 M85 161 C104 82 249 80 201 156 Q180 189 127 180'));
+    g.font = 'italic bold 100px Alegreya, Georgia, serif';
+    g.fillText('orchlight', 184, 216, 398);
+    // Two tomatoes and the salt shaker on the brick steps.
+    g.fillStyle = '#c47148'; g.fillRect(52, 487, 544, 50);
+    g.fillStyle = '#f89951'; g.fillRect(52, 481, 544, 12);
+    for (const x of [172, 371, 533]) { g.fillStyle = '#ffe5ae'; g.fillRect(x, 493, 7, 44); }
+    g.fillStyle = '#7eacb4'; g.fillRect(276, 358, 95, 127);
+    g.fillStyle = '#fffbe2'; g.fillRect(286, 389, 75, 85);
+    g.fillStyle = '#3b4b59'; g.fillRect(270, 327, 107, 40);
+    for (const x of [294, 323, 352]) oval(x, 345, 6, 6, '#ffe5ae');
+    for (const [x, y] of [[168, 406], [474, 407]] as const) {
+      oval(x, y, 97, 84, '#9f361f');
+      oval(x, y - 8, 96, 74, '#da4727');
+      oval(x - 41, y - 29, 26, 14, '#ff9e58', -0.56);
+      for (const s of [-1, 1]) oval(x + s * 25, y - 79, 40, 13, '#296346', s * 0.37);
+    }
+    g.font = 'italic 81px Alegreya, Georgia, serif'; g.fillStyle = '#473033';
+    g.fillText('April Flowers', 80, 632, 490);
+    g.fillStyle = '#efc381'; g.fillRect(18, 668, 614, 111);
+    g.fillStyle = '#c68e53'; g.fillRect(18, 666, 614, 5);
+  });
+  paper.add(note);
+  const seed = printedFace('tomato-seed', new THREE.PlaneGeometry(0.28, 0.31), 84, 93, g => {
+    g.beginPath(); g.moveTo(37, 6); g.bezierCurveTo(55, 2, 110, 75, 46, 86);
+    g.bezierCurveTo(-10, 91, 6, 31, 37, 6);
+    g.fillStyle = '#fff1ac'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#904d28'; g.stroke();
+    g.strokeStyle = '#d89044'; g.beginPath(); g.arc(41, 54, 15, -1, 2.6); g.stroke();
+  });
+  seed.material.alphaTest = 0.5;
+  const twin = seed.clone();
+  seed.position.set(-0.29, -1.25, 0.02); seed.rotation.z = 0.51;
+  twin.position.set(0.21, -1.28, 0.02); twin.rotation.z = -1.27;
+  paper.add(seed, twin);
+  return closeup(paper, true, (_, lift) => {
+    paper.rotation.set(0.35 * (1 - lift), 0, -0.055);
+    paper.position.y = -0.49 * (1 - lift);
+  });
+}
+
+export function showBoard(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  const leon = cast.get('extra-leon')?.actor;
+  if (!leon) return;
+  const strip = marks('orchard-strip');
+  strip.rotation.y = Math.PI / 4;
+  strip.position.set(23.1, 0, 8.25);
+  strip.scale.y = 0.58;
+  set.add(strip);
+  const restore = leon.takeMark(22.4, 8.78, 1.24, { 'head.quaternion': e(-0.12, 0.51) });
+  const hand = reachWith(leon, 'l', new THREE.Vector3(-1, -1, -1));
+  const point = new THREE.Vector3();
+  at.set(22.92, 1.25, 8.41);
+  let t = 0;
+  return closeUp(cast, [leon], {
+    nameSide: 'above', framing: frame(3.69, 3.58),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const line = THREE.MathUtils.smoothstep(t, 0.26, 1.13);
+      hand(strip.localToWorld(point.set(-0.26, 1.46 + 1.37 * line, 0.14)));
+    },
+    dispose() { restore(); strip.removeFromParent(); release(strip); },
+  });
+}
+
+export function readPeaches(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, you: Actor, set: THREE.Object3D) {
+  const dog = cast.get('foe-0')?.actor, friend = cast.get('foe-1')?.actor;
+  const head = dog?.root.getObjectByName('animal-head'), original = set.getObjectByName('april-packet');
+  if (!dog || !friend || !head || !original) return;
+  const short = Math.max(0, 1 - you.look.scale);
+  const sit = dog.takeMark(24.87 - 0.47 * short, 6.86 + 1.17 * short, -0.64, {});
+  const listen = friend.takeMark(26.94, 7.66, -1.08, {});
+  const x = 23.45 + 0.67 * (1 - you.look.scale);
+  const read = you.takeMark(x, 8.66, 1.31, {
+    'head.quaternion': e(0.12, 0.83), 'spine.quaternion': e(0.2, 0.29),
+  });
+  // Borrow the print and geometry from the drawer. The library owns both.
+  const packet = original.clone();
+  packet.name = 'porchlight-in-hand';
+  packet.visible = true;
+  packet.scale.setScalar(0.68);
+  set.add(packet);
+  const hold = reachWith(you, 'r', new THREE.Vector3(1, -1, 1));
+  const pat = reachWith(you, 'l', new THREE.Vector3(-1, -1, -1));
+  const point = new THREE.Vector3();
+  let nudge = false, t = 0;
+  at.set(24.82, 1.1, 7.67);
+  return closeUp(cast, [you, dog, friend], {
+    framing: frame(6.4, 4.51),
+    page(line) { nudge = line > 1; t = 0; },
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const lift = nudge ? THREE.MathUtils.smoothstep(t, 0, 0.42) : 0;
+      head.rotation.x += lift * (0.68 + short * 1.34);
+      hold(point.set(x + 0.65, 0.72 * you.look.scale, 9.02));
+      you.grip('main')!.getWorldPosition(packet.position);
+      packet.rotation.set(-0.22, 0.76 - lift * 0.5, -0.17);
+      head.localToWorld(point.set(0, -0.027, 0.53));
+      point.y -= 0.93 * (1 - lift);
+      pat(point);
+    },
+    dispose() { packet.removeFromParent(); read(); sit(); listen(); },
+  });
+}
 
 /** The traveling branch is a shop with a glasshouse on top. The building
  * and its borrowed green planks have separate origins at street level. */

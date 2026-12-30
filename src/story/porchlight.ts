@@ -9,7 +9,7 @@ export const BARBARA: Required<Speaker> = {
 };
 
 export async function tomatoSeeds(d: Director, w: World) {
-  await d.look({ x: 11.8, y: 5.5 }, 0.62);
+  await d.look({ x: 11.8, y: 5.5 }, 0.62, { acting: 'porchlight-packet' });
   await d.say(FLOWERS, w.has('heard-flowers') ? 'You can’t smell a thing over the phone. Here, give me the envelope. Shut your eyes.'
     : 'Look at the tail on the P. My mother used to leave one of those on the fridge every morning. “Please put the milk back.”');
   await d.say(null, 'She breathes into the open packet and holds it to your nose. The hot, sharp smell of tomato leaves.');

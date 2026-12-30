@@ -135,6 +135,7 @@ import type { Performance } from './performance';
 import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
 import { purchaseOrder } from './half-house';
+import { porchlightPacket } from './seed-library';
 import { adasLunch, fourFares, paidFare, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { marketBoard } from './market-board';
@@ -1187,6 +1188,7 @@ export class Stage {
       const rider = this.units.get(hero);
       return rider && this.insert(firstWages(rider.actor.look, shot.penny));
     }
+    if (shot === 'porchlight-packet') return this.insert(porchlightPacket());
     if (shot === 'adas-lunch') return this.insert(adasLunch());
     if (typeof shot === 'object' && 'paidFare' in shot) return this.insert(paidFare(shot.paidFare));
     if (shot === 'four-fares') return this.insert(fourFares());

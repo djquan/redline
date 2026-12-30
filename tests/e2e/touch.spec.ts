@@ -15634,12 +15634,16 @@ async function seeOrchardPair(page: Page, beside: 'extra-leon' | 'you' | 'grukka
   }, beside)).toEqual([true, true]);
 }
 
-test('Peaches listens at the open drawer and lends the party April’s last tomato seeds', async ({ page }) => {
+for (const short of [false, true]) test('Peaches listens at the open drawer and lends the party April’s last tomato seeds · ' + (short ? 'halfling' : 'human'), async ({ page }) => {
   test.setTimeout(100_000);
-  await page.setViewportSize({ width: 360, height: 651 });
+  await page.setViewportSize(short ? { width: 748, height: 390 } : { width: 360, height: 651 });
   await openStory(page, 'line-1', tale(['grukka'], w => {
     w.tale.level = 4; w.end('open'); w.flag('ada-ticket');
-  }), 65, { pace: 2 });
+    if (short) {
+      const rng = new SeededRng(95);
+      w.tale.you = randomBuild('you', () => rng.next(), { cls: 'fighter', ancestry: 'halfling' });
+    }
+  }), 65, { pace: 2, reduceMotion: short });
   await reach(page, '[data-choice=green]');
   await reach(page, '.marker:has-text("Try the car radio")');
   await reach(page, '.dialogue:has-text("Send the trucks") .next');
@@ -15681,7 +15685,33 @@ test('Peaches listens at the open drawer and lends the party April’s last toma
   await expect(page.locator('.dialogue')).toContainText('Porchlight');
   expect(await sitting()).toEqual([true, true]);
   await seeOrchardPair(page, 'you');
-  await reach(page, '.dialogue:has-text("pencil mark") .next');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Peaches nudges');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const packet = stage.world.getObjectByName('porchlight-in-hand')!;
+    const head = stage.units.get('foe-0')!.actor.root.getObjectByName('animal-head')!;
+    const reader = stage.units.get('you')!.actor;
+    const nose = head.localToWorld(head.position.clone().set(0, -0.027, 0.53));
+    const hand = reader.grip('off')!.getWorldPosition(nose.clone());
+    const paper = packet.getWorldPosition(nose.clone());
+    return Math.max(nose.distanceTo(hand), paper.distanceTo(reader.grip('main')!.getWorldPosition(nose.clone())));
+  })).toBeLessThan(0.17);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => readableInsert(page, 'april-flowers')).toBe(true);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('porchlight-in-hand'))).toBe(false);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Two seeds');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'tomato-seed').length)).toBe(2);
+  await advanceTo(page, '.dialogue:has-text("pencil mark") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const five = stage.world.getObjectByName('orchard-strip')?.getObjectByName('backward-five');
+    if (!five) return false;
+    const p = stage.project(five.getWorldPosition(five.position.clone()));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('boards start home');
   expect(await drawer()).toEqual({ hound: false, packet: false, open: false });
   await page.locator('.open-pack').tap();
@@ -16907,6 +16937,7 @@ for (const garden of ['one-each', 'market-box'] as const) {
     await reach(page, '[data-choice=pairs]');
     await reach(page, '.marker:has-text("May · Tomato seeds")');
     await expect(page.locator('.dialogue')).toContainText(split ? 'over the phone' : 'the tail on the P', { timeout: 12_000 });
+    await expect.poll(() => readableInsert(page, 'april-flowers')).toBe(true);
     await reach(page, '[data-choice=' + garden + ']');
     await expect(page.locator('.dialogue')).toContainText(split ? 'what am I doing wrong' : 'six inches');
     const pots = () => page.evaluate(() => window.redline.stage.world.getObjectByName('porchlight-pots')?.children.filter(p => p.visible).length);

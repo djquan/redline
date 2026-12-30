@@ -40,6 +40,7 @@ import { weatherDesk } from './thursday';
 import { takeHold } from './passengers';
 import { elevenOff } from './eleven';
 import { nightClerk, rememberYou } from './phone';
+import { readPeaches, showBoard } from './seed-library';
 import { finAtWork } from './tidecourt';
 import { onTheBench } from './other-platform';
 import { receivePhoto } from './second-print';
@@ -543,6 +544,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'say-goodbye': case 'mirror-hands': case 'em-changes': case 'you-change': return handshake(shot, at, cast, hero);
     case 'wet-scarf': case 'little-laugh': return windowAnswer(at, cast, shot === 'little-laugh');
     case 'yard-line': return yardLine(at, cast, hero, set);
+    case 'leon-board': return showBoard(at, cast, set);
+    case 'read-peaches': return player && readPeaches(at, cast, player.actor, set);
     case 'snagged-hem': case 'ward-pressure': return player && finAtWork(at, cast, player.actor, shot === 'snagged-hem');
     case 'night-clerk': return nightClerk(at, cast);
     case 'adas-bench': case 'pear-key': return player && onTheBench(at, cast, player.actor, shot === 'pear-key');
