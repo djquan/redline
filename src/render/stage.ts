@@ -144,7 +144,7 @@ import { marketBoard } from './market-board';
 import { notifyCars } from './stop-order';
 import { flagmanPrint } from './flagman';
 import { lastDrop, elevenSneezes } from './late-plates';
-import { setBreakfast, cupInHand } from './bell-cup';
+import { setBreakfast, cupInHand, wedgeInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { lunchTray, plateAddress, pressLocks, typeCase } from './type-case';
 import { printersMouse } from './pica';
@@ -1190,6 +1190,7 @@ export class Stage {
       const rider = this.units.get(hero);
       return rider && this.insert(firstWages(rider.actor.look, shot.penny));
     }
+    if (shot === 'sylvie-wedge') return this.insert(wedgeInHand());
     if (shot === 'club-menu') return this.insert(clubMenu());
     if (shot === 'porchlight-packet') return this.insert(porchlightPacket());
     if (shot === 'adas-lunch') return this.insert(adasLunch());

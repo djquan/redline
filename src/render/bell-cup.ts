@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CupHandle } from '../story/director';
 import { closeup, printedFace } from './closeup';
+import { looseFind } from './worn';
 import { swatch } from './wardrobe';
 
 const milk = '#fff0bf', brass = '#d29040', indigo = '#17468a', wool = '#e33136';
@@ -110,9 +111,8 @@ export function setBreakfast() {
   return cup;
 }
 
-export function cupInHand(kind: CupHandle, picnic: boolean) {
-  const table = new THREE.Group(), cup = mug(picnic ? 'birthday' : 'breakfast'), handle = ear(kind, true);
-  const cloth = printedFace('cup-' + kind, new THREE.PlaneGeometry(3.98, 2.87), 796, 574, g => {
+function tablecloth(name: string, picnic: boolean) {
+  const cloth = printedFace(name, new THREE.PlaneGeometry(3.98, 2.87), 796, 574, g => {
     g.fillStyle = '#ffe9b9'; g.fillRect(0, 0, 796, 574);
     g.fillStyle = picnic ? '#ae1a3459' : '#2770796b';
     for (let x = 0; x < 796; x += 71) {
@@ -124,8 +124,23 @@ export function cupInHand(kind: CupHandle, picnic: boolean) {
     g.fillStyle = shade; g.fillRect(0, 0, 796, 574);
   });
   cloth.position.z = -1.55;
+  return cloth;
+}
+
+export function wedgeInHand() {
+  const table = new THREE.Group(), wedge = looseFind('doorstop')!;
+  wedge.scale.setScalar(7.6);
+  table.add(tablecloth('wedge-cloth', false), wedge);
+  return closeup(table, true, (_, lift) => {
+    wedge.rotation.set(0.39, -0.62 + 0.27 * lift, -0.09);
+    wedge.position.set(0, -0.26 * (1 - lift), 0);
+  });
+}
+
+export function cupInHand(kind: CupHandle, picnic: boolean) {
+  const table = new THREE.Group(), cup = mug(picnic ? 'birthday' : 'breakfast'), handle = ear(kind, true);
   cup.add(paintedTrain(), handle);
-  table.add(cloth, cup);
+  table.add(tablecloth('cup-' + kind, picnic), cup);
   return closeup(table, true, (t, lift) => {
     cup.rotation.set(picnic ? 0.58 : 0.36, -0.39 * (1 - lift), 0.042);
     cup.position.set(-0.09, -0.27 * (1 - lift), 0);

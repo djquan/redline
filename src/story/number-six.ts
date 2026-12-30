@@ -1,6 +1,6 @@
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import { drawWelcome, welcome } from './welcome';
-import { atBreakfast } from './paper-birds';
+import { atBreakfast, carriedLetter } from './paper-birds';
 import type { Cast } from '../rules/monster';
 import { BOONS } from '../rules/boons';
 import type { Bystander, Chapter, Director, Speaker } from './director';
@@ -141,28 +141,31 @@ async function breakfast(d: Director, w: World) {
   await d.say(null, 'Somebody knocks. Sylvie dries her hands and goes to answer it.');
   await d.crowd(arrival);
   // Hold the two of them in the same shot until Sylvie turns to the party.
+  const letter = carriedLetter(w.tale);
+  const at = { x: 7, y: 3.5 };
   const family = async (who: Speaker, to: Speaker, line: string) => {
-    const at = { x: 7, y: 3.5 };
-    await d.look(at, 0.56, { line: 1, at, wide: 0.56 });
+    await d.look(at, 0.56, { acting: { reunion: who === SYLVIE ? 'sylvie' : 'father', letter } });
     await d.say({ ...who, to }, line);
   };
   await family(SYLVIE, NILES, 'Dad?');
   await family(NILES, SYLVIE, 'I went the long way round.');
-  await d.say(null, 'Eight years since she last saw him. He’s still got a paper napkin tucked in his collar.');
-  const hand = await d.choose(SYLVIE, 'Did he tell you what he did?', [
+  await d.look(at, 0.56, { acting: { reunion: 'collar', letter } });
+  await d.say(null, letter ? 'Eight years since she last saw him. A little paper beak sticks out of his collar.'
+    : 'Eight years since she last saw him. He’s still got a paper napkin tucked in his collar.');
+  const hand = await d.choose({ ...SYLVIE, acting: { reunion: 'sylvie', letter } }, 'Did he tell you what he did?', [
     { id: 'deed', text: 'He signed away the house for one more year of life. It’s back in the family now.' },
     { id: 'explain', text: 'Niles, she ought to hear it from you.' },
     { id: 'space', text: 'Go and help Ada make breakfast.' },
   ]);
   if (hand.id === 'deed') {
     w.flag('told-sylvie');
-    await d.say(SYLVIE, 'I was the one who took him to the appointment. I sat outside in the car. I knew about the house.');
+    await family(SYLVIE, NILES, 'I drove him to the appointment. Sat out in the car with Ada asleep in the back. I knew about the house.');
     await family(NILES, SYLVIE, 'You said you’d be all right.');
     await family(SYLVIE, NILES, 'I said we could rent.');
   } else if (hand.id === 'explain') {
     w.flag('niles-apology');
-    await family(NILES, SYLVIE, 'I got scared, love. I traded the house for another year with you. Time to show you how to fit a lock. How to get a baby to sleep.');
-    await family(SYLVIE, NILES, 'I learned to do both, Dad. I wanted you there.');
+    await family(NILES, SYLVIE, 'I was scared, love. I signed the house away for one more year. I still had to show you how to fit a lock. How to get Ada to sleep.');
+    await family(SYLVIE, NILES, 'I fitted the lock myself. And I walked her up and down this floor for hours. I wanted you here, Dad.');
     await family(NILES, SYLVIE, 'I know. I’m sorry.');
   } else {
     w.flag('made-breakfast');
@@ -253,10 +256,12 @@ export const HEAVY_CUP: Chapter = {
         await d.lid({ x: 10, y: 10 }, true);
         if (w.has('bell-front') || w.has('bell-back-stair')) await d.say(null, 'For a moment you expect a note in Bess’s handwriting. Same brass hinges. Different kitchen.');
         await d.say(SYLVIE, 'My old doorstop. I used to wedge it under my heel when the train went round a bend. Take it. You’re going to need it.');
+        await d.look({ x: 10.25, y: 10.15 }, 0.48);
         const carry = await d.choose(null, 'Who gets the doorstop?', [
           { id: w.you.id, text: 'Keep it.' }, ...w.beside.map(m => ({ id: m, text: 'Give it to ' + as(m).name + '.' })),
         ]);
         w.find(carry.id, 'doorstop', BOONS.doorstop!.name);
+        await d.look({ x: 10.25, y: 10.15 }, 0.48, { acting: 'sylvie-wedge' });
         await d.say(null, 'A wedge of hard green rubber. Someone has cut a little set of stairs into it with a penknife.', 'Whoever carries it can’t be pushed, even at the edge of a drop.');
       } else if (place === 'heights') {
         w.flag('measured');

@@ -66,7 +66,7 @@ import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep, readFare, takePulse } from './relief';
 import { kitchenClue } from './kitchen-clue';
-import { abernathy, atWindow, emberhands, farewell, homecoming, okafors, parting, reeds } from './reunion';
+import { abernathy, atWindow, emberhands, farewell, fatherHome, homecoming, okafors, parting, reeds } from './reunion';
 import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
@@ -442,6 +442,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     if ('appointment' in shot) return hourTogether(shot, at, cast, set);
     if ('rig' in shot) return releaseJaw(shot.rig, at, cast, set);
     if ('bells' in shot) return twoSilver(shot.bells, at, cast, set);
+    if ('reunion' in shot) return fatherHome(shot, at, cast);
     if ('homecoming' in shot) return homecoming(shot.homecoming, at, cast, set);
     if ('kitchen' in shot) return closeUp(cast, [], halfHouse(shot.kitchen, shot.raised, at, set));
     if ('pulling' in shot) return takeHold(at, cast, shot.pulling);

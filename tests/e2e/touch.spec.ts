@@ -16062,6 +16062,9 @@ test('bring Ada home, open the trunk and give a companion the doorstop on a narr
   await pick('explain');
   await reach(page, '.marker:has-text("Open the green trunk")');
   await pick('pip');
+  await expect.poll(() => readableInsert(page, 'wedge-cloth')).toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    !!window.redline.stage.world.getObjectByName('story-closeup')?.getObjectByName('sylvie-wedge'))).toBe(true);
   await reach(page, '.marker:has-text("Read the height marks")');
   await expect(page.locator('.dialogue')).toContainText('rubbing');
   const kitchenDetail = (name: string) => page.evaluate(id => !!window.redline.stage.world.getObjectByName(id)?.visible, name);
@@ -22338,6 +22341,9 @@ for (const note of ['washer', 'riddle', 'blank']) test('a paper bird for Sylvie 
   const start = (await saved(page)).tale;
   start.level = 6;
   await openStory(page, 'heavy-cup', start);
+  await advanceTo(page, '.dialogue:has-text("paper beak") .next');
+  await expect.poll(() => page.evaluate(id =>
+    !!window.redline.stage.units.get('extra-niles')?.actor.root.getObjectByName('collar-bird-' + id), note)).toBe(true);
   await pick('explain');
   await reach(page, '.dialogue:has-text("from his collar") .next');
   await expect.poll(() => readableInsert(page, 'bird-' + note)).toBe(true);
@@ -24409,6 +24415,8 @@ for (const [breakfast, repair, echo, width, height] of [
       return x > 24 && x < innerWidth - 24 && document.elementFromPoint(x, y) === stage.renderer.domElement;
     });
   })).toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    !!window.redline.stage.units.get('extra-niles')?.actor.root.getObjectByName('supper-napkin'))).toBe(true);
   await reach(page, '[data-choice=' + breakfast + ']');
   await reach(page, '.dialogue:has-text("heavy one") .next');
   const breakfastTable = () => page.evaluate(() => {

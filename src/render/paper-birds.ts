@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { PaperBird } from '../story/paper-birds';
+import type { Letter, PaperBird } from '../story/paper-birds';
 import { closeup, printedFace } from './closeup';
 
 const plum = ['#ffecde', '#dd9fab', '#af5569', '#8e2751'] as const;
@@ -9,6 +9,13 @@ const jade = ['#f1ffe2', '#91e0bf', '#21a092', '#1d5a66'] as const;
 const paper = { washer: blue, riddle: amber, blank: plum, answer: jade };
 
 type Point = [number, number, number];
+
+export function collarBird(letter: Letter) {
+  const { figure } = crane(paper[letter]);
+  figure.name = 'collar-bird-' + letter;
+  figure.scale.setScalar(0.155);
+  return figure;
+}
 
 function crane(colors: readonly string[]) {
   const figure = new THREE.Group();

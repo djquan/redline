@@ -18,14 +18,14 @@ const letters = {
     reply: 'Tuesdays, six o’clock. Bring something for the grill. Rain or shine.',
   },
 };
-type Letter = keyof typeof letters;
+export type Letter = keyof typeof letters;
 export type PaperBird = Letter | 'flock' | 'answer';
 const types = Object.keys(letters) as Letter[];
-const carried = (t: Tale) => types.find(id => t.flags.includes('bird-' + id));
+export const carriedLetter = (t: Tale) => types.find(id => t.flags.includes('bird-' + id));
 export const bellCase = { x: 11, y: 12 };
 
 export function birdNote(t: Tale) {
-  const id = carried(t);
+  const id = carriedLetter(t);
   if (!id) return;
   if (t.flags.includes('bird-return')) return { name: 'The hundred and fifteenth bird', text: letters[id].reply };
   if (t.flags.includes('nine-today')) return { name: 'A paper bird', text: 'Sylvie kept her letter. The tip of one wing is just visible above the pocket of her apron.' };
@@ -54,7 +54,7 @@ export async function theCase(d: Director, w: World, niles: Speaker) {
 }
 
 export async function atBreakfast(d: Director, w: World, niles: Speaker, sylvie: Speaker) {
-  const bird = carried(w.tale);
+  const bird = carriedLetter(w.tale);
   if (!bird) return;
   const table = { x: 7, y: 3.7 };
   await d.look(table, 0.65);
@@ -80,7 +80,7 @@ export async function atBreakfast(d: Director, w: World, niles: Speaker, sylvie:
 }
 
 export async function byReturn(d: Director, w: World, sylvie: Speaker) {
-  const bird = carried(w.tale);
+  const bird = carriedLetter(w.tale);
   if (!bird || !w.has('bird-open') || w.has('bird-return')) return;
   const picnic = { x: 12, y: 4 };
   await d.say(sylvie, 'Dad finally brought the rest round. There’s a whole row of them on the mantel. Birdie and I made one for you.');

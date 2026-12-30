@@ -1,4 +1,6 @@
-import type { Farewell, Homecoming, Parting } from '../story/director';
+import { collarBird } from './paper-birds';
+import { swatch } from './wardrobe';
+import type { ActingShot, Farewell, Homecoming, Parting } from '../story/director';
 import * as THREE from 'three';
 import { shutEyes, type Actor } from './actor';
 import { release } from './assets';
@@ -300,6 +302,43 @@ export function homecoming(beat: Homecoming, at: THREE.Vector3, cast: Cast, set:
       openEyes?.(); wake?.();
       for (const item of [pair, shoe]) { item.removeFromParent(); release(item); }
       stand(); step();
+    },
+  });
+}
+
+function supperNapkin() {
+  const cloth = swatch('supper-napkin');
+  cloth.panel('#fff3cd', 0.32, 0.34, 0.034, 0, 0, 0, 0.05);
+  cloth.panel('#bd3c41', 0.32, 0.019, 0.039, 0.006, -0.119, 0, 0.05);
+  cloth.panel('#bd3c41', 0.32, 0.009, 0.039, 0.005, -0.094, 0, 0.05);
+  return cloth.finish();
+}
+
+/** Eight years apart for Sylvie. A hundred and fourteen Christmases for Niles. */
+export function fatherHome(shot: Extract<ActingShot, { reunion: string }>, at: THREE.Vector3, cast: Cast) {
+  const father = cast.get('extra-niles')?.actor, daughter = cast.get('extra-sylvie')?.actor;
+  if (!father || !daughter) return;
+  const left = father.takeMark(14.23, 7.9, 1.36, {});
+  const right = daughter.takeMark(15.91, 6.31, 0.05, {});
+  const paper = shot.letter ? collarBird(shot.letter) : supperNapkin();
+  paper.position.set(0.424, 1.12, 0.227);
+  paper.rotation.set(-0.16, 0.87, 0, 'YXZ');
+  father.root.add(paper);
+  const glimpse = shot.reunion === 'collar';
+  const eyes = turn(father, 'head', e(-0.31, 0.43), e(-0.07, -0.11, 0.04));
+  const glance = turn(daughter, 'head', e(-0.36, -0.48, 0.08), e(-0.02, -0.43));
+  at.set(15.07, 1.25, 7.1);
+  let time = 0;
+  return closeUp(cast, [father, daughter], {
+    nameSide: 'above', framing: glimpse ? frame(4.1, 3.27) : frame(4.83, 3.89),
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      eyes(glimpse ? smoothstep(time, 0.41, 0.97) : 0);
+      glance(glimpse ? smoothstep(time, 0.04, 0.43) : 0);
+    },
+    dispose() {
+      paper.removeFromParent(); release(paper);
+      left(); right();
     },
   });
 }
