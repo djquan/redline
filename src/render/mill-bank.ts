@@ -5,10 +5,55 @@ import { closeup, printedFace } from './closeup';
 import { schoolCar } from './depot';
 import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import { dressCars, seatDrivers } from './school-train';
+import { silver } from './two-silver';
 import { swatch } from './wardrobe';
 
 type Cast = ReadonlyMap<string, Performer>;
 const orange = '#da7b2d', wool = '#592933', cuff = '#ffd477';
+
+/** Sela's first sewing project. The clasp is a little brass fishhook. */
+export function millPurse() {
+  const purse = swatch('mill-purse');
+  const felt = '#128890', seam = '#fbd58c', fin = '#e65c37';
+  for (const side of [-1, 1]) {
+    purse.oval(fin, 0.57, 0.23, 0.13, -1.25, side * 0.25, 0).rotation.z = -side * 0.61;
+    purse.oval('#ffa844', 0.37, 0.08, 0.08, -1.26, side * 0.25, 0.095).rotation.z = -side * 0.61;
+  }
+  purse.oval(fin, 0.59, 0.26, 0.11, -0.15, 0.61, 0).rotation.z = -0.17;
+  purse.oval(felt, 1.2, 0.73, 0.31, 0.09, 0, 0, 24);
+  purse.oval('#71e9ca', 0.37, 0.14, 0.06, 0.36, -0.25, 0.29).rotation.z = 0.53;
+  for (let i = 0; i < 22; i++) {
+    const a = i * Math.PI / 12 + 0.38;
+    purse.panel(seam, 0.098, 0.024, 0.048, 0.09 + 1.14 * Math.cos(a), 0.68 * Math.sin(a), 0.11, a + Math.PI / 2);
+  }
+  // Scalloped scales and a four-hole button.
+  for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
+    const x = 0.12 - 0.32 * i, y = 0.21 * side + 0.04, z = 0.331 - i * 0.012;
+    purse.cord('#86e2c7', 0.028, [[x - 0.13, y + 0.15, z - (side > 0 ? 0.045 : 0)], [x, y, z], [x - 0.13, y - 0.15, z]]);
+  }
+  purse.oval(seam, 0.185, 0.185, 0.063, 0.75, 0.2, 0.256);
+  purse.oval('#26233c', 0.145, 0.145, 0.054, 0.75, 0.2, 0.29);
+  for (const x of [0.7, 0.8]) for (const y of [0.15, 0.25]) purse.oval(seam, 0.022, 0.022, 0.023, x, y, 0.342);
+  purse.oval(wool, 0.11, 0.23, 0.11, 1.23, -0.055, 0.045);
+  purse.cord('#ffb43c', 0.041, [[1.23, 0.13, 0.12], [1.41, 0.12, 0.1], [1.5, 0.28, 0.08], [1.4, 0.33, 0.08]]);
+  const fish = purse.finish(), group = new THREE.Group();
+  group.add(fish);
+  const fare = silver('bus-fare');
+  const coins = Array.from({ length: 9 }, (_, i) => i ? fare.clone() : fare);
+  group.add(...coins);
+  return closeup(group, true, (t, lift) => {
+    fish.position.set(0.03, 0.45, 0);
+    fish.rotation.z = -0.14 - Math.sin(t * Math.PI) * 0.37;
+    group.position.y = -0.62 * (1 - lift);
+    coins.forEach((coin, i) => {
+      const drop = THREE.MathUtils.clamp((t - 0.22 - i * 0.045) / 0.375, 0, 1);
+      coin.scale.setScalar(1.77 * Math.min(1, drop * 5));
+      coin.rotation.set(1.28 + (1 - drop) * 5, 0.24 * Math.cos(i), i * 2.1, 'ZXY');
+      const mouth = 0.39 + 1.23 * Math.sin(fish.rotation.z);
+      coin.position.set(1.21 - (2.55 - i * 0.34) * drop, mouth - (mouth + 0.98 + 0.21 * Math.sin(i * 4)) * drop * drop, 0.14 + i * 0.11 * drop);
+    });
+  });
+}
 
 /** The last outcrop above the mill. Keep the same drivers and windowsills as in the yard. */
 export function millArrival(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, shot: MillArrival) {

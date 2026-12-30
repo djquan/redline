@@ -16,8 +16,8 @@ export function tooth() {
   return finish();
 }
 
-function silver() {
-  const { round, panel, finish } = swatch('birdie-silver');
+export function silver(name = 'birdie-silver') {
+  const { round, panel, finish } = swatch(name);
   round('#adc8d5', 0.103, 0.103, 0.038, 0, 0, 0);
   round('#f0fbff', 0.099, 0.099, 0.012, 0, 0.019, 0);
   round('#6c94ba', 0.081, 0.081, 0.016, 0, 0.025, 0);

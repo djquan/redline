@@ -31,7 +31,7 @@ import { followBell, hillLanding, lifeline, saucer } from './saucer';
 import { lostMinutes } from './grandfather';
 import { shedPlates } from './mudhook';
 import { birthBook } from './common-green';
-import { millCloth } from './mill-bank';
+import { millCloth, millPurse } from './mill-bank';
 import { millRace } from './low-fell';
 import { luggageLock, trainKeepsake } from './luggage';
 import { driversRule, fileCard, parcelTag, wetSign } from './file-room';
@@ -1159,6 +1159,7 @@ export class Stage {
     if (typeof shot === 'object' && 'trainKeepsake' in shot) return this.insert(trainKeepsake(shot.trainKeepsake));
     if (shot === 'parcel-tag') return this.insert(parcelTag());
     if (shot === 'birth-book') return this.insert(birthBook());
+    if (shot === 'mill-purse') return this.insert(millPurse());
     if (shot === 'sela-stitches' || shot === 'mill-silk') return this.insert(millCloth(shot === 'sela-stitches'));
     if (shot === 'paper-bridge') return this.insert(paperBridge());
     if (shot === 'kitchen-picture') return this.insert(carolsKitchen());

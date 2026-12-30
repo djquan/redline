@@ -61,6 +61,7 @@ async function open(d: Director, w: World) {
   w.flag('mill-chest');
   await d.look({ x: 11.4, y: 12.3 }, 0.62, { acting: 'mill-silk' });
   await d.say(null, 'A child has printed on the oiled silk, “For the people who come when the river gets in.”');
+  await d.look({ x: 11.4, y: 12.3 }, 0.62, { acting: 'mill-purse' });
   await d.say(null, 'Nine silver in a little purse shaped like a fish. You unhook its mouth to get the coins out.');
   if (w.has('sela-home')) await d.say(atMill(HOME_SELA, 'bus'), 'I was six when I made that fish. I thought you might have to take the bus.');
 }

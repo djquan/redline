@@ -17665,17 +17665,34 @@ test('Low Fell on foot · recover a stamped find and lead the little chimneys ho
   await expect(page.locator('.dialogue')).toContainText('Nine silver');
   const first = await page.locator('.dialogue').textContent();
   expect(first).toContain('shaped like a fish');
+  const fare = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const fish = stage.world.getObjectByName('mill-purse');
+    if (!fish?.visible) return 0;
+    const visible = (x: number) => {
+      const p = stage.project(fish.localToWorld(fish.position.clone().set(x, 0, 0)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    };
+    if (!visible(-1.6) || !visible(1.5)) return 0;
+    return stage.world.getObjectsByProperty('name', 'bus-fare').filter(coin => {
+      const p = stage.project(coin.getWorldPosition(coin.position.clone()));
+      return coin.visible && coin.scale.x > 1 && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    }).length;
+  });
+  await expect.poll(fare).toBe(9);
   await expect(drop).toHaveCount(0);
   expect(first).not.toContain('Stamp');
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Nine silver');
   expect(await page.locator('.dialogue').textContent()).toBe(first);
+  await expect.poll(fare).toBe(9);
   await advanceTo(page, '.dialogue:has-text("take the bus") .next');
   expect(await page.evaluate(() => {
     const { stage } = window.redline;
     const sela = stage.units.get('extra-sela')!.actor;
-    return sela.root.visible && sela.root.position.z > 20 && !stage.world.getObjectByName('mill-silk');
+    return sela.root.visible && sela.root.position.z > 20 && !stage.world.getObjectByName('mill-silk')
+      && !stage.world.getObjectByName('mill-purse') && !stage.world.getObjectByName('bus-fare');
   })).toBe(true);
   await reach(page, '.marker:has-text("Broken chimney pots")');
   await expect(page.locator('.dialogue')).toContainText('knitting needles', { timeout: 15_000 });
