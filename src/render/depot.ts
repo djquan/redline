@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { release } from './assets';
-import { pedalBlock } from './between-floors';
+import { fittedBlock } from './between-floors';
 import { closeup, printedFace } from './closeup';
 import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import type { Beast } from './beasts';
@@ -337,16 +337,8 @@ export function fitting(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>,
   });
   const right = smith?.takeMark(21.94, 6.96, -0.16, { 'head.quaternion': e(0.21, -0.24) });
   const pair = (['l', 'r'] as const).map((side, i) => {
-    const wood = swatch('pedal-block');
-    pedalBlock(wood, 0);
-    const block = wood.finish();
+    const block = fittedBlock(carry ? undefined : child.root.getObjectByName('foot' + side)!);
     if (carry) set.add(block);
-    else {
-      block.scale.setScalar(1.31);
-      block.rotation.x = -2.374;
-      block.position.set(0, -0.43, 0.1).applyEuler(block.rotation);
-      child.root.getObjectByName('foot' + side)!.add(block);
-    }
     const s = i === 0 ? -1 : 1;
     const thigh = turn(child, 'upperleg' + side, e(2.89, 0, 0.07 * s), e(1.46, 0, 0.12 * s));
     const calf = turn(child, 'lowerleg' + side, e(0.27), e(1.72));

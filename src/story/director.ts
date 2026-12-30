@@ -67,7 +67,7 @@ export type CommonBeat = 'cry' | 'boots' | 'register' | 'reply' | 'count' | 'sel
 export type MillYard = 'pot' | 'gap' | 'wash' | 'hook' | 'rope' | 'mother' | 'winch' | 'nest';
 export interface MillArrival { arriving: { adult: Required<Speaker>; child?: Required<Speaker> }[]; pears: boolean }
 export interface YardShot { yard: 'arrive' | 'birdie' | 'track' | 'nico' | 'ask' | 'promise' | 'pip' | MileSignal }
-export interface DrivingShot { driving: 'press' | 'lift' | 'ready' | 'hold' | 'raise' | 'raised' | 'hands' }
+export interface DrivingShot { driving: 'press' | 'lift' | 'ready' | 'hold' | 'raise' | 'raised' | 'hands' | 'blocks' | 'catch'; blocks?: boolean }
 export type NicoLesson = 'ink' | 'vault' | 'bell' | 'race' | 'map' | 'glass' | 'ticket';
 export type CounterShot = 'file-counter' | 'file-nico' | 'file-teacher';
 export type FileShot = { reliefRule: 'slip' | 'match' | 'whole' };

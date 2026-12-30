@@ -17437,6 +17437,19 @@ for (const [pupil, width, height, line, reply] of [
   await expect.poll(() => distance()).toBeLessThan(0.2);
   await advanceTo(page, '.dialogue:has-text("' + line + '") .next');
   await expect.poll(() => distance(pupil === 'mother')).toBeLessThan(0.24);
+  if (pupil === 'mother') {
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const scars = stage.world.getObjectsByProperty('name', 'brake-scar');
+      return scars.length === 2 && scars.every((mark, i) => {
+        const hand = stage.units.get(i ? 'extra-driver' : 'extra-pupil')!.actor.grip('main')!;
+        const pos = mark.getWorldPosition(mark.position.clone());
+        const p = stage.project(pos.clone());
+        return pos.distanceTo(hand.getWorldPosition(pos.clone())) < 0.22 &&
+          document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    })).toBe(true);
+  }
   await reach(page, '[data-choice=brake-hold]');
   await expect(page.locator('.dialogue')).toContainText('in charge');
   await advanceTo(page, '.dialogue:has-text("old man on the track") .next');
@@ -17463,6 +17476,41 @@ for (const [pupil, width, height, line, reply] of [
   await advanceTo(page, '.dialogue:has-text("every time") .next');
   expect(await page.evaluate(() => ['practice-mirror', 'practice-rope'].some(id => window.redline.stage.world.getObjectByName(id)))).toBe(false);
 });
+
+for (const [index, width, height] of [[5, 344, 594], [3, 735, 385]] as const) {
+  test('Birdie stops the wrong bell before it rings · ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'driving', tale([], w => {
+      w.end('open'); w.tale.level = 9;
+      w.tale.you = { ...PREMADES[index]!, id: 'you' };
+      w.flag('pupil-mother'); w.flag('delivered-brannoch');
+    }), 31, { reduceMotion: width === 344, largeText: true });
+    await advanceTo(page, '.dialogue:has-text("my blocks") .next');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const wood = stage.world.getObjectsByProperty('name', 'pedal-block');
+      if (wood.length !== 2) return false;
+      const feet = wood.map(item => item.getWorldPosition(item.position.clone()));
+      return Math.abs(feet[0]!.y - feet[1]!.y) > 0.12 && feet.every(pos => {
+        const p = stage.project(pos);
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    })).toBe(true);
+    await reach(page, '[data-choice=bell-again]');
+    await expect(page.locator('.dialogue')).toContainText('catches your wrist');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const wrist = stage.units.get('you')!.actor.root.getObjectByName('handl')!;
+      const palm = stage.units.get('extra-driver')!.actor.grip('main')!;
+      const pos = wrist.getWorldPosition(wrist.position.clone());
+      const p = stage.project(pos.clone());
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement &&
+        pos.distanceTo(palm.getWorldPosition(pos.clone())) < 0.16;
+    })).toBe(true);
+    await advanceTo(page, '.dialogue:has-text("old man on the track") .next');
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'pedal-block').length)).toBe(0);
+  });
+}
 
 test('Mila stops the school train until the last brake lights up, even across reloads', async ({ page }) => {
   test.setTimeout(120_000);

@@ -169,12 +169,25 @@ export function betweenFloors(at: THREE.Vector3, cast: ReadonlyMap<string, Perfo
   });
 }
 
-export function pedalBlock({ panel, oval, cord }: ReturnType<typeof swatch>, x: number) {
+function pedalBlock({ panel, oval, cord }: ReturnType<typeof swatch>, x: number) {
   panel('#b27141', 0.31, 0.22, 0.5, x, 0.06, 0);
   panel('#eab26e', 0.32, 0.06, 0.51, x, 0.19, 0);
   for (const dx of [-0.09, 0.09]) oval('#ffd483', 0.029, 0.029, 0.018, x + dx, 0.08, 0.25);
   panel('#914c31', 0.24, 0.018, 0.014, x, 0.005, 0.25, 0.07);
   cord('#763625', 0.041, [[x - 0.14, 0.19, 0], [x, 0.39, 0], [x + 0.14, 0.19, 0]]);
+}
+
+export function fittedBlock(foot?: THREE.Object3D) {
+  const wood = swatch('pedal-block');
+  pedalBlock(wood, 0);
+  const block = wood.finish();
+  if (foot) {
+    block.scale.setScalar(1.31);
+    block.rotation.x = -2.374;
+    block.position.set(0, -0.43, 0.1).applyEuler(block.rotation);
+    foot.add(block);
+  }
+  return block;
 }
 
 export function passErrand(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D,

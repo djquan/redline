@@ -448,7 +448,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     if ('arriving' in shot) return millArrival(at, cast, set, shot);
     if ('bank' in shot) return millBank(at, cast, set, hero, shot.bank);
     if ('yard' in shot) return lastDriver(at, cast, set, hero, shot.yard);
-    if ('driving' in shot) return drivingLesson(at, cast, set, hero, shot.driving);
+    if ('driving' in shot) return drivingLesson(at, cast, set, hero, shot);
     if ('tooth' in shot) return atTheCounter(shot.tooth, at, cast, set);
     if ('ride' in shot) return rideOtherLine(at, cast, hero, set, shot.ride);
     if ('gateSeconds' in shot) return countSeconds(at, set, shot.gateSeconds);

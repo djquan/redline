@@ -58,7 +58,7 @@ function pupils(w: World): Bystander[] {
 
 async function hands(d: Director, w: World) {
   const step = { x: 14.1, y: 3.55 };
-  const beat = (driving: DrivingShot['driving']) => ({ driving });
+  const beat = (driving: DrivingShot['driving']) => ({ driving, blocks: w.has('delivered-brannoch') });
   const teacher = { ...GIRL, to: student(w), acting: beat('hold') };
   await d.look(step, 0.8);
   await d.say({ ...teacher, acting: beat('press') }, 'Here’s your brake. Push down. Feel it pushing back? Now ease up, but keep your hand on it.');
@@ -108,6 +108,7 @@ async function hands(d: Director, w: World) {
     await d.say(null, 'You swap the last two bulbs. The dark spot stays where it was.');
     await d.say(ready, 'Good bulb. Now listen to the girl at the other end of it. She’s telling us to stop.');
   } else {
+    await d.look(step, 0.8, { acting: beat('catch') });
     await d.say(null, 'Birdie catches your wrist before you reach the cord.');
     await d.say(ready, 'Both bells have to come from the same hand. If two people tell you to stop, you don’t add them up.');
   }
@@ -143,7 +144,7 @@ async function lastCar(d: Director, w: World) {
   await d.look(mark, 0.82, { acting: beat(signal) });
   if (signal === 'hand') await d.say(null, 'You put your hand up. Mila copies you. May catches on, and a hand goes up in every window, all the way round the bend.');
   else if (signal === 'rope') await d.say(null, 'Mila tugs. You tug back. For a moment the two of you are holding hands through half a mile of red cord.');
-  else if (signal === 'wire') await d.say(null, 'Luz clips two leads together. Mila taps the mouthpiece with a fingernail. In your earpiece it sounds like someone knocking at the door.');
+  else if (signal === 'wire') await d.say(null, 'Luz’s spare lead just reaches. Mila taps the mouthpiece with a fingernail. In your earpiece it sounds like someone knocking at the door.');
   else {
     await d.say(null, 'You fetch the fast mirror from beside the school clock. Mila turns it in her hands.');
     await d.say({ ...MILA, acting: beat('mirror') }, 'There we are. I’m still on the platform, but I’m waving at me out of the window.');
@@ -176,10 +177,10 @@ export const DRIVING: Chapter = {
       await d.look({ x: 10, y: 2 }, 0.68, { acting: 'pear-bite' });
       await d.say(null, 'A pear on every windowsill. The one by Nico has a bite out of it.');
     }
-    if (w.has('delivered-brannoch')) await d.say({ ...GIRL, acting: { driving: 'hold' } }, 'I brought my blocks. Look, I can sit all the way back now.');
+    if (w.has('delivered-brannoch')) await d.say({ ...GIRL, acting: { driving: 'blocks', blocks: true } }, 'I brought my blocks. Look, I can reach both pedals with my back against the seat.');
     await hands(d, w);
     await lastCar(d, w);
-    await d.say({ ...GIRL, acting: { driving: 'ready' } }, 'Let it up easy. There’s a lot of us to get moving.');
+    await d.say({ ...GIRL, acting: { driving: 'ready', blocks: w.has('delivered-brannoch') } }, 'Let it up easy. There’s a lot of us to get moving.');
     await d.scene('runout', 'dusk', 'none');
     if (w.has('thirty-pears')) await d.showObject('dashboard-pears', true, false);
     await d.showObject('last-brake', true, false);
