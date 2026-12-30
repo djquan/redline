@@ -225,3 +225,43 @@ export function returnProof(at: THREE.Vector3, cast: ReadonlyMap<string, Perform
     },
   });
 }
+
+export function fileStairs() {
+  const { panel, round, oval, finish } = swatch('file-stairs');
+  const iron = '#193339', brass = '#da9c48', ink = '#251937';
+  panel(iron, 16, 9, 0.12, 0, 1, -2.68);
+  panel('#201928', 17, 0.3, 11, 0, -2.44, 0);
+  for (const side of [-1, 1]) {
+    panel('#172733', 5.92, 6, 8, 4.73 * side, -1.66, 0.19);
+    for (let j = 0; j < 7; j++) {
+      panel('#224444', 0.61, 0.07, 7.97, (2.12 + j * 0.63) * side, 1.34, 0.19);
+    }
+    panel(iron, 0.27, 0.16, 7.92, 1.74 * side, 1.41, 0.18);
+    panel(brass, 0.054, 0.036, 7.93, 1.73 * side, 1.49, 0.18);
+  }
+  oval('#4f2926', 0.56, 0.015, 0.25, -0.63, 0, -0.06);
+  oval('#4f2926', 0.34, 0.015, 0.17, 0.49, -0.36, 0.63);
+  for (let i = -4; i < 6; i++) {
+    const rise = -Math.max(i, 0) * 0.36;
+    panel(i % 2 ? '#804236' : '#884b34', 3.39, 0.39, 0.64, 0, rise - 0.195, i * 0.63);
+    panel(brass, 3.35, 0.059, 0.093, 0, rise - 0.025, i * 0.63 + 0.28);
+    for (const x of [-1.66, 1.66]) {
+      panel('#274e50', 0.14, 2.01, 0.64, x, 0.36, i * 0.63);
+      panel(iron, 0.16, 0.17, 0.64, x, rise + 0.12, i * 0.63);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const x = 1.25 * side;
+    panel(brass, 0.12, 0.13, 3.13, x, 1.13, -0.95);
+    panel(brass, 0.12, 0.13, 3.57, x, 0.26, 2.12).rotation.x = 0.52;
+    for (const z of [-1.34, 0.58, 1.86]) {
+      const y = z < 1 ? 1.13 : 0.4;
+      round(iron, 0.061, 0.074, 1.3, x, y - 0.7, z);
+      round(brass, 0.095, 0.095, 0.09, x, y - 0.15, z);
+    }
+  }
+  for (const [x, z, r] of [[0.9, 0.06, 0.25], [0.66, -0.08, 0.12], [1, -0.37, 0.055], [0.85, 0.51, 0.18], [0.83, 0.74, 0.07]] as const) {
+    oval(ink, r, 0.014, r * 1.21, x, z > 0.31 ? -0.354 : 0.006, z);
+  }
+  return finish();
+}

@@ -16905,7 +16905,29 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   await expect.poll(() => receivedFileKey(page)).toBe(true);
   expect(await shown('press-stopped')).toBe(true);
   expect(await shown('ink-gate')).toBe(false);
-  await reach(page, '.dialogue:has-text("key between your teeth") .next');
+  await advanceTo(page, '.dialogue:has-text("key between your teeth") .next');
+  const caught = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const stairs = stage.world.getObjectByName('file-stairs');
+    const hero = stage.units.get('you')?.actor, nico = stage.units.get('extra-nico')?.actor;
+    if (!stairs || !hero?.root.visible || !nico?.root.visible) return false;
+    const key = hero.root.getObjectByName('duplicator-key');
+    if (key?.parent?.name !== 'head' || !nico.root.getObjectByName('nico-right')) return false;
+    const hand = hero.grip('off')!.getWorldPosition(stairs.position.clone());
+    const grip = hero.grip('main')!.getWorldPosition(hand.clone());
+    const rail = stairs.localToWorld(hand.clone().set(-1.25, 1.13, 0.09));
+    if (grip.distanceTo(rail) > 0.19 || hand.distanceTo(nico.grip('main')!.getWorldPosition(hand.clone())) > 0.19) return false;
+    return [hand, grip, key.getWorldPosition(hand.clone())].every(point => {
+      const p = stage.project(point);
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  });
+  await expect.poll(caught).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(caught).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  expect(await shown('file-stairs')).toBeUndefined();
   await expect(page.locator('.dialogue')).toContainText('reflection');
   await expect.poll(() => reflectedKey(page)).toBe(true);
 });

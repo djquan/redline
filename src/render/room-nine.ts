@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ActingShot, PressShot } from '../story/director';
 import { inkAndShoe } from './chalk-railway';
+import { fileStairs } from './composing';
 import { release } from './assets';
 import { CAMERA_OFFSET } from './projection';
 import { swatch } from './wardrobe';
@@ -150,16 +151,64 @@ export function fileKey(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>,
   return handOver(at, cast, set, printer.actor, hero.actor, item, 20.1, 7.4);
 }
 
-// Use the same reflection in the taxi mirror and an hour later in the window.
-export function keyInGlass(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Performer) {
-  const actor = hero.actor, head = actor.root.getObjectByName('head');
-  if (!head) return;
-  const scale = actor.look.scale;
-  const reset = actor.takeMark(65, 19, Math.PI / 4, { 'head.quaternion': e(-0.49) });
+function holdInTeeth(actor: Performer['actor']) {
   const key = duplicatorKey();
   key.position.set(0.065, 0.202, actor.look.features.includes('beard') ? 0.64 : 0.536);
   key.rotation.z = 0.15;
-  head.add(key);
+  actor.root.getObjectByName('head')!.add(key);
+  return key;
+}
+
+/** A wet step gives the hour-ahead mirror its answer. Keep the key in
+ * exactly the same place on the cut to the classroom window. */
+export function catchNico(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Performer['actor']) {
+  const boy = cast.get('extra-nico')?.actor;
+  if (!boy) return;
+  const stairs = fileStairs();
+  stairs.position.set(65, 0, 19);
+  stairs.rotation.y = Math.PI / 4;
+  set.add(stairs);
+  const rail = stairs.localToWorld(new THREE.Vector3(-1.25, 1.13, 0.09));
+  const start = stairs.localToWorld(new THREE.Vector3(0.72, 0, -0.26));
+  const stop = stairs.localToWorld(new THREE.Vector3(hero.height < 1.95 ? 0.53 : 0.61, -0.19, 0.32));
+  const stance = stairs.localToWorld(new THREE.Vector3(-0.63, 0, -0.08));
+  const resetHero = hero.takeMark(stance.x, stance.z, 0.84, { 'head.quaternion': e(-0.26, 0.36) });
+  const resetBoy = boy.takeMark(start.x, start.z, 0.62, { 'head.quaternion': e(-0.27, -0.24) });
+  const key = holdInTeeth(hero), clean = inkAndShoe(boy);
+  const grab = reachWith(hero, 'r', new THREE.Vector3(-1, -1, 0));
+  const catchArm = reachWith(hero, 'l', new THREE.Vector3(0, -1, 1));
+  const hold = reachWith(boy, 'r', new THREE.Vector3(0, -1, -0.2));
+  const wrist = hero.grip('off')!;
+  const balance = turn(boy, 'upperarml', e(2.9), e(0.71, 0, -1.24));
+  const slide = turn(boy, 'upperlegl', e(3.02), e(1.94, 0, -0.18));
+  const hand = new THREE.Vector3();
+  let elapsed = 0;
+  at.copy(stairs.position).setY(hero.height * 0.39);
+  return closeUp(cast, [hero, boy], {
+    framing: frame(4.93, 4.42),
+    tick(dt, still) {
+      elapsed = still ? 1 : Math.min(elapsed + dt, 1);
+      const t = THREE.MathUtils.smoothstep(elapsed, 0.08, 0.52);
+      const dip = Math.sin(Math.PI * THREE.MathUtils.smoothstep(elapsed, 0.22, 0.86));
+      boy.root.position.lerpVectors(start, stop, t);
+      boy.root.position.y -= 0.11 * dip;
+      slide(t); balance(t);
+      grab(rail);
+      catchArm(stairs.localToWorld(hand.set(0.11, 0.89 - dip * 0.09, 0.07 + t * 0.24)));
+      hold(wrist.getWorldPosition(hand));
+    },
+    dispose() {
+      clean(); resetBoy(); resetHero();
+      for (const prop of [stairs, key]) { prop.removeFromParent(); release(prop); }
+    },
+  });
+}
+
+// Use the same reflection in the taxi mirror and an hour later in the window.
+export function keyInGlass(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Performer) {
+  const actor = hero.actor, scale = actor.look.scale;
+  const reset = actor.takeMark(65, 19, Math.PI / 4, { 'head.quaternion': e(-0.49) });
+  const key = holdInTeeth(actor);
 
   const { panel, round, finish } = swatch('fast-reflection');
   panel('#182537', 22, 13, 0.1, 0, 0, -2.45);

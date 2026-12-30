@@ -232,6 +232,7 @@ async function stop(d: Director, w: World) {
   await d.say(birdie, w.has('paper-hurts') ? 'My elbow’s all right. See? It was just the machine.' : 'I can still feel my loose tooth. Is it meant to come out now?');
   await d.say({ ...SUTTER, acting: 'file-key' }, 'Keep the key. It opens the file room downstairs. Ask for the original rule. My copy says only a pupil can take the wheel.');
   await d.say(nico, w.has('plate-address') ? 'File room, drawer 147. Just like the back of Ada’s plate.' : 'I know where that is. They send the wrong letters down there.');
+  await d.look({ x: 9, y: 4 }, 0.52, { acting: 'slick-stairs' });
   await d.say(null, 'Nico’s bare foot slips on the top step. You catch him with one arm and grab the rail with the other. You’ve got the brass key between your teeth.');
   if (w.has('delivered-ilyrene')) {
     await d.look({ x: 9, y: 4 }, 0.52, { acting: 'key-in-glass' });
