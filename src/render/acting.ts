@@ -17,7 +17,7 @@ import { rideOtherLine } from './other-line';
 import { countSeconds } from './signal-box';
 import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { emptySetting, firstBite, lastBowl, measureAda, wrongSupper } from './club';
-import { showOfHands, testimony } from './town-hall';
+import { atTheTable, floorboards, showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
 import { porter } from './porter';
 import { atTheList } from './supper-list';
@@ -654,6 +654,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'measure-ada': return measureAda(at, set, cast);
     case 'empty-setting': return emptySetting(at, set);
     case 'joes-fork': case 'still-hot': return firstBite(at, cast, set, shot === 'still-hot');
+    case 'floorboards': case 'house-price': return floorboards(at, cast, shot === 'house-price');
+    case 'hearing-phone': case 'hearing-bell': return atTheTable(shot, at, cast, set);
     case 'show-of-hands': return showOfHands(at, cast);
     case 'twelve-lines': case 'read-back': return testimony(shot, at, cast, set);
     case 'an-lunch': case 'an-address': case 'an-bard': return anOnBoard(shot, at, cast, hero, set);

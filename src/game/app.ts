@@ -897,6 +897,7 @@ export class App {
   private storyObject(item: StoryObject, visible: boolean, animate = true) {
     const w = this.world!;
     if (isCampDetail(item)) this.stage.campDetail(item, visible, w.you.name);
+    else if (visible && item === 'town-hall') this.stage.hearing(w.has('shift-laundry'), w.has('shift-exchange'));
     else if (visible && (item === 'board-lesson' || item === 'board-relief')) this.stage.boardTrain(trainCrew(w, item === 'board-lesson'));
     else if (item === 'bread-pan' || item === 'supper-pot') this.stage.cook(item, visible, recipeFor(w.tale)?.id);
     else if (item.startsWith('stamp-press:')) {

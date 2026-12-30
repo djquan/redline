@@ -16243,6 +16243,18 @@ async function raisedVotes(page: Page) {
   });
 }
 
+async function tableDetail(page: Page, name: string) {
+  return page.evaluate(id => {
+    const { stage } = window.redline;
+    const model = stage.units.get(id)?.actor.root.getObjectByName('head') ?? stage.world.getObjectByName(id);
+    if (!model) return false;
+    for (let o = model.parent; o; o = o.parent) if (!o.visible) return false;
+    const at = model.getWorldPosition(model.position.clone());
+    const p = stage.project(at.clone()), q = stage.project(at.setX(at.x + 1));
+    return model.visible && Math.abs(q.x - p.x) > 24 && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  }, name);
+}
+
 test('the cook gives evidence and the short end of the table tips after the vote', async ({ page }) => {
   await page.setViewportSize({ width: 368, height: 680 });
   await openStory(page, 'hearing', tale(['maren', 'pip', 'grukka'], w => {
@@ -16273,6 +16285,7 @@ test('the cook gives evidence and the short end of the table tips after the vote
   await reach(page, '[data-choice=vote]');
   await page.locator('[data-choice=flats]').tap();
   await expect(page.locator('.dialogue')).toContainText('motion carries');
+  await expect(page.locator('.dialogue')).toContainText('Thirty keys');
   await expect.poll(() => raisedVotes(page)).toBe(3);
   expect(await meeting()).toMatchObject({ cook: true, perched: false, tipped: true });
   expect((await meeting()).keys).toBeGreaterThan(2.5);
@@ -16282,6 +16295,8 @@ test('the cook gives evidence and the short end of the table tips after the vote
   await expect(page.locator('.dialogue')).toContainText('motion carries');
   await expect.poll(() => raisedVotes(page)).toBe(3);
   expect(await meeting()).toMatchObject({ cook: true, perched: false, tipped: true, atTable: [[16, 8], [17, 8], [17, 9], [18, 8]] });
+  await advanceTo(page, '.dialogue:has-text("start to rattle") .next');
+  await expect.poll(() => tableDetail(page, 'hearing-keys')).toBe(true);
   await reach(page, '.dialogue:has-text("Get me to the door") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('guest-roll');
 });
@@ -16297,15 +16312,25 @@ test('question the witnesses and vote on the plans the party actually made possi
   await ask('crew');
   await expect.poll(() => page.evaluate(() => window.redline.stage.units.has('extra-joe'))).toBe(false);
   await ask('loss');
+  await expect(page.locator('.dialogue')).toContainText('green boards');
+  await expect.poll(() => tableDetail(page, 'extra-sylvie')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('figure for the house');
+  await expect.poll(() => tableDetail(page, 'extra-sylvie')).toBe(true);
   await ask('hitch');
   await ask('voice');
   await expect(page.getByRole('heading', { name: 'May Flowers · on the phone' })).toBeVisible();
+  await expect.poll(() => tableDetail(page, 'line-open')).toBe(true);
   await ask('vote');
   await expect(page.locator('[data-choice=flats]')).toHaveCount(0);
   await expect(page.locator('[data-choice=roof]')).toContainText('Half the passengers');
   await expect(page.locator('[data-choice=divide]')).toContainText('Four luggage cars');
   await ask('divide');
+  await expect(page.locator('.dialogue')).toContainText('bus tickets');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('hearing-keys'))).toBe(false);
   await expect.poll(() => raisedVotes(page)).toBe(3);
+  await advanceTo(page, '.dialogue:has-text("brass clip") .next');
+  await expect.poll(() => tableDetail(page, 'bus-tickets')).toBe(true);
   await reach(page, '.dialogue:has-text("Get me to the door") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('city-divide');
   expect((await saved(page)).tale.flags).toContain('pledge-kept');

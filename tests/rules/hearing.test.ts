@@ -15,6 +15,9 @@ test('each pair of shifts opens its own two proposals plus the emergency brake',
       expect(trip.tale.flags.filter(f => f.startsWith('city-'))).toEqual(['city-' + move]);
       expect(trip.tale.flags).toEqual(expect.arrayContaining(['knows-lift', 'green-floor', 'roof-cost']));
       expect(trip.tale.flags.includes('may-asked')).toBe(omit !== 'exchange');
+      const vote = trip.lines.find(line => line.includes('motion carries'));
+      expect(vote).toContain(omit === 'laundry' ? 'bus tickets' : 'Thirty keys');
+      if (omit === 'laundry') expect(vote).not.toContain('keys');
     }
   }
 });

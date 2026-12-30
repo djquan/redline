@@ -21,7 +21,7 @@ export function motions(w: World): Choice[] {
 }
 
 function framePhone(d: Director) {
-  return d.look({ x: 15.46, y: 7.58 }, 0.35);
+  return d.look({ x: 15.46, y: 7.58 }, 0.35, { acting: 'hearing-phone' });
 }
 
 async function questions(d: Director, w: World) {
@@ -40,19 +40,19 @@ async function questions(d: Director, w: World) {
     heard.add(who.id);
     if (who.id === 'crew') {
       await d.look({ x: 16, y: 6 }, 0.41);
-      await d.say(ALBA, 'We dug test holes. Six under the street. Twelve under the market. One under my mother’s garden shed, which I’m still hearing about.');
-      await d.say(ALBA, 'There’s an old station below Number Six. We can bring all twelve cars up on its lift. The one under the market only takes eight.');
+      await d.say(ALBA, 'We bored holes all along Plover Street. One came up through the floor of my mother’s shed. She’s sent me a bill.');
+      await d.say(ALBA, 'Number Six sits on top of the old station. It’s the only lift long enough to take all twelve cars. The market lift takes eight.');
       w.flag('knows-lift');
     } else if (who.id === 'loss') {
       await d.look({ x: 14, y: 6 }, 0.39);
-      await d.say(SYLVIE, 'The green bit of floor in the kitchen. Just under the radiator. I laid that bit sitting down. I was eight months gone with Ada.');
-      await d.say(SYLVIE, 'I know what a house costs. I don’t know what you’d have to pay me to come and watch you pull mine down.');
+      await d.say({ ...SYLVIE, acting: 'floorboards' }, 'Those green boards under the radiator. I laid them sitting down, eight months gone with Ada. Had to get Dad to pull me up.');
+      await d.say({ ...SYLVIE, to: ALBA, acting: 'house-price' }, 'You’ve got a figure for the house, Alba. What do I charge for standing in the street and watching it come down?');
       w.flag('green-floor');
     } else if (who.id === 'hitch') {
       await d.look({ x: 17, y: 7 }, 0.49);
       if (!w.has('shift-roofs')) await d.say(KAVI, 'Nobody. We ran out of daylight before we could test the line. I can’t put a train up there on a guess.');
       else if (w.has('light-rail')) await d.say(KAVI, 'The ones who can walk will have to. It’s four hundred yards on a beam. You can see the pavement through it.');
-      else await d.say(KAVI, 'Me. Two people on each brake. Four of us holding the weight of a train in our hands. We have to stay till it clears.');
+      else await d.say(KAVI, 'I’ll take the west brake. Three more to fill. Four of us holding the weight of a train in our hands till the last car clears.');
       w.flag('roof-cost');
     } else if (who.id === 'guest-roll') {
       await d.say({ ...JOE, acting: 'read-back' }, 'They said I’d agreed to give up my kitchen for good. I made them read it back. “Joe Thursday, one helping of duck.”',
@@ -61,7 +61,7 @@ async function questions(d: Director, w: World) {
     } else {
       await framePhone(d);
       await d.say(MAY, w.has('cut-cars') ? 'We’ve voted. Leave the last four cars down here. We’d like a receipt, please. You’d be surprised how much we’ve got between us.'
-        : 'I asked a little boy what he’d leave behind. He said the moon. I don’t think he understood the question. I think about his answer quite a lot.');
+        : 'We want to get out. We want our things. I asked the boy across the aisle to choose. He put his arms round his suitcase.');
       w.flag('may-asked');
     }
   }
@@ -73,19 +73,19 @@ async function aftermath(d: Director, w: World, id: string) {
     if (w.has('lost-truck')) await d.say(KAVI, 'We’re down a truck. Take the bus. Mind you leave the pushchair seats clear.');
     if (w.has('dry-flats')) await d.say(LUZ, 'Put me down for the water run. Two buckets. Leave one at the bottom of the stairs for me.');
     await d.say(SYLVIE, 'I’m going to need a screwdriver.');
-    if (w.along('brannoch')) await d.say(as('brannoch'), 'Flat head? Thought so. Let’s go and get your floor.');
+    if (w.along('brannoch')) await d.say(as('brannoch'), 'Flat head? I’ve got one. Show me what you want to take.');
     w.did('Thirty households are moving to Eighth. The train will come up through Plover Street.');
   } else if (id === 'roof') {
     await d.say(KAVI, 'Right. Start with the children. I’ll take the west end. Sylvie?');
     await d.say(SYLVIE, 'I’m getting a coat. You still take two sugars?');
     if (w.has('light-rail')) await d.say(LUZ, 'We’ll string a rope the length of the crossing. If you can see, take the hand of somebody who can’t.');
-    else await d.say(ALBA, 'Find me a pair of gloves. Nobody holds a brake alone.');
+    else await d.say(ALBA, 'I’ll send my apprentice up with gloves. You’ll still be one short.');
     w.did('Kavi and Sylvie will take the train over the houses. The Free Platforms will run the brakes.');
   } else if (id === 'divide') {
     await framePhone(d);
     await d.say(MAY, w.has('cut-cars') ? 'We’ve been packing the last few things we can carry. Send that lift when you’re ready.'
-      : 'I’ll tell the others. Do me a favor. Write down what you’re leaving. If nobody writes it down there’s never going to be a reason to go back.');
-    await d.say(LUZ, 'I’ll take the list. Say your name first and I’ll put it next to what belongs to you.');
+      : 'Get a pencil, will you? If we don’t write down what’s in those cars, they’ll be calling them empty by morning.');
+    await d.say(LUZ, 'I’ll take the list. Name first. Then the things you’re coming back for.');
     w.did('The market lift will take eight passenger cars. Luz is keeping a list of what stays below.');
   } else {
     await d.say(ALBA, 'I can stop the train. It’ll knock everybody out of their seats. Somebody needs to warn them.');
@@ -130,7 +130,9 @@ export const HEARING: Chapter = {
     await d.look({ x: 15.5, y: 7.5 }, 0.67);
     await d.say(null, 'Two fruit tables make a town hall. A man sits on the short end to keep the whole thing level.');
     await d.look({ x: 14, y: 6 }, 0.5);
-    await d.say({ ...SYLVIE, to: ALBA }, 'That’s my kitchen you’re knocking down. Put that in the minutes. And could you take the minutes on something besides the back of a demolition order?');
+    await d.say({ ...SYLVIE, to: ALBA }, w.has('shift-laundry')
+      ? 'That’s my kitchen you’re knocking down. Put that in the minutes. And turn that paper over. You’re writing on the demolition order.'
+      : 'If the houses are safe, why have you still got a demolition order? And why are you taking the minutes on the back of it?');
     await d.say(ALBA, 'Fair enough. Who’s got a clean sheet?');
     if (w.has('soup-witness')) {
       await d.showObject('guest-book', true);
@@ -139,14 +141,17 @@ export const HEARING: Chapter = {
     }
     await d.look({ x: 16, y: 6 }, 0.47);
     if (w.has('shift-laundry')) await d.say(ALBA, 'Thirty keys for thirty families. Once everybody’s moved to Eighth, we can clear Plover Street and lift all twelve cars through it.');
-    else await d.say(ALBA, 'The flats on Eighth are still sealed. I can’t move a single family until I have somewhere to put them.');
+    else await d.say(ALBA, 'Thirty bus tickets. That’s all I’ve got for Plover Street. The flats on Eighth are still locked, so the houses stay up.');
     if (w.has('shift-roofs')) await d.say({ ...KAVI, to: SYLVIE }, w.has('light-rail') ? 'The high road held half a load. We can take the train over if half the people walk.'
       : 'We tested the track above the market. It’ll carry the train. I’m looking for three people to hold the brakes with me.');
     if (w.has('shift-exchange')) {
       await d.look({ x: 15, y: 8 }, 0.5);
-      await d.say(LUZ, 'Car Three is on the telephone. The small lift under our feet can take their eight passenger cars. They’d have to leave everything else.');
+      await d.say(LUZ, 'Car Three, you’re on speaker. We can bring all eight passenger cars up here at the market. Your luggage would have to stay below.');
       await framePhone(d);
-      if (w.has('live-witness')) await d.say(null, 'A little hiss of air. Eight cars full of people, waiting for somebody else to speak first.');
+      if (w.has('live-witness')) {
+        await d.say(null, 'Eight cars full of people hold their breath. On the little red phone, somebody clears her throat.');
+        await framePhone(d);
+      }
       await d.say(MAY, 'Before we start, does anybody know what day it is?');
       await d.say(SYLVIE, 'Thursday.');
       await framePhone(d);
@@ -164,14 +169,16 @@ export const HEARING: Chapter = {
     await d.crowd(assembly(w, true));
     await d.showObject('motion-carried', true);
     await d.look({ x: 14.5, y: 7 }, 0.65, { acting: 'show-of-hands' });
-    await d.say(null, 'The man on the short end stands to vote. The keys slide into Alba’s lap. One hand goes up, then another. The motion carries.');
+    const keys = w.has('shift-laundry');
+    await d.say(null, 'The man on the short end stands to vote. ' + (keys ? 'Thirty keys' : 'The bus tickets') + ' slide into Alba’s lap. One hand goes up, then another. The motion carries.');
     if (w.has('guest-roll')) await d.say(null, 'The clerk reads each promise back. Once for the room.' + (w.has('shift-exchange') ? ' Once more into the telephone.' : ''));
     await aftermath(d, w, plan.id);
-    await d.look({ x: 16.16, y: 5.92 }, 0.39);
+    await d.look({ x: 16.16, y: 5.92 }, 0.39, { acting: 'hearing-bell' });
     await d.cue('bell');
-    await d.say(null, 'The keys in Alba’s lap start to rattle. Somewhere under the cobbles a bell rings. A pause, just long enough to answer.');
+    await d.say(null, (keys ? 'The keys in Alba’s lap start to rattle.' : 'The brass clip on Alba’s tickets jumps.') +
+      ' A bell rings under the cobbles. A pause, just long enough to answer.');
     await d.cue('bell');
-    await d.say(ALBA, 'That’s the call bell on the lift. Someone’s pressing it from below. Who the hell is down there?');
+    await d.say(ALBA, 'That’s the call bell on the little lift. The train doesn’t stop there. Who’s pressing it?');
     await d.look({ x: 14, y: 6 }, 0.41);
     await d.say({ ...SYLVIE, to: ALBA }, 'I know. Get me to the door.');
   },
