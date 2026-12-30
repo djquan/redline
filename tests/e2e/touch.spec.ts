@@ -19199,7 +19199,12 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     }
     await reach(page, '.dialogue:has-text("same pane of glass") .next');
     expect(await readableInsert(page, 'selas-mill')).toBe(false);
+    if (end === 'dean') {
+      await expect(line).toContainText('giving the lecture');
+      await expect.poll(() => readableInsert(page, 'guest-lecture')).toBe(true);
+    }
     await advanceTo(page, '.dialogue:has-text("You turn out your pocket") .next');
+    expect(await readableInsert(page, 'guest-lecture')).toBe(false);
     await expect.poll(() => trainKeepsake(page, end)).toBe(true);
     const detail: Record<End, string> = {
       open: 'thumbprints', dark: 'battery', exchange: 'thread', relieved: 'pencil',

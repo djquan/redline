@@ -105,7 +105,7 @@ export const LAST_STOPS: Record<End, Stop> = {
       {
         id: 'vowels', text: 'Ask him to teach the class how to say Low Fell.',
         title: 'Two vowels',
-        answer: 'He gets it wrong on the first try. The class corrects him in unison. A mile away the ivy over a ruined platform stirs, and the first two letters of the station name come back.',
+        answer: '“Pencils down. Watch my mouth.” He sounds just like Sela. He gets both vowels right. A mile away the ivy over a ruined platform stirs, and the first two letters of the station name come back.',
       }, {
         id: 'erasure', text: 'Write out the missing clause that let the children go home.',
         title: 'Read the small print',

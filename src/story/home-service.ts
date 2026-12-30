@@ -336,7 +336,8 @@ async function station(d: Director, w: World, end: End) {
     await d.say(null, 'The cap slips over one eye. The second hand on your watch moves. Four seconds gone. All the time you spent on the other side of the glass fits between two ticks.');
     await d.say(agent, w.full ? 'All clear, driver. Nobody on. Nobody waiting.' : 'Still on for nine years? I brought a fresh timetable.');
   } else if (end === 'dean') {
-    await d.say(null, 'There’s ivy growing down the side of the train. On the platform, forty little folding chairs. A sign reads GUEST LECTURE.');
+    await d.look({ x: 8.5, y: 4.5 }, 0.68, { acting: { stationPrint: { lecturer: w.you.name } } });
+    await d.say(null, 'Another pressed ivy leaf from Vell. This time it comes with an invitation. You’re looking for your seat when you see who’s giving the lecture.');
   }
 }
 

@@ -42,7 +42,31 @@ function millPlan() {
   });
 }
 
+function invitation(lecturer: string) {
+  return printedFace('guest-lecture', new THREE.PlaneGeometry(3.9, 2.6), 975, 650, g => {
+    g.fillStyle = '#fff0cc'; g.fillRect(0, 0, 975, 650);
+    g.strokeStyle = g.fillStyle = '#27433b'; g.lineWidth = 9; g.strokeRect(27, 27, 921, 596);
+    g.lineWidth = 3; g.strokeRect(43, 43, 889, 564);
+    g.textAlign = 'center'; g.font = 'bold 78px Georgia, serif';
+    g.fillText('GUEST LECTURE', 487, 172, 810);
+    g.font = '54px Georgia, serif'; g.fillText('Farragut North   ·   8:47', 487, 248);
+    g.fillStyle = '#922e2a'; g.font = 'italic bold 81px Georgia, serif';
+    g.fillText(lecturer, 487, 374, 807);
+    g.fillStyle = '#283963'; g.font = 'italic 55px Georgia, serif';
+    g.fillText('Front row, please.', 575, 479);
+    g.fillText('O. Vell', 705, 553);
+    // A second pressed leaf, from the same vine as the one in his letter.
+    g.fillStyle = '#63713a'; g.lineWidth = 5;
+    const leaf = new Path2D('M194 554 Q133 610 90 551 L119 512 63 453 154 468 190 398 240 461 315 432 268 513 292 550 Q239 605 194 554');
+    g.fill(leaf); g.stroke(leaf);
+    g.stroke(new Path2D('M194 554 Q195 580 238 623'));
+    g.strokeStyle = '#bac36c';
+    g.stroke(new Path2D('M194 549 L191 432 M194 541 L98 470 M194 541 L282 460 M194 541 L123 554 M194 541 L267 546'));
+  });
+}
+
 function sheet(kind: StationPrint) {
+  if (typeof kind === 'object') return invitation(kind.lecturer);
   if (kind === 'selas-mill') return millPlan();
   const fee = kind === 'fee', bike = kind === 'bike' || kind === 'reply-bike';
   return printedFace(fee ? 'fee-stub' : 'notice-' + kind, new THREE.PlaneGeometry(3.9, 2.6), 975, 650, g => {
