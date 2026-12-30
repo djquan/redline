@@ -22044,10 +22044,35 @@ test('the spare boiler · twenty-three hands and a map in each boot', async ({ p
   await expect.poll(() => clockRoom(page)).toMatchObject({ count: 23, places: 23, cards: 23 });
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Rosa');
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const maps = stage.world.getObjectByName('boot-maps');
+    if (!maps) return false;
+    const p = stage.project(maps.getWorldPosition(maps.position.clone()));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("right boot") .next');
   await expect.poll(() => readableInsert(page, 'shift-insoles')).toBe(true);
   await page.setViewportSize({ width: 760, height: 380 });
   await expect.poll(() => readableInsert(page, 'shift-insoles')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("stuck inside") .next');
+  await expectCastInView(page, ['you', 'extra-vera']);
+  await expect.poll(() => page.evaluate(() => {
+    const set = window.redline.stage.world;
+    return [!!set.getObjectByName('veras-breakfast'), set.getObjectByName('toast-crumb')?.visible];
+  })).toEqual([true, false]);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const crumb = stage.world.getObjectByName('toast-crumb');
+    if (!crumb?.visible) return false;
+    const hand = stage.units.get('you')!.actor.grip('main')!;
+    const caught = crumb.getWorldPosition(crumb.position.clone()), p = stage.project(caught.clone());
+    return hand.getWorldPosition(caught.clone()).distanceTo(caught) < 0.16 &&
+      document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('toast-crumb'))).toBe(false);
   await reach(page, '.dialogue:has-text("six silver") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('rosa-map');
 });

@@ -3,7 +3,8 @@ import { SHIFT_CREW } from '../rules/time-cards';
 import type { SleeveArt } from '../story/mornings';
 import { release } from './assets';
 import { closeup, printedFace } from './closeup';
-import { frame, type Performance } from './performance';
+import type { Actor } from './actor';
+import { closeUp, e, frame, reachWith, turn, type Performance, type Performer } from './performance';
 
 type Ink = CanvasRenderingContext2D;
 const ink = '#173c42', red = '#b63821', cream = '#ffedc6', gold = '#f6a332';
@@ -191,6 +192,50 @@ function cover(g: Ink, art: SleeveArt) {
   text(g, line, 400, 752, 40, '#ffca69');
 }
 
+export function lastCrumb(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Actor, tap: boolean) {
+  const vera = cast.get('extra-vera')?.actor;
+  if (!vera) return;
+  const x = 18.52, z = 12.93;
+  const span = 0.63 * hero.look.scale;
+  const you = hero.takeMark(x - span, z + span, 1.92, {});
+  const work = vera.takeMark(x + 0.66, z - 0.66, -0.35, {});
+  const front = new THREE.Vector3(1, -1, 1);
+  const show = reachWith(vera, 'l', front), take = reachWith(hero, 'r', front);
+  const sleeve = printedFace('veras-breakfast', new THREE.PlaneGeometry(0.91, 0.91), 320, 320, g => {
+    g.scale(0.4, 0.4); cover(g, 'breakfast');
+  });
+  const crumb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.105), new THREE.MeshBasicMaterial({ color: '#e89431' }));
+  crumb.name = 'toast-crumb';
+  const hand = hero.grip('main')!, grip = vera.grip('off')!;
+  const watch = turn(hero, 'head', e(-0.03, 0.19), e(0.38, 0.29));
+  const lower = turn(vera, 'head', e(-0.14, -0.04), e(0.07, 0.02));
+  const point = new THREE.Vector3();
+  set.add(sleeve, crumb);
+  at.set(x, 1.1, z);
+  let t = 0;
+  return closeUp(cast, [hero, vera], {
+    framing: frame(4.44, 3.69), nameSide: 'above',
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const tilt = tap ? THREE.MathUtils.smoothstep(t, 0.02, 0.49) : 0;
+      const lift = tap ? THREE.MathUtils.smoothstep(t, 0.64, 1.04) : 0;
+      const fall = tap ? THREE.MathUtils.clamp((t - 0.44) / 0.31, 0, 1) : 0;
+      show(point.set(x + 0.44 + lift * 0.11, 1.19 + 0.16 * tilt, z + 0.12 - lift * 0.23));
+      take(point.set(x + 0.04, hero.look.scale * (0.79 + 0.13 * lift), z + 0.56));
+      grip.getWorldPosition(sleeve.position);
+      sleeve.rotation.set(-0.42, 0.79, -0.12 + tilt * 0.77 - lift * 0.48, 'YXZ');
+      sleeve.translateX(-0.26);
+      crumb.visible = tilt === 1;
+      sleeve.localToWorld(crumb.position.set(-0.38, 0, 0.05));
+      hand.getWorldPosition(point);
+      point.y += 0.14;
+      crumb.position.lerp(point, fall * fall);
+      watch(fall); lower(tilt);
+    },
+    dispose() { you(); work(); sleeve.removeFromParent(); crumb.removeFromParent(); release(sleeve); release(crumb); },
+  });
+}
+
 export function recordSleeve(art: SleeveArt) {
   const group = new THREE.Group();
   const blue = art === 'whistle' || art === 'waltz';
@@ -225,9 +270,10 @@ export function recordSleeve(art: SleeveArt) {
   });
 }
 
-export function insoles() {
-  const card = new THREE.Group();
-  const paper = printedFace('shift-insoles', new THREE.PlaneGeometry(2.91, 3.04), 862, 900, g => {
+function bootMaps(inHand: boolean) {
+  const size = inHand ? 0.5 : 1;
+  const paper = printedFace(inHand ? 'boot-maps' : 'shift-insoles', new THREE.PlaneGeometry(2.91, 3.04), 862 * size, 900 * size, g => {
+    g.scale(size, size);
     g.lineCap = g.lineJoin = 'round';
     const sole = new Path2D('M-103 183 C-102 41 -193 -80 -159 -253 C-134 -385 -12 -458 82 -393 C208 -301 134 -93 109 54 C91 179 172 406 13 414 C-125 427 -99 281 -103 183Z');
     for (const dir of [-1, 1]) {
@@ -260,8 +306,49 @@ export function insoles() {
       g.restore();
     }
   });
-  paper.material.transparent = true;
+  paper.material.transparent = !inHand;
   paper.material.alphaTest = 0.35;
+  return paper;
+}
+
+export function shiftWorkers(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: Actor, boots: boolean) {
+  const worker = cast.get(boots ? 'extra-shift-rosa' : 'extra-vera')?.actor;
+  if (!worker) return;
+  const x = boots ? 19.77 : 33.53, z = boots ? 13.68 : 4.64;
+  const face = worker.takeMark(x + 0.66, z - 0.66, 0.08, { 'head.quaternion': e(-0.27, -0.49) });
+  const wait = hero.takeMark(x - 0.66, z + 0.66, 2.04, { 'head.quaternion': e(-0.07, 0.29) });
+  const maps = boots ? bootMaps(true) : undefined;
+  if (maps) {
+    maps.scale.setScalar(0.33);
+    set.add(maps);
+  }
+  const offer = reachWith(worker, 'l', new THREE.Vector3(1, -1, 1));
+  const point = new THREE.Vector3();
+  const look = turn(worker, 'head', e(0.11, -0.35), e(-0.18, -0.48));
+  let t = 0;
+  at.set(x, 1.2, z);
+  return closeUp(cast, [worker, hero], {
+    framing: frame(4.8, 3.8), nameSide: 'above',
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const show = THREE.MathUtils.smoothstep(t, 0.1, 0.74);
+      look(show);
+      if (maps) {
+        offer(point.set(x + 0.36, 0.84 + 0.21 * show, z + 0.05));
+        worker.grip('off')!.getWorldPosition(maps.position);
+        maps.rotation.set(-0.42, 0.76, 0.13 - 0.28 * show, 'YXZ');
+        maps.translateX(-0.16);
+      }
+    },
+    dispose() {
+      if (maps) { maps.removeFromParent(); release(maps); }
+      face(); wait();
+    },
+  });
+}
+
+export function insoles() {
+  const card = new THREE.Group(), paper = bootMaps(false);
   paper.renderOrder = 6;
   card.add(paper);
   return closeup(card, true, (_, lift) => {

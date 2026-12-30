@@ -86,7 +86,7 @@ export type ActingShot = LectureShot | { porter: PorterBeat } | 'supper-list' | 
   | 'cousins' | 'two-notes' | Parting | { farewell: Farewell } | { watch: 'lit' | 'dark' }
   | 'six-wardens' | 'third-track' | 'other-half' | 'roll-it-out' | 'permit-for-that' | 'honest-hat' | 'know-you' | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'at-the-bridge' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way' | 'chocolate-coin'
-  | 'read-peaches' | 'leon-board' | 'dog-record' | 'snagged-hem' | 'ward-pressure' | 'night-clerk' | 'adas-bench' | 'pear-key' | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
+  | 'read-peaches' | 'leon-board' | 'dog-record' | 'veras-shift' | 'rosas-maps' | 'breakfast-sleeve' | 'last-crumb' | 'snagged-hem' | 'ward-pressure' | 'night-clerk' | 'adas-bench' | 'pear-key' | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
   | 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card' | 'orchard-envelope' | 'orchard-note' | 'dance-hob' | 'dance-you'
   | 'nell-envelope' | 'pencil-rubbing' | 'brass-catch'
   | 'tie-tag' | 'goodbye-rita' | 'riders-out' | 'once-more' | 'found-tag' | 'stranger'

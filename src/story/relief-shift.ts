@@ -40,7 +40,7 @@ const near = { x: 10, y: 6 };
 
 async function maps(d: Director, w: World) {
   if (!w.once('rosa-map')) return;
-  await d.say(rosa, 'Left boot gets me down to the coal. The right boot gets me home. You can have my old pair.');
+  await d.say({ ...rosa, acting: 'rosas-maps' }, 'Left boot gets me down to the coal. The right boot gets me home. You can have my old pair.');
   await d.look(near, 0.65, { acting: 'shift-insoles' });
   await d.say(null, 'Two pieces of card cut to the shape of her feet. On the right heel, a drawing of the steam lift. A red arrow points to a pedal set into the floor.');
   w.did('Rosa gave you the maps she wears inside her boots.');
@@ -54,7 +54,7 @@ export async function handsUp(d: Director, w: World, vera: Bystander) {
   await d.say(null, 'Twenty-three hands go up, each with a time card. A woman in a red scarf slips off her boot and pulls out a map.');
   await d.crowd([{ ...vera, at: rostrum, facing: near }, ...workers('break')]);
   await d.look(near, 0.72);
-  await d.say(rosa, 'I used to write the way down on my hand. First time I washed up I had to wait for somebody to come and get me.');
+  await d.say({ ...rosa, acting: 'rosas-maps' }, 'I used to write the way down on my hand. First time I washed up I had to wait for somebody to come and get me.');
   await maps(d, w);
   await d.walk('extra-vera', [vera.at]);
   await d.look(vera.at, 0.78);

@@ -52,7 +52,7 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
   await d.crowd([{ ...foreman, at: { x: 16, y: 2 } }, ...workers('on-duty')]);
   await d.look({ x: 10.6, y: 3.8 }, 1.12, { line: 2, at: { x: 15.6, y: 0.65 }, wide: 0.58, insert: { line: 2, shot: 'dog-record' } });
   await d.say(null, 'Orange Line. The Memory Works.', 'A record curls in the heat of Furnace No. 3. For a second you remember the weight of a dog’s head on your knee. You’ve never met that dog.');
-  await d.look({ x: 16, y: 2 }, 0.42);
+  await d.look({ x: 16, y: 2 }, 0.42, { acting: 'veras-shift' });
   await d.say(VERA, 'Don’t whistle. He won’t come. That’s somebody else’s dog. We press memories onto records here. Burn one and the owner forgets.');
   await d.look({ x: 12, y: 4 }, 1.06);
   await d.walk(foreman.id, [foreman.at]);
@@ -113,7 +113,8 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
     await d.say(null, trade.id === 'prunings' ? 'One twig takes root in the ash drawer. By the time Vera closes it, the other end is flowering over the chimney.'
       : 'On the third verse the windows of the hospital across the tracks begin to steam. Vera writes down the words.');
   }
-  await d.say(VERA, 'Feel that pipe. Warm all the way to the ward. Here’s Ada’s breakfast. Wait, there’s a bit stuck inside the sleeve.');
+  await d.say({ ...VERA, acting: 'breakfast-sleeve' }, 'Feel that pipe. Warm all the way to the ward. Here’s Ada’s breakfast. Wait, there’s a bit stuck inside the sleeve.');
+  await d.look(foreman.at, 0.48, { acting: 'last-crumb' });
   await d.say(null, 'She taps a crumb into your hand. You remember how it feels to be carried up a flight of stairs pretending to be asleep.');
   w.did(w.has('orange-forgot') ? 'You paid for Ada’s breakfast with your first morning in Washington.' : 'You brought the sound of a kitchen back from Furnace No. 3.');
 };
