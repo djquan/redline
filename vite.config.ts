@@ -44,6 +44,9 @@ export default defineConfig({
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
             { name: 'rules', test: /[\\/]src[\\/]rules[\\/]/ },
             { name: 'maps', test: /[\\/]src[\\/]world[\\/]/ },
+            // Cache the rig, wardrobe and shared model builders independently
+            // of changes to individual locations and performances.
+            { name: 'actors', test: /[\\/]src[\\/]render[\\/]actor\.ts$/ },
             { name: 'scenes', test: /[\\/]src[\\/]render[\\/]/ },
             { name: 'story', test: /[\\/]src[\\/]story[\\/]/ },
           ],
