@@ -3,6 +3,7 @@ import { askToPlay, noseFlick, numberFour } from './bell-friend';
 import { hourTogether } from './an-hour';
 import { firstArrival, handshake, scratchEars, windowAnswer } from './night-porter';
 import { looseWire } from './glass-cord';
+import { movingDay } from './eighth';
 import { callAnchovy, foundAda, lowerChair } from './street-arrival';
 import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
@@ -421,6 +422,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('movingDay' in shot) return movingDay(at, cast, set, shot.movingDay);
     if ('atPool' in shot) {
       const friend = cast.get(shot.atPool);
       return player && friend && takePulse(at, cast, player.actor, friend.actor, false);

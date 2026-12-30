@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { release } from './assets';
+import { closeUp, e, frame, turn, type Performer } from './performance';
 import { marks } from './height-marks';
 import { anchovy } from './plover';
 import { batchSolids, box, glow, mat, sign } from './solids';
@@ -76,6 +78,84 @@ function possessions() {
       g.visible = true;
     },
   };
+}
+
+/** The same door, measuring stick or floor that will arrive at the laundry. */
+export function movingDay(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D,
+  choice: 'door' | 'strip' | 'plank') {
+  const ada = cast.get('extra-ada')?.actor;
+  if (!ada) return;
+  const { panel, round, finish } = swatch('bus-to-eighth');
+  const red = '#c2382e', glass = '#426879', cream = '#f7deb1';
+  panel(ink, 11.2, 4.17, 0.18, -0.84, 2.69, -2.43);
+  panel('#724c36', 11.2, 0.29, 2.39, -0.84, 0.79, -1.12);
+  panel(red, 11.4, 0.3, 2.66, -0.84, 4.85, -1.2);
+  panel(cream, 11.2, 0.39, 0.19, -0.84, 4.55, -0.11);
+  for (const side of [-1, 1]) {
+    const w = side < 0 ? 4.84 : 3.16, x = side * (1.6 + w * 0.5);
+    panel(red, w, 1.89, 0.15, x, 1.5, -0.1);
+    panel(cream, w, 0.12, 0.18, x, 2.19, -0.1);
+    panel(ink, w, 1.96, 0.11, x, 3.39, -0.12);
+    const count = side < 0 ? 3 : 2;
+    for (let i = 0; i < count; i++) {
+      const center = side * (1.6 + w / count * (i + 0.5));
+      panel(glass, w / count - 0.14, 1.69, 0.09, center, 3.41, -0.04);
+      panel('#a5c0c4', w / count - 0.14, 0.086, 0.09, center, 3.96, 0.009);
+    }
+    round(brass, 0.054, 0.054, 3.78, side * 1.54, 2.61, 0.05);
+    for (const [r, hue] of [[0.84, ink], [0.46, '#959baa'], [0.26, ink]] as const) {
+      round(hue, r, r, 0.24, side * 3.39, 0.84, 0.19 - 0.17 * r).rotation.x = Math.PI / 2;
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    panel(ink, 3.18, 0.27, 0.46, 0, 0.79 - i * 0.25, 0.21 + i * 0.44);
+    panel(brass, 3.18, 0.058, 0.052, 0, 0.87 - i * 0.25, 0.44 + i * 0.44);
+  }
+  for (const end of [-6.44, 4.76]) {
+    panel(red, 0.12, 4.12, 2.44, end, 2.65, -1.21);
+    panel(ink, 0.15, 1.91, 2.23, end, 3.41, -1.21);
+    panel(glass, 0.18, 1.72, 2.04, end, 3.41, -1.21);
+    panel(ink, 0.2, 0.19, 2.48, end, 0.77, -1.21);
+    panel(cream, 0.15, 0.12, 2.46, end, 2.19, -1.21);
+    for (const z of [-2.08, -0.34]) round(cream, 0.176, 0.176, 0.24, end, 1.46, z).rotation.z = Math.PI / 2;
+    for (let j = 0; j < 3; j++) panel(ink, 0.16, 0.095, 1.08, end, 1.3 + j * 0.17, -1.21);
+  }
+  const bus = finish();
+  box(bus, 2.61, 0.56, 0.12, 0, 4.4, 0.094, sign([{ text: '  EIGHTH', size: 91, color: '#ffcb62' }], 2.61, 0.56, ink));
+  const load = choice === 'door' ? door() : choice === 'plank' ? boards('salvage-plank', 7) : marks('salvage-strip');
+  const hinge = new THREE.Group();
+  hinge.position.set(-1.42, 0.94, -0.04);
+  load.position.x = choice === 'strip' ? 0.51 : 1;
+  if (choice === 'plank') {
+    load.rotation.x = -Math.PI / 2;
+    load.position.set(1.26, 1.3, -0.49);
+  }
+  hinge.add(load);
+  const cat = anchovy();
+  cat.name = 'bus-cat';
+  cat.position.set(-0.85, 0.43, 1.07);
+  cat.rotation.y = 0.85;
+  bus.add(hinge, cat);
+  bus.position.set(12, 0, 13.1);
+  bus.rotation.y = 0.27;
+  set.add(bus);
+  const step = bus.localToWorld(new THREE.Vector3(0.94, 0, 0.69));
+  const reset = ada.takeMark(step.x, step.z, -0.22, {});
+  ada.root.position.y = 0.675;
+  const look = turn(ada, 'head', e(-0.28, -0.71), e(0.14, -0.36, 0.08));
+  at.set(12.19, 2.31, 13.28);
+  let t = 0;
+  return closeUp(cast, [ada], {
+    featured: bus, framing: frame(7.5, 6.48),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const open = THREE.MathUtils.smoothstep(t, 0.18, 1.21);
+      if (choice === 'door') hinge.rotation.y = open * 0.43;
+      look(THREE.MathUtils.smoothstep(t, 0.86, 1.39));
+      cat.rotation.y = 0.85 + 0.43 * open;
+    },
+    dispose() { reset(); bus.removeFromParent(); release(bus); },
+  });
 }
 
 /** Through the four west windows. The first coach brakes in front of the laundry. */

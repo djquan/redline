@@ -20,12 +20,12 @@ async function onEighth(d: Director, w: World) {
   ];
   await d.crowd(family);
   await d.look({ x: 10.35, y: 0.94 }, 0.66);
-  await d.say(null, 'The families on Plover Street leave in order of house number. When the fifth door closes, Ada still hasn’t got her second shoe on.');
+  await d.say(null, 'The families on Plover Street leave in order of house number. By the time the fifth door shuts, Ada has tied and untied the same shoelace six times.');
   const step = { x: 10.54, y: 0.55 };
   await d.look(step, 0.48, { line: 1, at: step, wide: 0.48 });
-  await d.say({ ...ADA, to: SYLVIE }, 'What if Anchovy comes back and we’re not here to let him in?');
+  await d.say({ ...ADA, to: SYLVIE }, 'What if Anchovy comes back tomorrow? There won’t be a step for him to sit on.');
   await d.look(step, 0.48, { line: 1, at: step, wide: 0.48 });
-  await d.say({ ...SYLVIE, to: ADA }, 'He’s right there on the step, sweetheart. Look. He’s waiting for you.');
+  await d.say({ ...SYLVIE, to: ADA }, 'Look at him. He’s been watching you tie that shoe for ten minutes. He’s going wherever you go.');
   await d.look({ x: 10, y: 1 }, 0.77);
   const take = await d.choose(SYLVIE, 'There’s room on the bus for one more thing.', [
     { id: 'plank', text: 'Save the green floorboards.', why: w.has('green-floor') ? 'Sylvie laid them before Ada was born' : 'A piece of their kitchen' },
@@ -33,10 +33,11 @@ async function onEighth(d: Director, w: World) {
     ...only(w.has('measured'), { id: 'strip', text: 'Keep the strip with Ada’s height marks.' }),
   ]);
   w.flag('salvage-' + take.id);
-  await d.look({ x: 8.34, y: 1.73 }, 0.46);
-  await d.say(null, take.id === 'plank' ? 'You pry up the first board. The rest follow it out into the street, one after another.'
-    : take.id === 'door' ? 'Three neighbors lift the door onto the bus. Ada opens it and goes through to her seat.'
-    : 'Each pencil mark makes the journey. Even the one for Anchovy.');
+  const movingDay = take.id === 'plank' || take.id === 'door' ? take.id : 'strip';
+  await d.look({ x: 6, y: 6 }, 0.46, { acting: { movingDay } });
+  await d.say(null, take.id === 'plank' ? 'Ada counts the green boards onto the bus. At seven she stops. “That’s all of our kitchen.”'
+    : take.id === 'door' ? 'The blue door fits in the entrance to the bus. Ada makes the driver knock.'
+    : 'Ada stands the strip on the bus step and checks the pencil marks. “You’ve grown,” she tells Anchovy.');
   await d.say(ALBA, 'Thirty signatures. Street’s clear. Bring them up.');
   await d.scene('laundry', 'night', { marks: [{ x: 11, y: 4 }, { x: 9, y: 3 }, { x: 9, y: 2 }, { x: 10, y: 3 }] });
   await d.crowd([

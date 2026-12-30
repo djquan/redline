@@ -1266,6 +1266,7 @@ export class Stage {
     if (shot === 'through-the-slate') return this.bounceLight(act, new THREE.Vector3(0.81, 3.82, 2.66));
     if (shot === 'by-the-rail' || shot === 'on-the-stairs' || shot === 'vell-writing') return this.bounceLight(act, new THREE.Vector3(1.62, 3.27, 2.67));
     if (shot === 'supper-list' || shot === 'round-window') return this.bounceLight(act, new THREE.Vector3(1.8, 1.9, 2.14));
+    if (typeof shot === 'object' && 'movingDay' in shot) return this.bounceLight(act, new THREE.Vector3(1.54, 1.7, 3.72));
     if (typeof shot === 'object' && ('concourse' in shot || 'dismissal' in shot)) return this.bounceLight(act, new THREE.Vector3(1.73, 1.82, 2.31));
     if (typeof shot === 'object' && 'stepDown' in shot) return this.bounceLight(act, new THREE.Vector3(1.71, 1.84, 2.08));
     if (typeof shot === 'object' && 'salt' in shot) return this.bounceLight(act, new THREE.Vector3(2.94, 2.61, 3.17));

@@ -21394,6 +21394,28 @@ for (const [take, machine, text] of [
     await advanceTo(page, '[data-choice=' + take + ']');
     await expect.poll(() => adaAndAnchovy(page)).toBe(true);
     await reach(page, '[data-choice=' + take + ']');
+    const aboard = () => page.evaluate(which => {
+      const { stage } = window.redline;
+      const bus = stage.world.getObjectByName('bus-to-eighth');
+      const ada = stage.units.get('extra-ada')?.actor.root;
+      return !!bus?.visible && !!ada?.visible && ada.position.y > 0.6 &&
+        [ada.getObjectByName('head'), bus.getObjectByName('bus-cat'), bus.getObjectByName('salvage-' + which)].every(o => {
+          if (!o?.visible) return false;
+          const p = stage.project(o.getWorldPosition(o.position.clone()));
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+    }, take);
+    await expect.poll(aboard).toBe(true);
+    if (take === 'door') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect.poll(aboard).toBe(true);
+    }
+    await page.locator('.dialogue .next').tap();
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      return !stage.world.getObjectByName('bus-to-eighth') && stage.units.get('extra-ada')!.actor.root.position.y === 0;
+    })).toBe(true);
     await reach(page, '.dialogue:has-text("Bring them up") .next');
     await expect(page.locator('.dialogue')).toContainText('The windows');
     const family = async () => {
