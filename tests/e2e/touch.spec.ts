@@ -17079,6 +17079,56 @@ function trainKeepsake(page: Page, ending: End) {
   }, ending);
 }
 
+for (const [cls, line, prop, width, height] of [
+  ['ranger', 'little brass bell', 'luggage-bell', 735, 381],
+  ['rogue', 'both feet off', 'caught-ink', 344, 624],
+  ['cleric', 'return half', 'return-half', 360, 660],
+  ['courier', 'untying the string', 'practice-parcel', 741, 366],
+  ['bard', 'whistle still', 'ringing-glass', 706, 562],
+  ['fighter', 'inside of the bend', 'caught-ink', 735, 384],
+] as const) test('Nico gives a practical lesson to the ' + cls, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'file-room', tale(['pip'], w => {
+    const rng = new SeededRng(6);
+    w.tale.you = randomBuild('you', () => rng.next(), { cls, ancestry: cls === 'cleric' ? 'halfling' : 'orc' });
+    w.end('seated'); w.tale.level = 8; w.flag('plate-address');
+  }), 47, { reduceMotion: cls === 'cleric' || cls === 'bard', largeText: width < 400 });
+  await reach(page, '.marker:has-text("Find the missing words")');
+  await reach(page, '[data-choice=student]');
+  await advanceTo(page, '.dialogue:has-text("' + line + '") .next');
+  const staged = () => page.evaluate(({ cls, prop }) => {
+    const { stage } = window.redline, item = stage.world.getObjectByName(prop);
+    const actor = stage.units.get('you')!.actor, nico = stage.units.get('extra-nico')!.actor;
+    if (!item || !actor.root.visible || !nico.root.visible || !nico.root.getObjectByName('nico-right')) return false;
+    const point = item.getWorldPosition(item.position.clone());
+    const p = stage.project(point.clone());
+    if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return false;
+    switch (cls) {
+      case 'fighter': case 'cleric': return actor.grip('off')!.getWorldPosition(point.clone()).distanceTo(point) < 0.22;
+      case 'ranger': {
+        const pencils = stage.world.getObjectsByProperty('name', 'bell-pencil');
+        const marks = pencils.map(stick => stage.project(stick.getWorldPosition(point.clone())).x);
+        return marks.length === 2 && Math.abs(marks[1]! - marks[0]!) > 28 && point.y > 1;
+      }
+      case 'bard': return point.z < 11.87 && stage.world.getObjectByName('skidding-page')!.position.z < 10.6;
+      case 'courier': return point.y > 0.67 && point.x < 18.8;
+      case 'rogue': {
+        const shoulder = actor.root.getObjectByName('upperarml')!.getWorldPosition(point);
+        return nico.root.position.y > 0.4 && nico.grip('main')!.getWorldPosition(point.clone()).distanceTo(shoulder) < 0.21;
+      }
+    }
+  }, { cls, prop });
+  await expect.poll(staged).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Nico Park');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => page.evaluate(name => {
+    const { stage } = window.redline;
+    return !stage.world.getObjectByName(name) && !stage.world.getObjectByName('bell-pencil') &&
+      !stage.world.getObjectByName('drawer-148')?.visible && stage.world.getObjectByName('drawer-147')?.visible;
+  }, prop)).toBe(true);
+});
+
 test('Nico folds the river away before the wizard’s coach crosses the map', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 594 });
   await openStory(page, 'file-room', tale(['pip'], w => {

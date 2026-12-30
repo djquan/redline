@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { release } from './assets';
 import type { CounterShot, FileShot } from '../story/director';
 import { inkAndShoe } from './chalk-railway';
-import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
+import { closeUp, e, frame, turn, type Performer } from './performance';
 import { closeup, printedFace } from './closeup';
 import { swatch } from './wardrobe';
 
@@ -196,50 +195,6 @@ export function nightCounter(at: THREE.Vector3, cast: ReadonlyMap<string, Perfor
     },
     dispose() { removeInk?.(); stand(); middle(); clerk(); },
   });
-}
-
-/** Cut back from the demonstration to the pupil at the near end of the counter. */
-export function drill(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: Performer, set: THREE.Object3D, caught: boolean) {
-  const child = cast.get('extra-nico')?.actor, you = hero.actor;
-  if (!child) return;
-  const left = you.takeMark(18.2, 14.34, 1.54, { 'head.quaternion': e(0.18, 0.49) });
-  const right = child.takeMark(19.68, 12.91, -0.27, { 'head.quaternion': e(-0.28, -0.53) });
-  const removeInk = inkAndShoe(child);
-  const nod = turn(child, 'head', e(0.26, -0.55), e(-0.28, -0.53));
-  const hold = reachWith(you, 'r', new THREE.Vector3(0.8, -1, 0.8));
-  const target = new THREE.Vector3(19.52, 0, 14.17);
-  const hand = you.grip('main')!;
-  const pot = caught ? inkBottle() : undefined;
-  if (pot) set.add(pot);
-  at.set(18.94, 1.18, 13.63);
-  let t = 0;
-  return closeUp(cast, [you, child], {
-    framing: frame(4.62, 3.92), nameSide: 'above',
-    tick(dt, still) {
-      t = still ? 1 : Math.min(1, t + dt);
-      nod(THREE.MathUtils.smoothstep(t, 0.07, 0.45));
-      if (!pot) return;
-      const wobble = Math.sin(t * 18) * (1 - t) ** 3;
-      target.y = (0.9 - wobble * 0.13) * you.look.scale;
-      hold(target);
-      hand.getWorldPosition(pot.position);
-      pot.position.y += 0.18;
-      pot.rotation.z = 0.44 * wobble;
-    },
-    dispose() {
-      left(); right(); removeInk();
-      if (pot) { pot.removeFromParent(); release(pot); }
-    },
-  });
-}
-
-function inkBottle() {
-  const pot = swatch('caught-ink');
-  pot.round('#24214b', 0.16, 0.21, 0.29, 0, 0, 0);
-  pot.round(brass, 0.13, 0.13, 0.057, 0, 0.16, 0);
-  pot.round('#090723', 0.106, 0.106, 0.015, 0, 0.19, 0);
-  pot.round('#fff2c8', 0.188, 0.203, 0.1, 0, -0.03, 0);
-  return pot.finish();
 }
 
 /** Thirty hands on the back of the parcel tag. */

@@ -35,7 +35,8 @@ import { millYard } from './mill-yard';
 import { millArrival, millBank } from './mill-bank';
 import { lastDriver, waitForBells } from './last-driver';
 import { checkLights, dashboardPear, drivingLesson, twoCoats } from './driving';
-import { drill, nightCounter } from './file-room';
+import { nightCounter } from './file-room';
+import { drill } from './nico';
 import { lastTurn, returnProof } from './composing';
 import { yardPaper, schoolyard, followPrints, lastStop, lastVerse, catchShoe } from './chalk-railway';
 import { atTheBoard, atThePress, classroomErrand, fileKey, catchNico, keyInGlass, ringAlarm, spareKey } from './room-nine';
@@ -424,6 +425,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('drill' in shot) return player && drill(at, cast, player, set, shot.drill, shot.reply);
     if ('yardPaper' in shot) return yardPaper(at, cast, set, shot);
     if ('classSlip' in shot) return showCarbon(at, cast, set, shot.classSlip);
     if ('classroom' in shot) return classroomErrand(at, cast, set, hero, shot.classroom);
@@ -489,7 +491,6 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'two-coats': return twoCoats(at, cast);
     case 'pear-bite': return dashboardPear(at, cast, set);
     case 'brake-trial': case 'brake-lamps': return checkLights(at, cast, set, shot === 'brake-trial');
-    case 'caught-ink': case 'nico-drill': return player && drill(at, cast, player, set, shot === 'caught-ink');
     case 'file-counter': case 'file-nico': case 'file-teacher': return nightCounter(at, cast, shot);
     case 'last-turn': return lastTurn(at, cast, set);
     case 'return-proof': return returnProof(at, cast, set);
