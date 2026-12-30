@@ -159,6 +159,7 @@ import { twoLeft } from './two-left';
 import { clinicCases } from './clinic';
 import { snailBoard } from './snail-siding';
 import { earlySunday } from './early-sunday';
+import { paperBridge } from './paper-bridge';
 import { hillMap } from './hill-map';
 import { stationPrint } from './station-print';
 import { clockwork } from './glass';
@@ -1159,6 +1160,7 @@ export class Stage {
     if (shot === 'parcel-tag') return this.insert(parcelTag());
     if (shot === 'birth-book') return this.insert(birthBook());
     if (shot === 'sela-stitches' || shot === 'mill-silk') return this.insert(millCloth(shot === 'sela-stitches'));
+    if (shot === 'paper-bridge') return this.insert(paperBridge());
     if (shot === 'kitchen-picture') return this.insert(carolsKitchen());
     if (typeof shot === 'object' && 'filedLabel' in shot) return this.insert(filedLabel(shot.filedLabel));
     if (shot === 'low-fell-board') return this.insert(wetSign());

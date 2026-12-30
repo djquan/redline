@@ -190,7 +190,7 @@ async function lesson(d: Director, w: World) {
   w.did('A pupil can be any age. Each driver must teach one journey. Low Fell has lost its platform.');
   const drill = practice[w.you.cls];
   if (drill) {
-    await d.look({ x: 10, y: 6 }, 0.84);
+    await d.look({ x: 10, y: 6 }, 0.84, w.you.cls === 'wizard' ? { acting: 'paper-bridge' } : undefined);
     await d.say(null, drill[0]);
     await d.say({ ...NICO, acting: w.you.cls === 'fighter' ? 'caught-ink' : 'nico-drill' }, drill[1]);
   }

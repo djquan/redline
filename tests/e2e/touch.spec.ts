@@ -17079,6 +17079,36 @@ function trainKeepsake(page: Page, ending: End) {
   }, ending);
 }
 
+test('Nico folds the river away before the wizard’s coach crosses the map', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 594 });
+  await openStory(page, 'file-room', tale(['pip'], w => {
+    const rng = new SeededRng(6);
+    w.tale.you = randomBuild('you', () => rng.next(), { cls: 'wizard' });
+    w.end('open'); w.tale.level = 8; w.flag('plate-address');
+  }), 47, { largeText: true });
+  await reach(page, '.marker:has-text("Find the missing words")');
+  await reach(page, '[data-choice=her-choice]');
+  await advanceTo(page, '.dialogue:has-text("crease through the river") .next');
+  const crossed = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const sheet = stage.world.getObjectByName('folded-river') as Mesh | undefined;
+    const coach = sheet?.getObjectByName('paper-coach');
+    if (!sheet || !coach) return false;
+    const edge = sheet.geometry.getAttribute('position');
+    return edge.getZ(2) < -0.38 && edge.getX(3) - edge.getX(1) < 0.04 && coach.position.x > 1;
+  });
+  await expect.poll(crossed).toBe(true);
+  await expect.poll(() => readableInsert(page, 'folded-river')).toBe(true);
+  await page.setViewportSize({ width: 754, height: 385 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(crossed).toBe(true);
+  await expect.poll(() => readableInsert(page, 'folded-river')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('back wheels');
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('folded-river'))).toBe(false);
+});
+
 test('the luggage lock takes a short name and the peg can go back to the last car', async ({ page }) => {
   await page.setViewportSize({ width: 738, height: 382 });
   await openStory(page, 'file-room', tale(['maren'], w => {
