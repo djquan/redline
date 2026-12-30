@@ -55,7 +55,8 @@ export async function snailFight(d: Director, w: World, umpire: Speaker) {
     if (tin) w.flag('snail-conductor');
     await d.look(puddle, 0.7, { acting: { snails: pair, from: previous, tin } });
     await d.say(null, 'Both across. Two silver spirals on the back of the ticket. The crowd goes wild, very quietly, so the snails won’t go back in.');
-    await d.say(umpire, (moves === 3 ? 'Three moves! That’s the record.' : 'You took them the scenic way.') + ' Keep the ticket. Nico’s opening a ticket office.');
+    await d.say({ ...umpire, acting: { yardPaper: 'ticket', red: rider === 'red', express: moves === 3 } },
+      (moves === 3 ? 'Three moves! That’s the record.' : 'You took them the scenic way.') + ' Keep the ticket. Nico’s opening a ticket office.');
     return;
   }
 }

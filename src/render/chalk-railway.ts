@@ -1,12 +1,50 @@
 import * as THREE from 'three';
+import type { ActingShot } from '../story/director';
 import { release } from './assets';
 import { closeup, printedFace } from './closeup';
 import { sneaker } from './last-car';
 import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import { stride } from './recess';
 import { pocketProof } from './proof';
+import { envelope } from './postage';
+import { snailTransfer } from './snail-transfer';
 import { looseFind } from './worn';
 import { swatch } from './wardrobe';
+
+/** The perforations and missing corner match the insert. When she
+ * hands over the transfer the stubs match the one you keep. */
+export function yardPaper(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D,
+  shot: Extract<ActingShot, { yardPaper: string }>) {
+  const child = cast.get('extra-mila')?.actor;
+  if (!child) return;
+  const ticket = shot.yardPaper === 'ticket';
+  const image = ticket ? snailTransfer(shot.red, shot.express, false) : envelope(shot.yardPaper);
+  const width = ticket ? 1.18 : 1.03, ratio = image.height / image.width;
+  const page = printedFace(ticket ? 'mila-transfer' : 'mila-envelope', new THREE.PlaneGeometry(width, width * ratio),
+    256, Math.round(256 * ratio), g => g.drawImage(image, 0, 0, 256, g.canvas.height));
+  page.material.alphaTest = 0.5;
+  set.add(page);
+  const x = ticket ? 9 : 23, z = ticket ? 21 : 19;
+  const reset = child.takeMark(x, z, Math.PI / 4, { 'head.quaternion': e(ticket ? -0.32 : 0.04) });
+  const left = reachWith(child, 'l', new THREE.Vector3(1, -1, 0));
+  const right = reachWith(child, 'r', new THREE.Vector3(0, -1, 1));
+  const point = new THREE.Vector3();
+  at.set(x + 0.33, 0.79, z + 0.33);
+  let elapsed = 0;
+  return closeUp(cast, [child], {
+    framing: frame(3.24, 3.24), nameSide: 'above',
+    tick(dt, still) {
+      elapsed += dt;
+      const t = still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.07, 0.71);
+      const reach = 0.32 + (ticket ? 0.29 : 0.1) * t;
+      page.position.set(x + reach, 0.74 + (ticket ? 0.16 : -0.06) * t, z + reach);
+      page.rotation.set(-1.16 + (ticket ? 0.39 : 0.14) * t, Math.PI / 4, 0.08 - 0.14 * t, 'YXZ');
+      left(page.localToWorld(point.set(width * 0.39, -0.067, 0.016)));
+      right(page.localToWorld(point.set(-width * 0.39, -0.067, 0.016)));
+    },
+    dispose() { reset(); page.removeFromParent(); release(page); },
+  });
+}
 
 /** The same left toe and three bars Grukka found at the lift. */
 export function followPrints(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, shot: 'chalk-trail' | 'chalk-toes' | 'chalk-tracker') {

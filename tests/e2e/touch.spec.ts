@@ -24351,6 +24351,16 @@ for (const route of ['red', 'blue', 'retry'] as const) test('the snail siding ·
     w.end('forward'); w.tale.level = 8;
     if (tin) w.tale.pack = [{ id: 'snail', stamp: 'sprint', source: 'Suds on Eighth', scene: 'laundry' }];
   }), 39, settings);
+  await advanceTo(page, '.dialogue:has-text("front-row seats") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['winnie', '0', '1'].every(id => {
+      const spectator = stage.units.get('extra-reader-' + id)?.actor;
+      if (!spectator?.root.visible) return false;
+      const p = stage.project(spectator.root.position.clone().setY(1));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
   await reach(page, '.marker:has-text("Snail fight")');
   const line = page.locator('.dialogue:visible');
   await expect(line).toContainText('antennae', { timeout: 15_000 });
@@ -24404,8 +24414,11 @@ for (const route of ['red', 'blue', 'retry'] as const) test('the snail siding ·
   const ink = () => transfer.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const outbound = await ink();
   await page.locator('.pack [data-back]').tap();
-  await reach(page, '.dialogue:has-text("ticket office") .next');
+  await advanceTo(page, '.dialogue:has-text("ticket office") .next');
+  await expect.poll(() => readableInsert(page, 'mila-transfer')).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Look over the fence")')).toBeVisible();
+  expect(await readableInsert(page, 'mila-transfer')).toBe(false);
   await expect(page.locator('.marker:has-text("snail")')).toHaveCount(0);
   const after = (await saved(page)).tale;
   after.level = 10;
@@ -24643,9 +24656,12 @@ test('Mila takes her envelope and chooses to read it with her mother', async ({ 
   await expect(page.locator('.marker:has-text("Play for a pin")')).toBeVisible();
   await reach(page, '.marker:has-text("Show Mila the letter")');
   await expect.poll(() => readableInsert(page, 'torn-envelope')).toBe(true);
-  await reach(page, '.dialogue:has-text("in person") .next');
+  await advanceTo(page, '.dialogue:has-text("in person") .next');
+  await expect.poll(() => readableInsert(page, 'mila-envelope')).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Show Mila the letter")')).toHaveCount(0);
   await expect(page.locator('.marker:has-text("Play for a pin")')).toBeVisible();
+  expect(await readableInsert(page, 'mila-envelope')).toBe(false);
   const carry = (await saved(page)).tale;
   expect(carry.flags).toContain('letter-mila');
   carry.level = 10;

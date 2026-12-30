@@ -3,6 +3,7 @@ import { HOPS, STONES } from '../world/recess';
 import { namesOf } from './companions';
 import { deliver } from './depot';
 import type { Chapter, Director, Speaker } from './director';
+import { readers } from './lending-library';
 import { unfinishedFavors } from './network-notes';
 import { SYLVIE, here } from './number-six';
 import { TRAVELLER, WORKER, as, only } from './people';
@@ -17,7 +18,13 @@ export const NICO: Required<Speaker> = {
 export const MILA: Required<Speaker> = {
   name: 'Mila', look: { ...TRAVELLER, cloth: '#844594', accent: '#a8e74c', scale: 0.71, hair: '#392c20', features: ['red-sneakers', 'satchel'] },
 };
-const yard = [here(GIRL, 'driver', 9, 7, 11, 9), here(MILA, 'mila', 11, 9, 9, 7), here(SYLVIE, 'sylvie', 6, 4, 9, 7)];
+const yard = [
+  here(GIRL, 'driver', 9, 7, 11, 9), here(MILA, 'mila', 11, 9, 9, 7), here(SYLVIE, 'sylvie', 6, 4, 9, 7),
+  // Winnie and her classmates are the same children in the school photograph.
+  ...[3, 4, 5].map((x, i) => ({
+    id: readers[i]!.id, look: readers[i]!.look, at: { x, y: 11 }, facing: puddle,
+  })),
+];
 
 const mila = { ...MILA, acting: 'chalk-pair' } as const;
 const birdie = { ...GIRL, acting: 'chalk-pair' } as const;
@@ -128,11 +135,11 @@ export const RECESS: Chapter = {
   async play(d, w) {
     await d.scene('recess', 'day');
     await d.crowd(yard);
-    await d.look({ x: 10, y: 6 }, 1.47);
-    await d.say(null, 'October leaves lie across a chalk railway. Four stops, two girls. The rest of the class has gone to watch a fight between two snails.');
+    await d.look({ x: 8, y: 8 }, 1.47);
+    await d.say(null, 'October leaves lie across a chalk railway. Four stops, two girls. By the benches, three children have front-row seats for a fight between two snails.');
     await d.say(mila, 'Nico climbed the fence by the slide. I’m the passenger till he gets back. Are you good at guessing?');
     for (;;) {
-      await d.look({ x: 10, y: 6 }, 1.22);
+      await d.look({ x: 9, y: 7 }, 1.22);
       const where = await d.roam([
         { id: 'feet', at: { x: 8, y: 3 }, label: 'Follow the white prints', done: w.has('found-sole') },
         { id: 'rhyme', at: yard[0]!.at, actor: 'extra-driver', label: 'Learn the rhyme', height: 3.2, done: w.has('playground-song') },

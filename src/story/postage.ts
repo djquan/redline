@@ -57,11 +57,12 @@ export async function returnMail(d: Director, w: World, mila: Speaker) {
   const torn = w.has('post-tear');
   await d.look({ x: 11, y: 9 }, 0.65, { acting: { mail: torn ? 'torn' : 'free' } });
   await d.say(null, torn ? 'Mila fits a thumb into the torn corner.' : 'Mila runs her finger round the wheels on the stamp.');
-  await d.say(mila, torn ? 'There was a bike there. I made a whole sheet of them. I thought if I put a bike on they’d get there faster.'
+  const holding = { ...mila, acting: { yardPaper: torn ? 'torn' : 'free' } } as const;
+  await d.say(holding, torn ? 'There was a bike there. I made a whole sheet of them. I thought if I put a bike on they’d get there faster.'
     : 'See the little bell? I had to sharpen the red one three times to get that in.');
   w.flag('letter-mila');
   w.did('Mila has her letter. Find her and her mum upstairs at First Station.');
-  await d.say(mila, 'I used to post one every Thursday. I’ll give her this one in person.');
+  await d.say(holding, 'I used to post one every Thursday. I’ll give her this one in person.');
 }
 
 export async function readTogether(d: Director, w: World, mila: Speaker, mother: Speaker) {

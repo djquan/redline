@@ -21,6 +21,24 @@ export function playground(g: CanvasRenderingContext2D, px: number) {
     g.stroke();
   };
   const white = '#ffecd6bf';
+  // The stick and its three stops are visible before the snail close-up.
+  g.save();
+  g.translate(4.5, 10.5);
+  g.rotate(-Math.PI / 4);
+  g.fillStyle = '#497384';
+  g.beginPath(); g.ellipse(0, 0, 1.12, 0.65, 0, 0, 7); g.fill();
+  path([[-0.36, 0.46], [-0.04, 0.46]], '#9bcada', 0.045);
+  path([[0.11, 0.38], [0.39, 0.38]], '#84c2dd', 0.046);
+  path([[-0.84, 0.12], [0, -0.48], [0.84, 0.12], [-0.84, 0.12]], '#dd9754', 0.1);
+  g.fillStyle = '#93bd5f';
+  g.beginPath(); g.ellipse(-0.7, 0.14, 0.32, 0.17, -0.39, 0, 7); g.fill();
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    path([[0.72, 0.12], [0.72 + 0.17 * Math.cos(a), 0.12 + 0.17 * Math.sin(a)]], '#fff4e7', 0.145);
+  }
+  g.fillStyle = '#ffbd39';
+  g.beginPath(); g.arc(0.72, 0.12, 0.1, 0, 7); g.fill();
+  g.restore();
   for (let n = 0; n < 2; n++) {
     const gap = 3 + 0.48 * n;
     path([[10.5 - gap, 8.5], [10.5, 8.5 - gap], [10.5 + gap, 8.5], [10.5, 8.5 + gap], [10.5 - gap, 8.5]], white, 0.075);
