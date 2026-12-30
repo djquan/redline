@@ -520,6 +520,49 @@ test('treasure close-ups release their paper and models and leave the map chest 
   expect(result.leaked).toBe(false);
 });
 
+test('turning story pages releases the paper, stamps and shared coins even on a fast advance', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { quality: 'high' });
+  const readings = await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'day');
+    const { render, memory } = stage.renderer.info;
+    const measure = async () => {
+      const start = render.frame;
+      while (render.frame < start + 3) await new Promise(requestAnimationFrame);
+      return { ...memory };
+    };
+    const baseline = await measure();
+    const pages = [
+      'kitchen-picture', 'paper-bridge', 'mill-silk', 'mill-purse', { pica: 'type' },
+      { filedLabel: 'signed' }, 'printers-cuff', { typeNotice: 'bell' }, { typeNotice: 'bike' },
+      { stationPrint: 'reply-bike' },
+    ] as const;
+    const shown = [];
+    for (const page of pages) {
+      const view = stage.perform(page, 'you')!;
+      const during = await measure();
+      view.dispose();
+      const after = await measure();
+      shown.push({ page, drew: during.geometries > baseline.geometries, after });
+    }
+    const old = stage.perform('printers-cuff', 'you')!;
+    await measure();
+    const current = stage.perform({ typeNotice: 'bike' }, 'you')!;
+    old.dispose();
+    await measure();
+    const visible = !!stage.world.getObjectByName('notice-type') && !stage.world.getObjectByName('sids-paw');
+    current.dispose();
+    return { shown, baseline, visible, final: await measure() };
+  }, SCENES.first!);
+  for (const { page, drew, after } of readings.shown) {
+    expect(drew, JSON.stringify(page)).toBe(true);
+    expect(after, JSON.stringify(page)).toEqual(readings.baseline);
+  }
+  expect(readings.visible).toBe(true);
+  expect(readings.final).toEqual(readings.baseline);
+});
+
 test('each indoor map has working lighting and renders with the roof on', async ({ page }) => {
   await open(page);
   const { SCENES } = await import('../../src/world/scenes');
