@@ -38,17 +38,21 @@ async function hounds(d: Director, w: World) {
   ]);
   let fight = choice.id === 'dog-race';
   if (choice.id === 'dog-test') {
-    await d.say(null, 'Sylvie turns out her pockets. An old ticket with three holes, a clean yellow one and a biscuit in greaseproof paper. The nearest dog sniffs.');
-    const bait = await d.choose(null, 'What do you toss across the pit?', [
+    await d.look({ x: 6, y: 3 }, 0.58, { acting: 'pocket-fares' });
+    await d.say(null, 'Sylvie turns out her pockets. An old ticket with three holes. A biscuit in greaseproof paper. One clean yellow ticket. A metal nose bumps your elbow.');
+    const bait = await d.choose({ name: 'Sylvie’s pockets', acting: 'pocket-fares' }, 'What do you toss across the pit?', [
       { id: 'holes', text: 'The punched ticket.' },
       { id: 'biscuit', text: 'The biscuit.' },
       { id: 'blank', text: 'The unpunched ticket.' },
     ]);
     if (bait.id === 'blank') {
       w.flag('hound-friend');
-      await d.say(null, 'The dog catches it in midair. Click. It trots back and drops the ticket at your feet. There’s room for six more holes.');
+      await d.look({ x: 14, y: 5 }, 0.7, { acting: 'hound-ticket' });
+      await d.say(null, 'The dog catches it in midair. Click. It offers you the ticket again. There’s room for six more holes.');
+      await d.look({ x: 6, y: 3 }, 0.52);
       await d.say(SYLVIE, 'I’ll get the far lamp. Keep throwing till they’re both green.');
     } else {
+      await d.look({ x: 16.7, y: 4.61 }, 0.61);
       await d.say(null, bait.id === 'holes' ? 'The dog sniffs each hole carefully and hands the ticket back.' : 'The dog punches a tidy little circle out of the wrapper. It leaves the biscuit.');
       const again = await d.choose(SYLVIE, 'Try the clean one. They like to feel useful.', [
         { id: 'clean', text: 'Hold out the clean ticket.' }, { id: 'bolt', text: 'Make a run for the lights.', why: 'Fight the hounds' },

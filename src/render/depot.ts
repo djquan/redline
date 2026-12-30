@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { release } from './assets';
+import { closeup, printedFace } from './closeup';
 import { closeUp, e, frame, reachWith, type Performer } from './performance';
 import type { Beast } from './beasts';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
@@ -133,6 +134,55 @@ export function rollingRoad(car: THREE.Object3D) {
       spin(rollers, rollerCenters, pose.makeRotationZ(travel / 0.48));
     },
   };
+}
+
+/** One trip to the staff room. Clancy only wants the paper. */
+export function pocketFares() {
+  const group = new THREE.Group();
+  const fares = printedFace('pocket-fares', new THREE.PlaneGeometry(3.85, 2.12), 1155, 636, g => {
+    for (const used of [true, false]) {
+      g.save();
+      g.translate(347, used ? 166 : 466);
+      g.rotate(used ? -0.076 : 0.034);
+      g.fillStyle = used ? '#dba65d' : '#ffd04b';
+      g.fillRect(-320, -127, 640, 254);
+      g.fillStyle = g.strokeStyle = '#813324';
+      g.lineWidth = 7;
+      g.strokeRect(-300, -109, 600, 218);
+      for (const x of [-207, 207]) g.fillRect(x - 7, -109, 14, 218);
+      g.textAlign = 'center';
+      g.font = 'bold 48px Overpass, sans-serif';
+      g.fillText('FIRST STATION', 0, -38, 353);
+      g.fillRect(-174, -19, 348, 6);
+      g.font = 'bold 78px Alegreya, serif';
+      g.fillText('ONE RIDE', 0, 64, 350);
+      g.globalCompositeOperation = 'destination-out';
+      for (let y = -126; y <= 126; y += 36) for (const x of [-320, 320]) {
+        g.beginPath(); g.arc(x, y, 10, 0, 2 * Math.PI); g.fill();
+      }
+      if (used) for (const [x, y] of [[-255, -47], [-250, 43], [250, 11]] as const) {
+        g.beginPath(); g.arc(x, y, 33, 0, 2 * Math.PI); g.fill();
+      }
+      g.restore();
+    }
+    g.translate(909, 318); g.rotate(0.133);
+    g.fillStyle = '#f7ebce'; g.fillRect(-189, -225, 378, 450);
+    g.fillStyle = '#d7bd93'; g.fillRect(-180, -221, 8, 442);
+    g.strokeStyle = '#cfa778'; g.lineWidth = 6;
+    g.stroke(new Path2D('M-189 -225 L-14 -34 L189 -225 M-189 225 L0 65 L189 225'));
+    g.fillStyle = '#a95626'; g.beginPath(); g.arc(0, 9, 159, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e9a950'; g.beginPath(); g.arc(0, 0, 159, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#c47937'; g.lineWidth = 12;
+    g.beginPath(); g.arc(0, 0, 131, 0, Math.PI * 2); g.stroke();
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      if (i * i + j * j > 5) continue;
+      g.fillStyle = '#ffd683'; g.beginPath(); g.arc(i * 46, j * 46 + 5, 10, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#9d4c1c'; g.beginPath(); g.arc(i * 46, j * 46, 9, 0, Math.PI * 2); g.fill();
+    }
+  });
+  fares.material.alphaTest = 0.5;
+  group.add(fares);
+  return closeup(group, false, () => {});
 }
 
 export function punchTicket(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {

@@ -16524,7 +16524,12 @@ test('the emergency brake leads to a passenger rescue, two visible Bells and lev
     for (const f of ['carry-brannoch', 'city-brake', 'tapping-back', 'flowers-claim']) w.flag(f);
   }), 33, { reduceMotion: true });
   await reach(page, '[data-choice=dog-test]');
-  await reach(page, '[data-choice=blank]');
+  await expect.poll(() => readableInsert(page, 'pocket-fares')).toBe(true);
+  const clean = await advanceTo(page, '[data-choice=blank]');
+  await expect.poll(() => readableInsert(page, 'pocket-fares')).toBe(true);
+  await clean.tap();
+  await expect.poll(() => readableInsert(page, 'pocket-fares')).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('ticket-punch')?.visible)).toBe(true);
   await reach(page, '[data-choice=pass-taps]');
   await reach(page, '.dialogue:has-text("very fast, like a dancer") .next');
   expect(await page.evaluate(() => ['extra-driver', 'extra-sylvie'].every(id =>
