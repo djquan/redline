@@ -17085,7 +17085,7 @@ test('the luggage lock takes a short name and the peg can go back to the last ca
     w.end('terminus'); w.tale.level = 8; w.flag('press-stopped');
     w.you.name = 'Ai';
   }), 21);
-  await reach(page, '.marker:has-text("your initials")');
+  await reach(page, '.marker:has-text("green suitcase")');
   await expect.poll(() => readableInsert(page, 'lock-letter-2')).toBe(true);
   expect(await page.evaluate(() => [0, 1, 2].map(i =>
     window.redline.stage.world.getObjectByName('lock-letter-' + i)?.userData.letter))).toEqual(['A', 'I', '']);
@@ -17103,7 +17103,7 @@ test('the luggage lock takes a short name and the peg can go back to the last ca
   await expect(page.locator('.dialogue')).toContainText('Two bare rails');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("W index")')).toBeVisible();
-  await expect(page.locator('.marker:has-text("your initials")')).toHaveCount(0);
+  await expect(page.locator('.marker:has-text("green suitcase")')).toHaveCount(0);
 });
 
 test('open a case from the first ending, compare real parcels, resume on the torn rule and reach level nine', async ({ page }) => {
@@ -17119,9 +17119,11 @@ test('open a case from the first ending, compare real parcels, resume on the tor
   await advanceTo(page, '.dialogue:has-text("The key turns") .next');
   await expect.poll(() => schoolCast(page, ['sylvie', 'driver', 'arthur'])).toBe(true);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible)).toBe(false);
+  await advanceTo(page, '.dialogue:has-text("my jar") .next');
+  await expect.poll(() => readableInsert(page, 'm-street-photo')).toBe(true);
   await advanceTo(page, '.dialogue:has-text("wrong letters") .next');
   await expect.poll(() => schoolCast(page, ['nico', 'driver', 'arthur'])).toBe(true);
-  await reach(page, '.marker:has-text("your initials")');
+  await reach(page, '.marker:has-text("green suitcase")');
   await expect(page.locator('.dialogue')).toContainText('green suitcase');
   await expect.poll(() => readableInsert(page, 'lock-letter-0')).toBe(true);
   expect(await page.evaluate(() => [0, 1, 2].map(i =>
@@ -24594,7 +24596,12 @@ for (const [answer, width, height] of [
     await reach(page, '.marker:has-text("Drawer 148")');
     await reach(page, '.dialogue:has-text("six silver") .next');
     await expect.poll(() => readableInsert(page, 'pica-paper')).toBe(true);
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('pica-paper')?.parent?.name)).toBe('fees-drawer');
     await reach(page, '.dialogue:has-text("six years") .next');
+    if (answer !== '148') {
+      await expect(line).toContainText('PICA');
+      await expect.poll(() => readableInsert(page, 'arthurs-hand')).toBe(true);
+    }
     await reach(page, '.marker:has-text("Find the missing words")');
     await expect(line).toContainText('147');
     await page.locator('.open-pack').tap();

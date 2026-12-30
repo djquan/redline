@@ -23,10 +23,13 @@ async function receipt(d: Director, w: World) {
   await d.showObject('drawer-148', true);
   await d.say(null, 'The first superintendent paid six silver to leave a line out of the drivers’ rule. A note on the receipt tells you where it went. Drawer 147.');
   if (w.has('pica-proof')) {
-    await d.look({ x: 14.1, y: 1.5 }, 0.4, { acting: { pica: w.has('pica-apprentice') ? 'apprentice' : 'proof' } });
+    await d.look({ x: 14.1, y: 1.5 }, 0.4, { acting: { filedLabel: w.has('pica-apprentice') ? 'paw' : 'blank' } });
     await d.say(null, 'There’s a narrow brass frame on the front. You slip Pica’s label into it.' + (w.has('pica-apprentice') ? ' The paw print sits just above the handle.' : ''));
     await d.say(arthur, 'She’s been asking me to put her name on that drawer for six years.');
-    if (!w.has('pica-apprentice')) await d.say(null, 'He writes PICA in the corner in his smallest hand.');
+    if (!w.has('pica-apprentice')) {
+      await d.look({ x: 14.1, y: 1.5 }, 0.4, { acting: { filedLabel: 'signed' } });
+      await d.say(null, 'He writes PICA in the corner in his smallest hand.');
+    }
   }
   w.flag('paid-omission');
   await d.showObject('drawer-148', false);
@@ -65,7 +68,7 @@ async function hunt(d: Director, w: World) {
   for (;;) {
     await d.look({ x: 9.4, y: 4.3 }, 1.41);
     const at = await d.roam([
-      { id: 'past', at: { x: 4, y: 3 }, label: 'A case with your initials', height: 2, done: w.has('opened-case') },
+      { id: 'past', at: { x: 4, y: 3 }, label: 'The green suitcase', height: 2, done: w.has('opened-case') },
       { id: 'fund', at: { x: 5, y: 6 }, label: 'Drivers’ relief fund', height: 2.3, done: w.has('fund-opened') },
       { id: 'index', at: { x: 10, y: 0 }, model: 'drawer-w', label: 'Check the W index', height: 4.9, done: w.has('index-read') },
       ...(w.has('plate-address') || w.has('index-read') || w.has('pica-proof') ? [
@@ -152,7 +155,7 @@ async function lesson(d: Director, w: World) {
   await d.look(counter, 0.92, { acting: { reliefRule: 'whole' } });
   await d.say(SYLVIE, '“… of that driver, after one journey made together.”');
   if (w.has('paid-omission')) await d.say(sylvie, 'Six silver. Somebody paid six silver to keep us from reading the rest of that.');
-  await d.say(arthur, 'All these years looking for a school. If Birdie teaches me to drive, I’m her pupil.');
+  await d.say(arthur, 'All these years we’ve been looking for schoolchildren. If Birdie teaches me to drive, I’m her pupil. Even with this beard.');
   const pupil = await d.choose({ ...GIRL, acting: 'file-teacher' }, 'I’ve taught people before. I taught Nico to tie his laces.', [
     { id: 'student', text: '“Will you teach me to drive?”' },
     { id: 'mother', text: '“Sylvie, would you let Birdie teach you?”' },
@@ -164,7 +167,7 @@ async function lesson(d: Director, w: World) {
     await d.say(sylvie, 'I was going to say I know how. Then I remembered who taught me.');
     await d.say(birdie, 'Feet on the floor. You’re going to have to move the seat back quite a long way.');
   } else if (pupil.id === 'print') {
-    await d.say(birdie, 'He’ll have to put his hands up if he wants to speak.');
+    await d.say(birdie, 'He’ll have to put his hand up if he wants to speak.');
     await d.say(nico, 'And we’ll have a fire drill just when he gets comfortable.');
   } else if (pupil.id === 'her-choice') {
     await d.say(birdie, 'Him. Mr. Whitlock.');
@@ -207,8 +210,10 @@ export const FILE_ROOM: Chapter = {
     await d.look(counter, 1.01, { acting: 'file-counter' });
     await d.say(null, 'The key turns in the door marked FILE ROOM. On the other side, a familiar brass bell. You’re back at Arthur Whitlock’s lost property counter.');
     if (w.tale.ending === 'forward') await d.say(arthur, 'I’m told we’ve met. I wrote down what to say in case you ever came back. “Hello again.”');
-    else if (w.has('minute-returned')) await d.say(arthur, 'Come and see the kitchen. Well, a picture of the kitchen. Carol did it in yellow. I told her that corner would be a problem.');
-    else if (w.has('minute-kept')) await d.say(arthur, 'How’s my watch? Still gaining? Well, don’t bring it in for repair. I’m off in a minute.');
+    else if (w.has('minute-returned')) {
+      await d.look(counter, 1.01, { acting: 'kitchen-picture' });
+      await d.say(ARTHUR, 'Come and see the kitchen. Well, a picture of it. See that drawer? Catches on the stove. Carol’s put the spoons back in my jar.');
+    } else if (w.has('minute-kept')) await d.say(arthur, 'How’s my watch? Still gaining? Well, don’t bring it in for repair. I’m off in a minute.');
     else await d.say(arthur, 'Here for a collection?');
     await d.say(sylvie, 'We need the original rule about who can drive. Sutter’s copy says a pupil has to take over.');
     await d.say(arthur, 'Here’s the original. See that torn edge? Try the drawers behind me. That’s where we keep words that went missing in print.');

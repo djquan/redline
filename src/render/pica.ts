@@ -168,3 +168,42 @@ export function printersMouse(beat: PrinterShot['pica'], wheel?: THREE.Object3D)
   if (beat === 'proof' || beat === 'apprentice') return showPrint(drawerLabel(beat === 'apprentice'), 'pica-paper', 3.75).view;
   return underfoot(beat, wheel);
 }
+
+/** The second impression stays on Arthur’s drawer. On an unsigned copy
+ * his pen fills the same corner Pica would have marked with her paw. */
+export function filedLabel(mark: 'paw' | 'blank' | 'signed') {
+  const { panel, cord, round, finish } = swatch('fees-drawer');
+  panel('#164743', 3.92, 2.76, 0.22, 0, 0, -0.24);
+  panel('#28645d', 3.77, 2.59, 0.08, 0, 0, -0.11);
+  panel('#432623', 3.58, 1.62, 0.04, 0, 0.365, -0.039);
+  for (const s of [-1, 1]) {
+    panel(gold, 0.081, 1.62, 0.127, 1.75 * s, 0.365, 0.048);
+    panel(gold, 3.56, 0.083, 0.127, 0, 0.365 + s * 0.777, 0.048);
+    round(gold, 0.144, 0.144, 0.134, s * 0.82, -0.824, -0.005).rotation.x = Math.PI / 2;
+  }
+  cord(gold, 0.076, [[-0.82, -0.824, 0], [-0.76, -0.87, 0.25], [-0.54, -0.97, 0.31],
+    [0.54, -0.97, 0.31], [0.76, -0.87, 0.25], [0.82, -0.824, 0]]);
+  const drawer = finish();
+  const card = printedFace('pica-paper', new THREE.PlaneGeometry(3.49, 1.53), 920, 400, g => {
+    g.drawImage(drawerLabel(mark === 'paw'), 0, 0);
+  });
+  drawer.add(card);
+  const name = mark === 'signed' ? printedFace('arthurs-hand', new THREE.PlaneGeometry(0.57, 0.25), 255, 112, g => {
+    g.fillStyle = blue; g.font = 'italic bold 90px serif'; g.fillText('PICA', 4, 92, 241);
+  }) : undefined;
+  if (name) {
+    name.material.transparent = true;
+    name.position.set(1.24, 0.03, 0.022);
+    name.rotation.z = 0.09;
+    drawer.add(name);
+  }
+  return closeup(drawer, true, seconds => {
+    drawer.rotation.set(0.057, -0.136, -0.026);
+    const t = THREE.MathUtils.smoothstep(seconds, 0.06, 0.74);
+    card.position.set(0, 0.365 + (name ? 0 : 0.42 * (1 - t)), 0);
+    if (name) {
+      name.scale.x = name.material.map!.repeat.x = t;
+      name.position.x = 0.96 + t * 0.285;
+    }
+  });
+}
