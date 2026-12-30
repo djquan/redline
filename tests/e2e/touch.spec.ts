@@ -16120,15 +16120,34 @@ test('settle the club bill, help the clinic and hear all three sides of the hear
     w.earn(24);
     for (const id of ['lost-truck', 'silver-tab', 'clock-read', 'pledge-count', 'market-hearing']) w.flag(id);
   }), 7, { reduceMotion: true });
+  await advanceTo(page, '.dialogue:has-text("camp beds") .next');
+  await expectCastInView(page, ['extra-joe', 'extra-linnet']);
+  await expect.poll(() => page.evaluate(() =>
+    !!window.redline.stage.units.get('extra-linnet')?.actor.root.getObjectByName('open-fare-book'))).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("either side of your signature") .next');
+  await expect.poll(() => readableInsert(page, 'club-bill')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'club-bill')).toBe(true);
   await reach(page, '[data-choice=settle]');
+  await expect.poll(() => readableInsert(page, 'club-paid')).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('cold-potato'))).toBe(true);
   await reach(page, '.marker:has-text("Joe needs a hand")');
+  await expect.poll(() => page.evaluate(() =>
+    window.redline.stage.world.getObjectByName('clinic-queue')?.children.length)).toBe(16);
   await reach(page, '[data-choice=triage]');
   await reach(page, '.marker:has-text("Alba")');
   await expect(page.locator('.speaker-name')).toHaveText('Alba Vidal');
+  await page.locator('.dialogue .next').tap();
+  await expectCastInView(page, ['you', 'extra-alba']);
   await reach(page, '.marker:has-text("Kavi")');
   await expect(page.locator('.speaker-name')).toHaveText('Kavi Dayal');
+  await page.locator('.dialogue .next').tap();
+  await expectCastInView(page, ['you', 'extra-kavi']);
   await reach(page, '.marker:has-text("Luz")');
   await expect(page.locator('.speaker-name')).toHaveText('Luz');
+  await page.locator('.dialogue .next').tap();
+  await expectCastInView(page, ['you', 'extra-luz']);
   await reach(page, '.marker:has-text("Read the jobs board")');
   await expect(page.locator('.dialogue')).toContainText('three jobs');
   await expect.poll(() => readableInsert(page, 'market-jobs')).toBe(true);

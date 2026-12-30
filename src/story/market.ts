@@ -18,23 +18,26 @@ function atMarket() {
 }
 
 async function bill(d: Director, w: World) {
-  await d.look({ x: 13, y: 10 }, 0.78);
-  await d.say(JOE, 'Pardon me. Joe Thursday, Annuity Club. They let me out to collect your dinner bill. I’ve been taking the long way round.');
+  const counter = { x: 13, y: 10 };
+  await d.look(counter, 0.78, { acting: 'joe-looks-up' });
+  await d.say(JOE, 'Joe Thursday, Annuity Club. They let me out to collect your dinner bill. If anyone asks, you were very hard to find.');
+  await d.look(counter, 0.55, { acting: { supperBill: w.you.name, paid: false } });
   await d.say(null, 'Joe lays a knife and fork on either side of your signature.');
-  const settle = await d.choose(JOE, 'One dinner, twelve places. Eighteen silver, or you can work it off on the lunch shift.', [
+  const settle = await d.choose({ ...JOE, acting: 'joe-looks-up' }, 'One dinner, twelve places. Eighteen silver, or you can work it off on the lunch shift.', [
     ...only(w.tale.silver >= 18, { id: 'settle', text: 'Pay the bill.', why: '18 silver' }),
     { id: 'apron', text: 'Pass me an apron.', why: 'Serve lunch at the shelter' },
     ...only(w.has('orange-bill'), { id: 'offset', text: 'Take it off the heat bill.', why: 'The club still owes the hospital' }),
   ]);
   if (settle.id === 'settle') {
     w.earn(-18);
+    await d.look(counter, 0.55, { acting: { supperBill: w.you.name, paid: true } });
     await d.say(null, 'He counts it twice. Then he slides across your change. A single slice of cold potato.');
   } else if (settle.id === 'offset') {
     await d.say(JOE, 'Ah. You’re the one who ticked the little box.');
     w.flag('club-offset');
   } else {
     await d.say(null, 'You work the soup kettle. Joe takes the bread. The line goes around the market twice.');
-    await d.say(JOE, 'They took my kitchen the same way. Let me know when you need a witness.');
+    await d.say(JOE, 'I gave them my kitchen. I’d like to tell the hearing how that went, if you’ll have me.');
     w.flag('soup-witness');
   }
   w.flag('club-paid');
@@ -63,12 +66,13 @@ async function sortCases(d: Director, w: World) {
 }
 
 async function luggage(d: Director, w: World) {
-  await d.say(JOE, 'The clinic’s at the top of that hill. I’ve got sixteen suitcases to get up there and one little cart.');
-  if (w.has('lost-truck')) await d.say(JOE, 'We were expecting a truck. A woman brought us the steering wheel.');
-  else if (w.has('green-bench-gone')) await d.say(JOE, 'We were going to rest the cases on a bench. Would you believe somebody’s taken it?');
-  else await d.say(JOE, 'By the time the truck gets back they’ll be out of medicine up there.');
+  const cook = { ...JOE, acting: 'clinic-queue' as const };
+  await d.say(cook, 'The clinic’s at the top of that hill. I’ve got sixteen suitcases to get up there and one little cart.');
+  if (w.has('lost-truck')) await d.say(cook, 'We were expecting a truck. A woman brought us the steering wheel.');
+  else if (w.has('green-bench-gone')) await d.say(cook, 'We were going to rest the cases on a bench. Would you believe somebody’s taken it?');
+  else await d.say(cook, 'By the time the truck gets back they’ll be out of medicine up there.');
   const sign = welcome(w.tale);
-  const lift = await d.choose(JOE, 'Half the cases say MEDICINE. One of those just scratched me.', [
+  const lift = await d.choose(cook, 'Half the cases say MEDICINE. One of those just scratched me.', [
     ...only(w.along('brannoch'), { id: 'triage', text: 'Brannoch, what needs to get there first?' }),
     ...only(w.has('green-library'), { id: 'roots', text: 'Lend the suitcases your cutting. Tell them which way to walk.' }),
     ...only(!!sign, { id: 'case-chain', text: 'Chalk the sign on a case. Ask the neighbors to pass it up the hill.', why: 'The sign from Number Six' }),
@@ -106,16 +110,16 @@ export const UNION_MARKET: Chapter = {
     await d.crowd([alba, kavi, luz, joe, registrar]);
     await d.look({ x: 10.5, y: 4 }, 1.54);
     await d.say(null, 'Union Market. Three fruit stalls still open. Across the aisle, somebody’s set up a bedroom.');
-    await d.look({ x: 15, y: 10.4 }, 0.76);
-    await d.say(null, 'A cook calls out addresses. A woman by the camp beds checks them off in a book.');
+    await d.look({ x: 15, y: 10.4 }, 0.76, { acting: 'bed-list' });
+    await d.say(null, '“Six Plover Street. Anyone in from Number Six?” By the camp beds a woman ticks off addresses as Joe calls them out.');
     if (w.has('joe-dinner')) {
-      await d.look(joe.at, 0.78);
-      await d.say(JOE, 'I turned up at the union hall this morning. My coat was on the peg. Eight years, and somebody kept my place.',
+      await d.look(joe.at, 0.78, { acting: 'joe-looks-up' });
+      await d.say(JOE, 'My coat was still on the peg at the union hall. Eight years, and somebody kept my place. Even the mint in the pocket.',
         'I’ve still got my copy of the deed. If anyone asks you how the club gets its houses, I’ll stand up and tell them.');
       w.flag('soup-witness');
       w.did('Joe Thursday has his old job back. He offered to be your witness against the club.');
     } else if (w.has('silver-left') || w.has('silver-broken') || w.has('silver-twelve')) {
-      await d.look(joe.at, 0.78);
+      await d.look(joe.at, 0.78, { acting: 'joe-looks-up' });
       await d.say(JOE, w.has('silver-left') ? 'Remember the waiter at the club? I took Mr. Bell’s chair when he left. Had my supper, put on my coat and came straight here.'
         : w.has('silver-broken') ? 'Joe Thursday. I was the waiter at the club. When you broke the clock I told the manager my shift was over.'
         : 'Remember the waiter at the club? One of the gentlemen walked me all the way here. Turned out we used to live on the same street.');
@@ -135,26 +139,29 @@ export const UNION_MARKET: Chapter = {
       if (where === 'shift') break;
       if (where === 'vidal') {
         w.flag('heard-alba');
-        await d.say(ALBA, w.has('back-stair') ? 'You disappeared on me. The little girl get home all right?' : 'Sleep all right? I got four hours. First time this month.');
-        await d.say(ALBA, 'Thirty families to move. Thirty empty flats above the laundry on Eighth. The catch is, the washing machines are still running up there.');
-        await d.say(ALBA, 'I mean running. One went straight through a wall. I’ve got a warrant to take the place if I can get inside.');
+        await d.say(ALBA, w.has('back-stair') ? 'You disappeared on me. The little girl get home all right?'
+          : w.has('knows-shelter') ? 'Found a pillow. Two towels in a grocery bag. Best four hours I’ve had all month.'
+          : 'Got four hours on that cot. First time this month. Slept right through the fish delivery.');
+        await d.say({ ...ALBA, acting: { shiftLead: 'alba' } }, 'To get the whole train up, we have to move thirty families. I found thirty empty flats above the laundry on Eighth.');
+        await d.say(ALBA, 'I’ve got a warrant. The washing machine’s got the keys. Last I saw of it, it was going through a wall.');
       } else if (where === 'dayal') {
         w.flag('heard-kavi');
         await d.say(KAVI, w.has('pledge-houses') ? 'Sylvie’s back on the list? Good. We’ll need somebody with a steady hand. And somebody who likes heights.'
           : 'Trying to save Plover Street? We need somebody with a steady hand. And somebody who likes heights.');
-        await d.say(KAVI, 'Free Platforms. Drivers, mostly. We kept a spare track on the roof in case of floods. It’ll take the weight of a train if we can test the points.');
-        await d.say(KAVI, 'The houses can stay. I’m a little less sure about the roofs.');
+        await d.say({ ...KAVI, acting: { shiftLead: 'kavi' } }, 'Free Platforms. Drivers, mostly. We laid a track across the roofs after the flood. I drove the first trolley over.');
+        await d.say(KAVI, 'If we can send a loaded trolley across, the train can go right over Plover Street. My hands shake now. I could use yours.');
       } else if (where === 'unclaimed') {
         w.flag('heard-luz');
-        await d.say(LUZ, 'I take messages for the Unclaimed. We’re the ones people forget when they do a head count. Plenty of us on that train.');
-        await d.say(LUZ, 'A woman’s been calling from the third car every day for a year. Every time I pick up all I get is the last word. “Please.”');
+        await d.say(LUZ, w.has('pledge-count') ? 'Sylvie sent you? Good. I need another pair of ears. I take messages for the Unclaimed. We’re the ones they miss when they count.'
+          : 'I take messages for the Unclaimed. We’re the ones they miss when they count. Plenty of us on that train.');
+        await d.say({ ...LUZ, acting: { shiftLead: 'luz' } }, 'A woman calls me from the third car every day. A year now. I sleep with my hand on the phone and I still only get the last word. “Please.”');
         if (w.has('clock-read')) await d.say(LUZ, 'A clock that prints names? There should be a hole for a telephone jack. Little round one in the back.');
       } else if (where === 'night-register') await nightRegister(d, w);
       else await luggage(d, w);
     }
     await d.look({ x: 9, y: 9 }, 0.78, { acting: { shiftBoard: null } });
-    await d.say(null, 'The board lists three jobs. A laundry full of runaway machines. A railway on the roofs. A telephone call to a moving train.');
-    await d.say(null, 'You have time for two jobs. Tonight at the hearing, the people you help can put their plans to a vote.');
+    await d.say(null, 'The board lists three jobs. Clear the laundry with Alba. Test the rooftop track with Kavi. Call the train with Luz.');
+    await d.say(null, 'You have time for two jobs. Each one puts a rescue plan on tonight’s ballot. The third plan won’t make it to the vote.');
     w.did('Two shifts before the hearing. Choose which two groups to help.');
   },
 };

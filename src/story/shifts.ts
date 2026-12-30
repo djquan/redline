@@ -36,7 +36,7 @@ export const CITY_JOBS: Chapter[] = ['One Hour on the Clock', 'The Second Shift'
     await d.look({ x: 9.2, y: 8.5 }, 0.95, { acting: { shiftBoard: completed?.id ?? null } });
     await d.say(null, i ? 'You make it back with two minutes to change your shoes. Somebody has put a line through the first job.'
       : 'Three luggage tags hang from the board. Take one to the person named on it. You’ll earn ten silver for the shift.');
-    const pick = await d.choose(null, i ? 'One shift left. The other job will have to wait.' : 'Which tag do you take first?',
+    const pick = await d.choose(null, i ? 'One shift left. Which plan goes on the ballot too?' : 'Which tag do you take first?',
       available.map(j => ({ id: j.id, text: j.name, why: j.aim })));
     const job = available.find(j => j.id === pick.id)!;
     await work[job.id](d, w);

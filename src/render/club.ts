@@ -320,3 +320,60 @@ export function firstBite(at: THREE.Vector3, cast: ReadonlyMap<string, Performer
     dispose() { joe.root.position.copy(chair); spud.position.copy(plate); steam.removeFromParent(); release(steam); },
   };
 }
+
+/** The waiter crossed out the Bell address before the player signed it.
+ * Keep the Christmas menu's account number and type on the carbon copy. */
+export function supperBill(signature: string, paid: boolean) {
+  const setting = new THREE.Group();
+  const bill = printedFace(paid ? 'club-paid' : 'club-bill', new THREE.PlaneGeometry(2.73, 3.1), 680, 772, g => {
+    const wine = '#591832', gold = '#e4ad53', paper = '#fff0c7';
+    g.fillStyle = paper; g.fillRect(0, 0, 680, 772);
+    g.fillStyle = wine; g.fillRect(0, 0, 680, 170);
+    g.strokeStyle = gold; g.lineWidth = 6; g.strokeRect(15, 15, 650, 742);
+    g.textAlign = 'center';
+    const print = (text: string, y: number, font: string, color = wine) => {
+      g.fillStyle = color; g.font = font; g.fillText(text, 340, y, 582);
+    };
+    print('The Annuity Club', 93, 'bold 76px Alegreya, serif', paper);
+    print('CHRISTMAS DINNER    •    A/C 006', 142, 'bold 32px Overpass, sans-serif', gold);
+    print('6 Plover Street', 258, '54px Alegreya, serif', '#926954');
+    g.lineWidth = 6; g.strokeStyle = wine;
+    g.beginPath(); g.moveTo(139, 256); g.lineTo(539, 219); g.lineTo(138, 228); g.stroke();
+    print('One dinner, twelve places', 356, 'italic 60px Alegreya, serif');
+    print('18 silver', 475, 'bold 98px Alegreya, serif');
+    g.fillStyle = '#a05733'; g.fillRect(74, 618, 532, 3);
+    print(signature, 601, 'italic 70px Alegreya, serif', '#184a70');
+    if (paid) {
+      g.translate(0, 50); g.rotate(-0.062);
+      g.strokeStyle = '#1e644e'; g.strokeRect(247, 629, 186, 74);
+      print('PAID', 688, 'bold 55px Overpass, sans-serif', '#1e644e');
+    } else print('J. THURSDAY    /    COPY', 706, 'bold 33px Overpass, sans-serif');
+  });
+  setting.add(bill);
+  const tools = swatch('club-cutlery');
+  for (const side of [-1, 1]) {
+    const x = 1.66 * side;
+    tools.panel('#662138', 0.165, 1.22, 0.087, x, -0.51, 0.07);
+    tools.panel('#f7b752', 0.176, 0.06, 0.093, x, 0.07, 0.07);
+    tools.panel('#ebf9ff', 0.105, 0.52, 0.043, x, 0.33, 0.07);
+  }
+  tools.panel('#d7e9fb', 0.25, 0.16, 0.06, -1.66, 0.59, 0.07);
+  for (let i = -1; i <= 1; i++) tools.panel('#fff9ef', 0.051, 0.43, 0.05, -1.66 + i * 0.098, 0.84, 0.07);
+  tools.panel('#c8d8e9', 0.21, 0.91, 0.062, 1.63, 0.601, 0.07);
+  tools.oval('#c8d8e9', 0.103, 0.105, 0.032, 1.63, 1.052, 0.07);
+  const cutlery = tools.finish();
+  setting.add(cutlery);
+  if (paid) {
+    const slice = swatch('cold-potato');
+    slice.oval('#98532a', 0.31, 0.24, 0.084, 1.08, -1.02, 0.11);
+    slice.oval('#ffdc84', 0.287, 0.222, 0.072, 1.08, -1.02, 0.157);
+    for (const [x, y] of [[1.02, -1.16], [1.2, -1], [0.99, -0.94]] as const)
+      slice.panel('#95592e', 0.024, 0.028, 0.02, x, y, 0.224);
+    setting.add(slice.finish());
+  }
+  return closeup(setting, true, (_, lift) => {
+    setting.rotation.z = -0.044;
+    cutlery.position.y = (1 - lift) * 0.54;
+    bill.position.y = (lift - 1) * 0.37;
+  });
+}

@@ -283,7 +283,7 @@ export const HEAVY_CUP: Chapter = {
     await d.look({ x: 7.1, y: 5 }, 0.59, { acting: { underTable } });
     await d.say(SYLVIE, 'See the coffee? That’s the train going under us. Some of those people have been waiting sixty years to get off.');
     if (w.tale.ending === 'dark') await d.say(SYLVIE, 'I know about the forty-one thousand. This is a different train.');
-    await d.say({ ...NILES, to: SYLVIE }, 'Then let the Authority build a station here. Get those people out.');
+    await d.say({ ...NILES, to: SYLVIE }, 'Then let the Authority bring the train up here. Get those people out.');
     await d.say({ ...SYLVIE, to: NILES }, 'And where do we get off, Dad? They want to tear down all six houses. Where do thirty families go tonight?');
     const ask = await d.choose(SYLVIE, 'The hearing’s tonight at Union Market. By tomorrow our street could be gone.', [
       { id: 'houses', text: 'I’ll speak for the street. Let’s save the houses.' },

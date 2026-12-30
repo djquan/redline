@@ -135,7 +135,7 @@ import type { Performance } from './performance';
 import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
 import { purchaseOrder } from './half-house';
-import { clubMenu } from './club';
+import { clubMenu, supperBill } from './club';
 import { threshold } from './threshold';
 import { porchlightPacket } from './seed-library';
 import { adasLunch, fourFares, paidFare, streetMap } from './fares';
@@ -1192,6 +1192,7 @@ export class Stage {
       return rider && this.insert(firstWages(rider.actor.look, shot.penny));
     }
     if (shot === 'sylvie-wedge') return this.insert(wedgeInHand());
+    if (typeof shot === 'object' && 'supperBill' in shot) return this.insert(supperBill(shot.supperBill, shot.paid));
     if (shot === 'club-menu') return this.insert(clubMenu());
     if (shot === 'porchlight-packet') return this.insert(porchlightPacket());
     if (shot === 'adas-lunch') return this.insert(adasLunch());

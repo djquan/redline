@@ -7,7 +7,7 @@ import { swatch } from './wardrobe';
 import { pinRelief, tinRelief } from './uniform';
 
 /** Warm paper, brass corners and one red entry among the black ones. */
-function fareBook() {
+export function fareBook() {
   const { panel, finish } = swatch('open-fare-book');
   for (const side of [-1, 1]) {
     const x = side * 0.263;
