@@ -7,7 +7,7 @@ import { movingDay, windowWave } from './eighth';
 import { callAnchovy, foundAda, lowerChair, oneLastStep, schoolBell } from './street-arrival';
 import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
-import { betweenFloors, passErrand } from './between-floors';
+import { betweenFloors, listenIn, passErrand, readTrail } from './between-floors';
 import { punchTicket, matchingHands } from './depot';
 import { meetAtLift, receiveBag } from './school-bag';
 import { takeCabKeys } from './street-brake';
@@ -495,6 +495,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'key-in-glass': return player && keyInGlass(at, cast, set, player);
     case 'class-pair': case 'class-three': case 'recognition': return atTheBoard(at, cast, shot);
     case 'matching-hands': return matchingHands(at, cast);
+    case 'clay-trail': return readTrail(at, cast, set);
+    case 'rude-bits': return listenIn(at, cast);
     case 'hatch-keys': return player && takeCabKeys(at, cast, set, player);
     case 'meet-luz': case 'meet-may': case 'may-list': return meetAtLift(shot, at, cast);
     case 'bag-may': case 'bag-luz': case 'bag-sylvie':

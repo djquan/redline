@@ -121,26 +121,19 @@ export function schoolRoll(unfolded: boolean) {
     g.fillText('FIRST STATION', 70, 92);
     g.font = 'bold 46px Overpass, sans-serif'; g.fillText('SCHOOL ROLL', 747, 88);
     g.fillRect(65, 111, 1031, 8); g.fillRect(65, 124, 1031, 2);
-    // Each signature is a separate pen stroke. Keep the pencilled addition legible at phone size.
-    g.strokeStyle = ink; g.lineWidth = 4; g.lineCap = 'round';
-    g.font = 'bold 26px monospace';
-    for (let i = 0; i < 30; i++) {
+    // The same order as the cars in the yard. Keep Driver Bell's given name for the depot.
+    const pupils = [
+      'S. Bell', 'N. Park', 'M. Grant', 'J. Doyle', 'O. Díaz', 'K. Patel', 'W. Lau', 'L. Haddad', 'D. Brooks', 'E. Phan',
+      'C. Moss', 'V. Lane', 'T. Nguyen', 'A. Ford', 'G. King', 'B. Adebayo', 'R. Shah', 'H. Wu', 'P. Walsh', 'M. Evans',
+      'I. Cooper', 'Y. Kim', 'F. García', 'J. Reed', 'N. Okafor', 'A. Haddad', 'T. Ali', 'S. Price', 'K. Hill', 'M. Ellis',
+    ];
+    for (const [i, name] of pupils.entries()) {
       const x = 72 + Math.floor(i / 15) * 548, y = 163 + i % 15 * 32;
+      g.fillStyle = vermilion; g.font = 'bold 26px monospace';
       g.fillText(String(i + 1).padStart(2, '0'), x, y);
-      g.fillStyle = '#60687e61'; g.fillRect(x + 44, y + 4, 422, 2); g.fillStyle = ink;
-      g.beginPath();
-      let k = x + 65;
-      for (let word = 0; word < 2; word++) {
-        g.moveTo(k - 20, y - 10);
-        g.bezierCurveTo(k + 36, y - 36, k - 16, y + 12, k + 9, y - 3);
-        for (let n = 0; n < 5 + (i * 5 + word * 3) % 7; n++) {
-          const a = (i * 13 + n * 7 + word) % 16;
-          g.bezierCurveTo(k + 28, y - 9 - a, k + a - 4, y + a / 2, k + 16, y - 4);
-          k += 15;
-        }
-        k += 51;
-      }
-      g.stroke();
+      g.fillStyle = '#60687e61'; g.fillRect(x + 44, y + 4, 422, 2);
+      g.fillStyle = ink; g.font = 'bold 31px Overpass, sans-serif';
+      g.fillText(name, x + 60, y);
     }
     g.fillStyle = vermilion; g.fillRect(65, 638, 1031, 4);
     if (!unfolded) return;

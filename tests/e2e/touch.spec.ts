@@ -16479,7 +16479,22 @@ test('the Siding between floors remembers every errand, including friends who st
       const p = stage.project(pos);
       return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
     }, id);
-    if (id !== 'grukka' && id !== 'fizzwick') await expect.poll(inHand).toBe(true);
+    if (id === 'grukka' || id === 'fizzwick') {
+      await expect.poll(() => page.evaluate(mate => {
+        const { stage } = window.redline;
+        const friend = stage.units.get(mate)?.actor;
+        if (!friend?.root.visible || stage.units.get('you')?.actor.root.visible) return false;
+        const head = friend.root.getObjectByName('head')!, hand = friend.grip(mate === 'grukka' ? 'main' : 'off')!;
+        const p = hand.getWorldPosition(hand.position.clone()), face = head.getWorldPosition(p.clone());
+        const trail = stage.world.getObjectByName('clay-trail');
+        if (mate === 'grukka' && !trail?.visible) return false;
+        const target = trail ? trail.localToWorld(p.clone().set(0, -0.64, 0.15)) : face;
+        return p.distanceTo(target) < 0.65 && [p, face, target].every(v => {
+          const point = stage.project(v.clone());
+          return document.elementFromPoint(point.x, point.y) === stage.renderer.domElement;
+        });
+      }, id)).toBe(true);
+    } else await expect.poll(inHand).toBe(true);
     if (id === 'pip') {
       await expect(page.locator('.dialogue')).toContainText('locksmith');
       await page.reload();

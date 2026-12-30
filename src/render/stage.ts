@@ -1275,7 +1275,7 @@ export class Stage {
     if (typeof shot === 'object' && 'bank' in shot && shot.bank !== 'water') return this.bounceLight(act, new THREE.Vector3(1.82, 1.35, 2.42));
     if (shot === 'ease-off' || shot === 'look-down') return this.bounceLight(act, new THREE.Vector3(1.82, 1.52, 2.16));
     if (shot === 'two-coats' || (typeof shot === 'object' && 'driving' in shot)) return this.bounceLight(act, new THREE.Vector3(1.43, 1.67, 2.61));
-    if (typeof shot === 'object' && 'lift' in shot) return this.bounceLight(act, new THREE.Vector3(1.61, 1.28, 2.35));
+    if (shot === 'rude-bits' || shot === 'clay-trail' || (typeof shot === 'object' && 'lift' in shot)) return this.bounceLight(act, new THREE.Vector3(1.61, 1.28, 2.35));
     if (typeof shot === 'object' && 'appointment' in shot) return this.bounceLight(act, new THREE.Vector3(1.8, 2.15, 2.7));
     if (typeof shot === 'object' && 'rig' in shot) return this.bounceLight(act, new THREE.Vector3(1.5, 2.6, 2.5));
     if (typeof shot === 'object' && 'pulling' in shot) return this.bounceLight(act, new THREE.Vector3(0.45, 3.15, 0.4));

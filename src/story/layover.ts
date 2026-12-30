@@ -39,10 +39,10 @@ const errands: Record<Mate, Errand> = {
   },
   grukka: {
     business: 'There’s white clay in the seams of Grukka’s boots.',
-    question: 'Little bare footprints going up the wall of the lift. Coming out of school, I’d say. Will you find out where they went?',
+    question: 'Somebody walked up the lift door in bare feet. Small somebody. Will you pick up the trail at school?',
     accept: 'Show me the print. I’ll follow it.',
     purpose: 'Track the barefoot pupil',
-    yes: 'See where the big toe turns in? Left foot. Don’t follow the right one. They were hopping back and forth for a good long while.',
+    yes: 'See where the big toe turns in? Left foot. Now look beside it. Where’d a child get a square foot?',
     no: 'Someone might have gone looking for me once. I’d have hated it.',
   },
   pip: {
@@ -54,11 +54,11 @@ const errands: Record<Mate, Errand> = {
     no: 'Probably just as well. I’m quite attached to that one.',
   },
   fizzwick: {
-    business: 'Fizzwick is trying to whistle through a gap in his teeth. He gets a very good imitation of a kettle running out of water.',
+    business: 'Fizzwick whistles through the gap in his teeth. Somewhere in the dark a kettle answers.',
     question: 'Sylvie knows the speed limit round every bend in the city. Can’t remember one song from school. Ask the kids what they sing at playtime?',
     accept: 'I’ll bring you back a song. You can teach it to Sylvie.',
     purpose: 'Learn a playground song',
-    yes: 'Get the rude bits right. I’ll know if you’ve improved it.',
+    yes: 'Come here. This is important. Get the rude bits right. I’ll know if you’ve improved it.',
     no: 'I’ll try her again. Sometimes you only have to get as far as the first rhyme and they’re away.',
   },
   ilyrene: {
@@ -86,7 +86,7 @@ async function ask(d: Director, w: World, m: Mate) {
   if (answer.id === 'carry-' + m) {
     w.flag('carry-' + m);
     w.did(firstName(m) + ' asked a favor. ' + errand.purpose + '.');
-    const acting = m === 'grukka' || m === 'fizzwick' ? undefined : { errand: m };
+    const acting = m === 'grukka' ? 'clay-trail' : m === 'fizzwick' ? 'rude-bits' : { errand: m };
     await d.say({ ...who, acting }, errand.yes);
   } else await d.say(who, errand.no);
 }
@@ -150,7 +150,7 @@ export const LAYOVER: Chapter = {
           : 'You write your name on your arm. It’s a fine hand. Every stroke of it yours.');
       } else {
         const friend = company.find(p => p.id === spot)!;
-        await d.look(friend.at, 0.63);
+        await d.look(friend.at, 0.42);
         await ask(d, w, friend.id);
       }
       await d.look({ x: 10, y: 7 }, 1.02);
