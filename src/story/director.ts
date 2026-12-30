@@ -61,13 +61,13 @@ export type PressShot = 'press-class' | 'press-turn' | 'press-children' | 'press
 export interface MillBank { bank: 'water' | 'towels' | 'gate' | 'sela' | 'niece' | 'pella' | 'bus' }
 export type DismissalBeat = 'clock' | 'salt' | 'called' | 'amos' | 'door' | 'dog' | 'chin' | 'name' | 'ow' | 'tooth' | 'double';
 export type StepBeat = 'arrival' | 'pass' | 'hat' | 'watch' | 'book' | 'pocket' | 'rail' | 'hand' | 'wait' | 'blocks' | 'pear' | 'down' | 'landed';
-export type SaltBeat = 'stop' | 'recognition' | 'feet' | 'boots' | 'edge' | 'witness' | 'lower' | 'regret' | 'decoy' | 'order' | 'salute' | 'kite' | 'hook';
+export type SaltBeat = 'stop' | 'recognition' | 'feet' | 'boots' | 'edge' | 'witness' | 'lower' | 'regret' | 'listen' | 'decoy' | 'order' | 'salute' | 'kite' | 'hook';
 export type HillBeat = 'weddings' | 'last-train' | 'sleeve' | 'portrait' | 'bins' | 'ewes' | 'mind-cart' | { freight: Load; sledge: boolean };
 export type CommonBeat = 'cry' | 'boots' | 'register' | 'reply' | 'count' | 'sela' | 'coat' | 'mark' | 'crew' | 'cart' | 'shallow' | 'thimble';
 export type MillYard = 'pot' | 'gap' | 'wash' | 'hook' | 'rope' | 'mother' | 'winch' | 'nest';
 export interface MillArrival { arriving: { adult: Required<Speaker>; child?: Required<Speaker> }[]; pears: boolean }
 export interface YardShot { yard: 'arrive' | 'birdie' | 'track' | 'nico' | 'ask' | 'promise' | 'pip' | MileSignal }
-export interface DrivingShot { driving: 'press' | 'lift' | 'ready' | 'hold' | 'raise' | 'raised' | 'hands' | 'blocks' | 'catch'; blocks?: boolean }
+export interface DrivingShot { driving: 'press' | 'lift' | 'ready' | 'hold' | 'raise' | 'raised' | 'hands' | 'blocks' | 'catch'; blocks?: boolean; atZero?: boolean }
 export type NicoLesson = 'ink' | 'vault' | 'bell' | 'race' | 'map' | 'glass' | 'ticket';
 export type CounterShot = 'file-counter' | 'file-nico' | 'file-teacher';
 export type FileShot = { reliefRule: 'slip' | 'match' | 'whole' };

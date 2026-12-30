@@ -17477,6 +17477,18 @@ for (const [pupil, width, height, line, reply] of [
   expect(await page.evaluate(() => ['practice-mirror', 'practice-rope'].some(id => window.redline.stage.world.getObjectByName(id)))).toBe(false);
 });
 
+function checkBirdieCatch(page: Page) {
+  return expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const wrist = stage.units.get('you')!.actor.root.getObjectByName('handl')!;
+    const palm = stage.units.get('extra-driver')!.actor.grip('main')!;
+    const pos = wrist.getWorldPosition(wrist.position.clone());
+    const p = stage.project(pos.clone());
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement &&
+      pos.distanceTo(palm.getWorldPosition(pos.clone())) < 0.16;
+  })).toBe(true);
+}
+
 for (const [index, width, height] of [[5, 344, 594], [3, 735, 385]] as const) {
   test('Birdie stops the wrong bell before it rings · ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -17498,15 +17510,7 @@ for (const [index, width, height] of [[5, 344, 594], [3, 735, 385]] as const) {
     })).toBe(true);
     await reach(page, '[data-choice=bell-again]');
     await expect(page.locator('.dialogue')).toContainText('catches your wrist');
-    await expect.poll(() => page.evaluate(() => {
-      const { stage } = window.redline;
-      const wrist = stage.units.get('you')!.actor.root.getObjectByName('handl')!;
-      const palm = stage.units.get('extra-driver')!.actor.grip('main')!;
-      const pos = wrist.getWorldPosition(wrist.position.clone());
-      const p = stage.project(pos.clone());
-      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement &&
-        pos.distanceTo(palm.getWorldPosition(pos.clone())) < 0.16;
-    })).toBe(true);
+    await checkBirdieCatch(page);
     await advanceTo(page, '.dialogue:has-text("old man on the track") .next');
     expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'pedal-block').length)).toBe(0);
   });
@@ -17914,7 +17918,7 @@ test('Kavi gets the flock to the train · the farm gate carries the last load', 
 test('one bell at Mile Zero · a missed signal, the photograph and the all clear', async ({ page }) => {
   test.setTimeout(140_000);
   await page.setViewportSize({ width: 374, height: 638 });
-  await openStory(page, 'mile-zero', tale(['maren'], w => {
+  await openStory(page, 'mile-zero', tale(['maren', 'brannoch'], w => {
     w.end('dean'); w.tale.level = 9;
     for (const id of ['pupil-student', 'tail-wire', 'saw-flagman', 'rescued-plates', 'hound-friend', 'delivered-maren']) w.flag(id);
   }), 57);
@@ -17924,12 +17928,16 @@ test('one bell at Mile Zero · a missed signal, the photograph and the all clear
   });
   await expect(page.locator('.dialogue')).toContainText('last car', { timeout: 20_000 });
   expect(await lights()).toEqual([false, true]);
+  await advanceTo(page, '[data-choice=reset]');
+  await expectCastInView(page, ['you', 'extra-driver']);
   await reach(page, '[data-choice=reset]');
   expect(await lights()).toEqual([true, false]);
   await expect(page.locator('.dialogue')).toContainText('Only Mila');
+  await checkBirdieCatch(page);
   await reach(page, '[data-choice=acknowledge]:has-text("earpiece")');
   await advanceTo(page, '.dialogue:has-text("Linn’s photograph") .next');
   await expect.poll(() => schoolCast(page, ['salt'])).toBe(true);
+  expect(await hillGuide(page, 'practice-step')).toBe(false);
   await expect.poll(() => hillGuide(page, 'salts-glove')).toBe(true);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('zero-headlights'))).toBe(true);
   await reach(page, '.dialogue:has-text("Show me your feet") .next');
@@ -17945,6 +17953,9 @@ test('one bell at Mile Zero · a missed signal, the photograph and the all clear
   await expect.poll(() => schoolCast(page, ['driver', 'mila', 'salt'])).toBe(true);
   expect(await page.evaluate(() => window.redline.stage.units.get('extra-salt')!.actor.root.scale.x)).toBe(1);
   await reach(page, '[data-choice=why-track]');
+  await advanceTo(page, '.dialogue:has-text("listening at their drawer") .next');
+  await expectCastInView(page, ['brannoch', 'extra-mila', 'extra-salt']);
+  await expect.poll(() => hillGuide(page, 'salts-glove')).toBe(true);
   await advanceTo(page, '.dialogue:has-text("track clearers") .next');
   await expect.poll(() => hillGuide(page, 'clearer-hook')).toBe(true);
   await expectCastInView(page, ['foe-0', 'foe-1']);

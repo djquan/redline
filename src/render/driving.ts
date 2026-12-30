@@ -52,7 +52,7 @@ function handScar(step: THREE.Object3D, direction: number) {
 }
 
 export function drivingLesson(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: string,
-  { driving: beat, blocks = false }: DrivingShot) {
+  { driving: beat, blocks = false, atZero = false }: DrivingShot) {
   const birdie = cast.get('extra-driver')?.actor;
   const catchHand = beat === 'catch';
   const pupil = (catchHand ? cast.get(hero) : cast.get('extra-pupil') ?? cast.get(hero))?.actor;
@@ -87,6 +87,12 @@ export function drivingLesson(at: THREE.Vector3, cast: ReadonlyMap<string, Perfo
   else if (scars) at.set(28.56, 2.3, 6.4);
   else if (show) at.set(29.05, 1.95, 6.13);
   else at.set(28.68, 2.21, 6.41);
+  // The same footplate and cord travel with the motor car to the viaduct.
+  const offset = atZero ? new THREE.Vector3(-17.5, 0, 0.13) : new THREE.Vector3();
+  if (atZero) {
+    for (const item of [step, pupil.root, birdie.root]) item.position.add(offset);
+    at.add(offset);
+  }
   let time = 0;
   return closeUp(cast, [pupil, birdie], {
     framing: scars ? frame(2.52, 2.19) : show ? frame(3.15, 3.22) : frame(4.88, 4.2), nameSide: 'above',
@@ -98,7 +104,7 @@ export function drivingLesson(at: THREE.Vector3, cast: ReadonlyMap<string, Perfo
       handle.rotation.z = near ? 1.41 : 0.99 - lifting * 0.41;
       handle.localToWorld(target.set(0, 0.69, 0));
       if (scars) target.set(28.57, 2.26, 6.53);
-      if (catchHand) target.set(28.62, 2.17 + 0.24 * motion, 6.57 - 0.16 * motion);
+      if (catchHand) target.set(28.62, 2.17 + 0.24 * motion, 6.57 - 0.16 * motion).add(offset);
       grip(target);
       if (beat === 'press') {
         point(target.addScalar(0.1));

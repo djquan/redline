@@ -83,9 +83,10 @@ export function atZero(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat:
   const salt = cast.get('extra-salt')?.actor, mila = cast.get('extra-mila')?.actor;
   if (!salt || !mila) return;
   const boots = beat === 'boots', paper = beat === 'edge';
-  const birdie = beat === 'witness' || beat === 'regret' ? cast.get('extra-driver')?.actor : undefined;
-  const c = birdie?.takeMark(13.95, 4.92, 1.59, { 'head.quaternion': e(-0.07, 0.21) });
-  const a = salt.takeMark(16.59, 2.69, 0.03, { 'head.quaternion': e(0.22, -0.24) });
+  const witness = beat === 'listen' ? cast.get('brannoch')?.actor
+    : beat === 'witness' || beat === 'regret' ? cast.get('extra-driver')?.actor : undefined;
+  const c = witness?.takeMark(13.95, 4.92, 1.59, { 'head.quaternion': e(-0.07, 0.21) });
+  const a = salt.takeMark(16.59, 2.69, 0.03, { 'head.quaternion': beat === 'listen' ? e(0.21, -0.81) : e(0.22, -0.24) });
   const b = mila.takeMark(16.51, 5.24, 2.52, { 'head.quaternion': e(-0.28, -0.28) });
   const glove = signal(salt, set);
   const gaze = boots && turn(mila, 'head', e(-0.32, -0.24), e(0.41, -0.26));
@@ -102,13 +103,13 @@ export function atZero(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, beat:
     set.add(edge);
   }
   const { smoothstep } = THREE.MathUtils;
-  at.set(birdie ? 15.73 : 16.41, 1.2, 3.94);
+  at.set(witness ? 15.73 : 16.41, 1.2, 3.94);
   let t = 0;
-  return closeUp(cast, birdie ? [birdie, salt, mila] : [salt, mila], {
-    framing: birdie ? frame(6.22, 4.78) : frame(4.84, 4.55), nameSide: 'above',
+  return closeUp(cast, witness ? [witness, salt, mila] : [salt, mila], {
+    framing: witness ? frame(6.22, 4.78) : frame(4.84, 4.55), nameSide: 'above',
     tick(dt, still) {
       t = still ? 1.21 : Math.min(3, t + dt);
-      const drop = beat === 'lower' ? smoothstep(t, 0.21, 1.1) : Number(beat === 'regret');
+      const drop = beat === 'lower' ? smoothstep(t, 0.21, 1.1) : Number(beat === 'regret' || beat === 'listen');
       glove.pose(drop);
       if (legs && gaze && lean) {
         const bend = smoothstep(t, 0, 0.66);

@@ -54,16 +54,17 @@ async function brake(d: Director, w: World) {
   await d.say(null, 'One bell. The cups slide to the front of the cab.');
   await d.look({ x: 6.2, y: 2.8 }, 0.76);
   const reply = promise(w);
-  const stop = await d.choose(GIRL, 'There’s nothing on the track. The light was green a second ago.', [
+  const atBrake = (driving: 'hold' | 'catch') => ({ ...GIRL, acting: { driving, blocks: w.has('delivered-brannoch'), atZero: true } });
+  const stop = await d.choose(atBrake('hold'), 'One bell from Mila. Brake’s on. Let her know we heard.', [
     { id: 'acknowledge', text: reply.text, why: 'Stop and answer Mila' },
     { id: 'look-first', text: 'Lean out for a better look before you answer.' },
     { id: 'reset', text: 'Reach for the bell to signal all clear.' },
   ]);
   if (stop.id === 'acknowledge') {
     w.flag('answered-first');
-    await d.say(GIRL, w.has('right-of-stop') ? 'You remembered.' : 'Brake’s holding. Go on.');
+    await d.say(atBrake('hold'), w.has('right-of-stop') ? 'You remembered.' : 'Brake’s holding. Go on.');
   } else {
-    await d.say(GIRL, stop.id === 'reset' ? 'Take your hand off that. Only Mila can give us two.' : 'You can look as long as you want once she knows we’ve stopped.');
+    await d.say(atBrake(stop.id === 'reset' ? 'catch' : 'hold'), stop.id === 'reset' ? 'Hands off. Only Mila can ring twice to start us up again.' : 'You can look as long as you want once she knows we’ve stopped.');
     await d.choose(null, 'Half a mile of train is waiting.', [{ id: 'acknowledge', text: reply.text }]);
   }
   await d.look({ x: 5, y: -3.2 }, 0.72, { acting: { mileSignal: reply.signal } });
@@ -74,7 +75,7 @@ async function brake(d: Director, w: World) {
   await d.say(null, 'The headlamps find an old man between the rails. His hand is up. The front of the car is a yard from his coat.');
   if (w.has('saw-flagman')) {
     await d.look({ x: 9, y: 1 }, 0.66, { acting: { salt: 'recognition' } });
-    await d.say(null, 'Linn’s photograph. Same coat. Same hand. Even the two fingers missing from the glove.');
+    await d.say(null, 'Linn’s photograph. Same coat. Same hand. Even the two empty fingers folded across his palm.');
   }
   await d.say(onTrack(SALT, 'recognition'), 'Have I missed it?');
   await d.say(GIRL, 'Nearly.');
@@ -117,7 +118,7 @@ async function duplicate(d: Director, w: World) {
   await d.look({ x: 8.6, y: 2.7 }, 0.93, { acting: { salt: 'lower' } });
   await d.say(null, 'He puts his hand down.');
   await d.say(onTrack(SALT, 'regret'), 'Four minutes. That’s how long I lasted in my drawer before I started shouting. When the clerk let me out, I ran straight here.');
-  if (w.along('brannoch')) await d.say(as('brannoch'), 'Four minutes. And you left them in there all those years.');
+  if (w.along('brannoch')) await d.say(onTrack(as('brannoch'), 'listen'), 'You had a clerk to hear you. Who was listening at their drawer all those years?');
   w.flag('salt-signed');
 }
 
