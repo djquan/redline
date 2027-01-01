@@ -1,6 +1,6 @@
 import { type Build, classFeatSlots, generalFeatSlots, goldSpent, grantedSkills, keyOptions, problems, skillPicks, spellPicks, weaponRank, armorRank, classFeatBlocked, generalFeatBlocked, toCreature } from './character';
 import { ABILITIES, type Ability, SKILL_IDS, type Skill } from './core';
-import type { Attack } from './creature';
+import { type Attack, rangedWeapon } from './creature';
 import { ARMORS, STARTING_GOLD, WEAPONS } from './data/gear';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, DEITIES, GENERAL_FEATS } from './data/options';
 import { spellsFor } from './data/spells';
@@ -137,7 +137,7 @@ export function idleFeats(b: Build): { id: string; needs: string }[] {
   const bow = sets.some((xs) => xs.some((a) => a.range && !a.reload && a.hand === 'main' && !a.traits.some((t) => t.startsWith('thrown')))), pair = sets.some((xs) => blades(xs) > 1), blade = sets.some((xs) => blades(xs) > 0);
   const snag = sets.some((xs, i) => (i ? c.altFreeHand : c.freeHand) && xs.some(a => a.melee && a.hand === 'main'));
   const has: Record<string, [boolean, string]> = {
-    'point-blank-stance': [sets.some(xs => xs.some(a => a.range && a.hand !== 'body')), 'a ranged weapon'],
+    'point-blank-stance': [sets.some(xs => xs.some(rangedWeapon)), 'a ranged weapon'],
     'hunted-shot': [bow, 'a bow'], 'twin-takedown': [pair, 'a melee weapon in each hand'], 'double-slice': [pair, 'a melee weapon in each hand'], 'twin-feint': [pair, 'a melee weapon in each hand'],
     'reactive-shield': [!!(c.shield ?? c.altShield), 'a shield'], 'sudden-charge': [blade, 'a melee weapon'], 'vicious-swing': [blade, 'a melee weapon'], 'exacting-strike': [blade, 'a melee weapon'], 'snagging-strike': [snag, 'a one-handed weapon and a free hand'],
   };

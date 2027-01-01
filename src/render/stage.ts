@@ -172,6 +172,7 @@ import { longbow } from './gear';
 import { Actor, wardrobeOf } from './actor';
 import { loadModel, release } from './assets';
 import { Effects, cellCenter } from './fx';
+import type { LightOrb } from '../rules/light';
 import type { Signal } from '../rules/signals';
 import { capstan, lantern, recordMarker, relayMarkers, winchFloor } from './signals';
 import { UNIT, buildGround } from './ground';
@@ -347,6 +348,7 @@ export class Stage {
   private records?: (dt: number, t: number, instant: boolean) => void;
   readonly recorded = recordedFloor();
   readonly photographs = photoFloor();
+  private readonly orbs = new Map<LightOrb, THREE.Group>();
   private readonly signals = new THREE.Group();
   private cables?: ReturnType<typeof liveCables>;
   private readonly track = expressWarning();
@@ -636,6 +638,44 @@ export class Stage {
     this.grid = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.07, depthWrite: false }));
     this.grid.visible = false; this.set.add(this.grid);
   }
+  showLights(lights: readonly LightOrb[]) {
+    for (const [orb, group] of this.orbs) if (!lights.includes(orb)) {
+      group.removeFromParent();
+      release(group);
+      this.orbs.delete(orb);
+    }
+    for (const orb of lights) {
+      const actor = orb.carrier && this.units.get(orb.carrier.id)?.actor;
+      const parent = actor?.root ?? this.world;
+      let group = this.orbs.get(orb);
+      if (!group) {
+        group = lightOrb();
+        this.orbs.set(orb, group);
+      }
+      if (group.parent !== parent) parent.add(group);
+      if (actor) group.position.copy(LIGHT_OFFSET);
+      else group.position.copy(cellCenter(orb.carrier?.pos ?? orb.at));
+    }
+  }
+
+  async moveLight(owner: string, slot: number, to?: Pt, carrier?: string) {
+    if (this.reduced) return;
+    for (const [orb, group] of this.orbs) if (orb.owner === owner && orb.slot === slot) {
+      if (!to) return this.transition(true, 0.18, t => group.scale.setScalar(1 - t));
+      this.world.attach(group);
+      const start = group.position.clone(), end = cellCenter(to);
+      if (carrier) end.add(LIGHT_OFFSET);
+      return this.transition(true, 0.25 + start.distanceTo(end) * 0.012, t => group.position.lerpVectors(start, end, t));
+    }
+  }
+
+  pointsAtLight(orb: LightOrb, at: Aimed) {
+    const core = this.orbs.get(orb)?.getObjectByName('light-core');
+    if (!core) return false;
+    const p = this.project(core.getWorldPosition(new THREE.Vector3()));
+    return Math.hypot(p.x - at.x, p.y - at.y) <= (at.touch ? 14 : 10);
+  }
+
   /** The grid and health bars belong to fights. */
   tactical(on: boolean) {
     const blind = this.set.getObjectByName('telephone-blind');
@@ -643,6 +683,7 @@ export class Stage {
     if (this.grid) this.grid.visible = on;
     if (!on) {
       this.clearCombatText();
+      this.showLights([]);
       this.photographs.show([]);
       this.track.visible = false;
       for (const unit of this.units.values()) {
@@ -2429,14 +2470,19 @@ export class Stage {
     if (degree >= 2 && move !== 'trip') defender.once('Hit_A');
   }
 
-  async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot' | 'draw' | 'bolt' | 'bite' | 'sting' | 'surge') => void) {
+  async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot' | 'draw' | 'bolt' | 'bite' | 'sting' | 'surge') => void, second?: { target: string; degree: Degree }) {
     const actor = this.units.get(id)?.actor;
     if (!actor) return;
     const from = this.middle(id), to = this.middle(target);
+    if (second) {
+      to.lerp(this.middle(second.target), 0.5);
+      this.units.get(second.target)?.actor.face(from.x, from.z);
+    }
     actor.face(to.x, to.z);
     this.units.get(target)?.actor.face(from.x, from.z);
     const shot = attack.range ? await readyShot(actor, attack, from.distanceTo(to)) : undefined;
-    const { hit, trail, biting } = actor.swing(attack, to, degree, this.reduced, shot?.draw);
+    const { hit, trail, biting } = actor.swing(attack, to, second && second.degree > degree ? second.degree : degree, this.reduced, shot?.draw);
+    if (second && !this.reduced) this.units.get(second.target)?.actor.brace(hit, second.degree < 2);
     if (!this.reduced) this.units.get(target)?.actor.brace(hit + (shot?.life ?? 0), degree < 2);
     if (!attack.range) {
       const body = actor.look.body;
@@ -3238,6 +3284,25 @@ export class Stage {
 
 /** Milliseconds between frames while the player is thinking. Phones get hot otherwise. */
 const IDLE_FRAME = 1000 / 31;
+
+const LIGHT_OFFSET = new THREE.Vector3(-0.83, 0, 0.35);
+
+function lightOrb() {
+  const root = new THREE.Group();
+  root.name = 'light-orb';
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshBasicMaterial({ color: '#fffbd7', toneMapped: false }));
+  core.name = 'light-core';
+  const glow = { map: haloTexture().clone(), color: '#ffcc57', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial(glow));
+  halo.scale.setScalar(1.65);
+  core.position.y = halo.position.y = 1.38;
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ ...glow, opacity: 0.45 }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.39, 32), new THREE.MeshBasicMaterial({ color: '#ffe598' }));
+  pool.rotation.x = ring.rotation.x = -Math.PI / 2;
+  pool.position.y = ring.position.y = 0.055;
+  root.add(core, halo, pool, ring);
+  return root;
+}
 
 
 let halo: THREE.Texture | undefined;

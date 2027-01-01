@@ -1,6 +1,7 @@
 import type { Action } from './actions';
 import { type Creature, alive, canAct, condition } from './creature';
 import type { Encounter } from './encounter';
+import { fireRisk } from './fire-ray';
 
 export function speakName(e: Encounter, c: Creature, other: Creature): Action {
   return {
@@ -37,10 +38,13 @@ export function changePlaces(e: Encounter, c: Creature): Action {
 }
 
 function tradePreview(e: Encounter, c: Creature, x: Creature) {
+  const mine = fireRisk(e, c, x.pos), theirs = fireRisk(e, x, c.pos);
   return [
     'Trade squares',
     e.burning(c, x.pos) && !e.burning(c) && 'You enter fire',
     e.burning(x, c.pos) && !e.burning(x) && 'They enter fire',
+    mine && `You risk ${mine} fire at turn end`,
+    theirs && `They risk ${theirs} fire at turn end`,
     e.inLane(c, x.pos) && 'You face the train',
     e.inLane(x, c.pos) && 'They face the train',
   ].filter(Boolean).join(' · ');

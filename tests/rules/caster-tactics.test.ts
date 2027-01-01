@@ -28,3 +28,15 @@ test('a caster spends one prepared barrage for a full volley and saves actions o
   target.hp = 5;
   expect(volley()).toBe('cast:force-barrage:0');
 });
+
+test('a single action can finish two distant foes and concentrate enough shards to beat resistance', () => {
+  const c = toCreature({ ...wizard, id: 'you', level: 9 });
+  const a = foe('wight'), b = foe('wight', 1), immune = foe('wight', 2);
+  const e = arena([[c, 1, 5], [a, 17, 5], [b, 17, 7], [immune, 17, 8]]);
+  c.turn.actions = 1;
+  a.hp = b.hp = 3;
+  a.resist = { force: 4 };
+  immune.hp = 1;
+  immune.immune = [...immune.immune, 'force'];
+  expect(decide(e, c)).toEqual({ action: 'cast:force-barrage:0', target: { creatures: [a.id, a.id, b.id] } });
+});

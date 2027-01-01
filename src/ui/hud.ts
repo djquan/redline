@@ -1,16 +1,28 @@
 import { expectedDamage, impactOf } from './impact';
-import { SAVE_NAMES } from '../rules/core';
+import { flatChance, SAVE_NAMES } from '../rules/core';
+import { forceDamage, shardLabel } from '../rules/barrage';
+import { runeOn, runicDice, weaponName } from '../rules/weapon-spells';
+import { fireRisk } from '../rules/fire-ray';
+import { persistentDC, persistentRisk, recoveryNames, turnEndRisk } from '../rules/persistent';
+import { sleeping, sleepStatus } from '../rules/sleep';
+import { concealedDC, exposedTo, hideChecks, type seekScan } from '../rules/stealth';
 import { gustForecast } from '../rules/masterworks';
 import { usesTimeCard } from '../rules/time-cards';
 import { trackMoves, type GuidedMove, type LampRescue } from '../rules/rescue';
 import { guardName } from '../game/lessons';
 import type { Pt } from '../rules/grid';
-import { nearCover, type Action, type Preview } from '../rules/actions';
-import { CONDITIONS, type Condition, type Creature, alive, deathAt, has, isHero } from '../rules/creature';
-import type { Encounter, Tone } from '../rules/encounter';
+import { actionsFor, odds, strikeDistance, type Action, type Preview } from '../rules/actions';
+import { inPointBlank, pointBlankText, swapEndsStance } from '../rules/point-blank';
+import { nearCover, takingCover } from '../rules/cover';
+import { CONDITIONS, GRAB_DC, GRAB_FAILURE, type Condition, type Creature, alive, condition, deathAt, fortune, has, isHero, shieldBroken } from '../rules/creature';
+import type { Answer, Encounter, Reaction, Tone } from '../rules/encounter';
 import { FOE_TRAITS, ON_HIT } from '../rules/data/monsters';
-import { castingsLeft } from '../rules/spellcasting';
+import { castingsLeft, channelRoll, spellDcText, spellSight } from '../rules/spellcasting';
 import { SPELLS } from '../rules/data/spells';
+import { rollsAttack, sureActive, sureShot } from '../rules/sure-strike';
+import { shapes } from '../rules/spellshape';
+import { auraOf, auraSource, auraTargets, roundsLeft } from '../rules/auras';
+import { isChannel } from '../rules/channel';
 import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
 import { momentum, runUp } from '../rules/courier';
@@ -41,10 +53,31 @@ function rewindNotice(e: Encounter, c: Creature) {
   return h('span', { class: 'clock-due' }, `Rewind ${due ? '+' + due : 'up to ' + e.winding.limit(c)} HP at round end`);
 }
 
+function aimChances(e: Encounter | undefined, c: Creature, actions: Action[]) {
+  const labels = new Map<Action, string>();
+  // A +2 alone buys at most ten percentage points. Flag bigger gains through cover or poor visibility.
+  let suggested: Action | undefined, bestGain = 10;
+  for (const shot of actions) {
+    const { aim, attack } = shot;
+    if (!shot.huntersAim || !attack || shot.blocked || aim.kind !== 'creature') continue;
+    const prey = e?.enemies(c).find(x => !aim.why(x));
+    const plain = actions.find(a => a.id === 'strike:' + attack.id);
+    if (!prey || !plain?.preview || !shot.preview) continue;
+    const before = 1 - plain.preview(prey).odds[2], after = 1 - shot.preview(prey).odds[2];
+    labels.set(shot, percent(before) + ' → ' + percent(after));
+    const gain = Math.round((after - before) * 100);
+    if (gain > bestGain) { suggested = shot; bestGain = gain; }
+  }
+  return { labels, suggested };
+}
+
 function actionArt(a: Action, c: Creature) {
+  if (a.aura) return spellArt(SPELLS[a.aura]!);
   if (a.spell) return spellArt(SPELLS[a.spell]!);
+  if (a.aim.kind === 'light') return spellArt(SPELLS.light!);
   if (a.id === 'signature') return moveArt(c.teacher ?? c.id);
   if (a.id.startsWith('item:')) return gearArt(a.id.slice(5));
+  if (a.huntersAim && a.bomb) return gearArt(a.id.slice('hunters-aim:'.length));
   if (a.id !== 'swap' || !c.altAttacks) return null;
   const ids = c.altAttacks.filter(x => x.hand !== 'body' && !x.id.endsWith(':thrown')).map(x => x.id.split(':')[1]!);
   if (c.altShield) ids.push(c.altShield.id);
@@ -54,7 +87,12 @@ function actionArt(a: Action, c: Creature) {
 
 const budget = (cost: number, now: number) => cost < 0 ? `+1 action · ${now + 1} left` : `${cost} action${cost === 1 ? '' : 's'} · ${now - cost} left`;
 interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[]; movement?: boolean; area?: boolean }
-interface TurnControls { guided: boolean; lamps: LampRescue[]; previewMove: (route: GuidedMove) => void; hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
+interface TurnControls {
+  picks: Creature[];
+  guided: boolean; lamps: LampRescue[]; previewMove: (route: GuidedMove) => void; restoreArea: (() => void) | null;
+  hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null;
+  confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null;
+}
 /** Kept clear under the action on small screens, because a preview will land there after the first tap. */
 const NOTE_ROOM = 84;
 function teamwork(e: Encounter, c: Creature) {
@@ -77,6 +115,7 @@ function teamwork(e: Encounter, c: Creature) {
 function safeSwap(e: Encounter, c: Creature) {
   const partner = c.cookWith && e.allies(c).find(x => x.id === c.cookWith);
   if (!partner) return false;
+  if (fireRisk(e, c, partner.pos) || fireRisk(e, partner, c.pos)) return false;
   return [c, partner].every(x => !e.burning(x) && !e.inLane(x) && !e.playback.danger(x) && !e.grid.at(x.pos)?.hazard);
 }
 
@@ -101,26 +140,98 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-export function conditionsOf(c: Creature): { label: string; about: string; good: boolean }[] {
-  const out: { label: string; about: string; good: boolean }[] = [];
+interface Status { label: string; short?: string; about: string; good: boolean }
+
+export function conditionsOf(c: Creature, encounter?: Encounter): Status[] {
+  const out: Status[] = [];
   if (c.dead) return out;
+  const fire = encounter && alive(c) && fireRisk(encounter, c);
+  if (fire) out.push({ label: 'Fire Ray', short: 'Fire', about: `End a turn here and take ${fire} fire. Moving through the spell’s flames is safe.`, good: false });
+  if (encounter?.rules.assistedRecovery && alive(c) && encounter.burning(c)) {
+    const [low, high] = encounter.burnRange(c);
+    if (high) out.push({ label: 'Burning oil', short: 'Oil', about: `Move off the oil to avoid ${low}–${high} fire at turn end. Smother Flames only ends persistent fire.`, good: false });
+  }
   if (c.dying) out.push({ label: `dying ${c.dying}`, about: `At dying ${deathAt(c)}, this hero dies.`, good: false });
   if (c.wounded) out.push({ label: `wounded ${c.wounded}`, about: CONDITIONS.wounded, good: false });
   const seen = new Set<string>();
   for (const e of c.effects) {
+    if (e.id === 'asleep' && (e.note === 'light' || e.note === 'deep')) {
+      if (!seen.has(e.id)) out.push(sleepStatus(c));
+      seen.add(e.id);
+      continue;
+    }
     if (e.id === 'down') { out.push({ label: 'unconscious', about: CONDITIONS.unconscious, good: false }); continue; }
-    const id = e.condition?.id, label = id ? `${id}${['frightened', 'sickened', 'clumsy', 'enfeebled', 'stunned', 'slowed'].includes(id) ? ` ${e.condition!.value}` : ''}` : e.name;
+    if (e.weapon && e.about) {
+      const held = c.attacks.includes(e.weapon);
+      const name = held ? weaponName(c, e.weapon) : e.weapon.name + ' (stowed)';
+      const turns = e.rune && e.expires?.turns;
+      const duration = turns ? ` ${turns} round${turns === 1 ? '' : 's'} left.` : '';
+      out.push({ label: e.name + ' · ' + name, short: e.rune ? 'Rune' : 'Surge', about: e.about + duration, good: true });
+      continue;
+    }
+    if (encounter?.rules.sureStrike && e.id === 'sure-strike' && e.expires) {
+      out.push({ label: 'Sure Strike', short: 'Sure', about: 'Roll twice on the next Strike or spell attack. Ends this turn.', good: true });
+      continue;
+    }
+    if (e.aura && e.expires) {
+      const benefit = e.id === 'bless' ? 'You and nearby allies gain +1 status to attacks.' : 'Enemies take −1 status to attacks on a failed Will save.';
+      out.push({ label: e.name + ' · ' + e.aura.radius + ' ft', short: e.name, good: true,
+        about: `${benefit} ${roundsLeft(e.expires.turns)}. Sustain adds 10 feet.` });
+      continue;
+    }
+    if (e.id === 'point-blank') { out.push({ label: e.name, short: 'Stance', about: pointBlankText(c.attacks), good: true }); continue; }
+    if (e.id === 'cover' && e.about) { out.push({ label: e.name, short: 'Cover', about: e.about, good: true }); continue; }
+    if (e.id === 'guidance' && e.about) { out.push({ label: e.name, short: 'Guide', about: e.about, good: true }); continue; }
+    if (e.id === 'monster-hunter' && e.about) { out.push({ label: e.name, short: 'Hunt', about: e.about, good: true }); continue; }
+    const id = e.condition?.id;
+    if (id === 'stunned' && e.expires) {
+      out.push({ label: 'stunned for one round', about: 'Misses the whole turn, including extra actions.', good: false });
+      continue;
+    }
+    const label = id && ['frightened', 'sickened', 'clumsy', 'enfeebled', 'stunned', 'slowed'].includes(id)
+      ? `${id} ${condition(c, id)}` : id ?? e.name;
     if (seen.has(label)) continue;
     seen.add(label);
-    out.push({ label, about: id ? CONDITIONS[id as Condition] : (e.about ?? SPELLS[e.id]?.desc ?? (e.mods ?? []).map((m) => `${signed(m.value)} ${[m.stat].flat().join(', ')}`).join('; ')), good: !!e.good });
+    out.push({ label, ...(e.id === 'anthem' && { short: 'Song' }), about: id && !e.observers ? CONDITIONS[id as Condition] : (e.about ?? SPELLS[e.id]?.desc ?? (e.mods ?? []).map((m) => `${signed(m.value)} ${[m.stat].flat().join(', ')}`).join('; ')), good: !!e.good });
   }
-  for (const [type, dice] of Object.entries(c.persistent)) out.push({ label: `${dice} ${type}`, about: 'Persistent damage at the end of each turn. A DC 15 flat check ends it.', good: false });
+  if (encounter?.rules.auras && alive(c)) {
+    for (const id of ['bless', 'bane'] as const) {
+      const source = auraSource(encounter, c, id);
+      if (!source || (id === 'bless' && auraOf(c, id))) continue;
+      const aura = auraOf(source, id)!;
+      const mod = id === 'bless' ? '+1' : '−1';
+      out.push({ label: aura.name + ' ' + mod, short: aura.name, good: id === 'bless',
+        about: `${mod} status to attacks within ${aura.aura!.radius} feet of ${source.name}. ${roundsLeft(aura.expires!.turns)}.` });
+    }
+  }
+  for (const [type, dice] of Object.entries(c.persistent)) {
+    const help = encounter?.rules.assistedRecovery && c.side === 'party' && (type === 'fire' || type === 'acid')
+      ? c.assisted?.[type] === encounter.round ? ' Extra check used this round.' : ` Gear → ${recoveryNames[type]} gives an extra check.` : '';
+    out.push({ label: `${dice} ${type}`, about: `Persistent damage at turn end. A DC ${persistentDC(c, type)} flat check ends it.` + help, good: false });
+  }
   if (c.shield) {
     const { ac, hp, maxHp, raised } = c.shield;
-    if (hp * 2 <= maxHp) out.push({ label: hp ? 'broken shield' : 'shattered shield', about: `${hp}/${maxHp} HP. Cannot raise or block.`, good: false });
+    if (shieldBroken(c.shield)) out.push({ label: hp ? 'broken shield' : 'shattered shield', about: `${hp}/${maxHp} HP. Cannot raise or block.`, good: false });
     else if (raised) out.push({ label: 'shield up', about: `+${ac} AC · ${hp}/${maxHp} HP`, good: true });
   }
   return out.sort((a, b) => +a.good - +b.good);
+}
+
+function defenses(e: Encounter, c: Creature) {
+  const ac = e.ac(c);
+  const stats = [
+    { label: 'AC', base: c.ac, total: ac.total, used: ac.used, format: String },
+    ...(['fort', 'ref', 'will'] as const).map(save => {
+      const base = c.saves[save], mods = e.saveMods(c, save, []);
+      return { label: SAVE_NAMES[save], base, total: base + mods.total, used: mods.used, format: signed };
+    }),
+  ];
+  const changed = stats.some(s => s.total !== s.base);
+  return h('dl', { class: 'vitals', 'aria-label': 'Defenses before situational modifiers' },
+    stats.map(({ label, base, total, used, format }) => h('div', {
+      class: total < base ? 'bad' : total > base ? 'good' : '',
+      title: used.map(m => `${signed(m.value)} ${m.label}`).join(', '),
+    }, h('dt', {}, label), h('dd', {}, h('b', {}, format(total)), changed && h('small', {}, 'base ' + format(base))))));
 }
 
 const list = (x: Partial<Record<string, number>>) => Object.entries(x).map(([k, v]) => `${k} ${v}`).join(', ');
@@ -309,15 +420,16 @@ export class Hud {
     const stops = e.order.length ? e.order : e.creatures;
     this.line.replaceChildren(...stops.filter(c => !c.dead || isHero(c)).map(c => {
       const role = c.guest ? (c.id === leader ? 'Ally · Keep alive' : 'Ally · Acts independently') : null;
+      const detail = [role, e.rules.sleep && sleeping(c) && sleepStatus(c).label].filter(Boolean).join(' · ');
       const classes = [c.side, c.guest && 'ally', c === driver && 'driver', c === e.active && 'here',
         c.id === leader && 'leader', !alive(c) && 'down'].filter(Boolean).join(' ');
-      return h('li', { class: classes, title: role ? c.name + ' · ' + role : c.name },
-        h('button', { 'aria-label': c.name, 'aria-description': role, 'aria-current': c === e.active ? 'step' : null,
+      return h('li', { class: classes, title: detail ? c.name + ' · ' + detail : c.name },
+        h('button', { 'aria-label': c.name, 'aria-description': detail || null, 'aria-current': c === e.active ? 'step' : null,
           onclick: (ev: MouseEvent) => this.look(c, ev) },
           h('span', { class: 'stop' }, this.faceOf('line', c)), role && h('span', { class: 'ally-tag' }, 'Ally'), h('b', {}, c.name)));
     }));
     this.party.replaceChildren(...e.creatures.filter(isHero).map((c) => {
-      const tags = conditionsOf(c), recorded = alive(c) && e.playback.danger(c), danger = recorded || (alive(c) && e.inLane(c)), player = this.controller?.(c.id);
+      const tags = conditionsOf(c, e), recorded = alive(c) && e.playback.danger(c), danger = recorded || (alive(c) && e.inLane(c)), player = this.controller?.(c.id);
       const hp = c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`;
       return h('button', {
         'aria-label': [c.name, hp, player && labelFor(player), ...tags.map(t => t.label), recorded ? 'Playback strikes at round end' : danger && 'In the train’s path'].filter(Boolean).join(', '),
@@ -326,7 +438,7 @@ export class Hud {
       }, this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name),
         player && h('span', { class: 'controller' + (player.mine ? ' mine' : ''), title: labelFor(player) }, labelFor(player)),
         h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, hp),
-        h('span', { class: 'tags' }, tags.map(x => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))));
+        h('span', { class: 'tags' }, tags.map(x => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, this.touch && x.short ? x.short : x.label)))));
     }));
   }
 
@@ -393,31 +505,46 @@ export class Hud {
     if (this.onPick(c, { x: ev.clientX, y: ev.clientY, touch: this.touch && ev.detail > 0 })) return;
     this.onLook(c.id);
     if (!this.card.hidden && this.card.dataset.id === c.id) { this.card.hidden = true; return; }
-    const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
-    const abilities = !isHero(c) ? [...c.feats].flatMap((f) => (FOE_TRAITS[f] ? [FOE_TRAITS[f]] : [])) : [];
+    const e = this.e!;
+    const abilities = !isHero(c) ? [...c.feats].flatMap(f => {
+      const trait = FOE_TRAITS[f];
+      if (!trait) return [];
+      const save = f === 'stench' && e.rules.sickness ? ` Fortitude DC ${e.dc(c, f).total}.`
+        : f === 'filth-wave' ? ` Reflex DC ${e.dc(c, f).total}.` : '';
+      return [h('p', {}, h('b', {}, trait[0]), ' ' + trait[1] + save)];
+    }) : [];
+    const dc = c.caster && spellDcText(e.dc(c, 'spell'));
     const traits = traitsOf(c);
     const immune = new Set(c.immune);
     if (c.traits.includes('mindless')) immune.add('mental');
     if (immune.size) traits.push('Immune to ' + [...immune].map(t => t === 'paralyzed' ? 'paralysis' : t.replaceAll('-', ' ')).join(', '));
     const player = this.controller?.(c.id);
+    const showBothHands = c.effects.some(f => f.weapon && c.attacks.includes(f.weapon));
     const lamp = this.lampFor?.(c);
     if (lamp) this.tip(null);
     this.card.dataset.id = c.id;
     this.card.replaceChildren(
-      h('header', {}, this.faceOf('card', c), h('div', {}, h('h2', {}, c.name), h('p', {}, c.about ?? `Level ${c.level}`), healthBar(this.e!, c)), h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Close' }, '✕')),
-      rewindNotice(this.e!, c),
-      triage(this.e!, c, lamp) ?? '',
+      h('header', {}, this.faceOf('card', c), h('div', {}, h('h2', {}, c.name), h('p', {}, c.about ?? `Level ${c.level}`), healthBar(e, c)), h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Close' }, '✕')),
+      rewindNotice(e, c),
+      triage(e, c, lamp) ?? '',
       player ? h('p', { class: 'pilot' }, player.mine ? 'You play this hero.' : `${player.by} plays this hero.`, player.away && ` Covering for ${player.away} until they return.`) : '',
-      c.guest ? h('p', { class: 'pilot' }, this.e!.goal.kind === 'hold' && this.e!.goal.guard === c.id
+      c.guest ? h('p', { class: 'pilot' }, e.goal.kind === 'hold' && e.goal.guard === c.id
         ? 'Keep this ally alive to win.' : 'Fights on your side and takes their own turn.') : '',
-      h('dl', { class: 'vitals' }, row('AC', c.ac), row('Fortitude', signed(c.saves.fort)), row('Reflex', signed(c.saves.ref)), row('Will', signed(c.saves.will))),
-      ...teamwork(this.e!, c),
-      c.side === 'foe' && traits.length ? h('p', { class: 'traits' }, traits.join('. ')) : '',
-      ...c.attacks.filter(a => !pairedCopy(a, c.attacks)).map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
-      c.caster && !isHero(c) ? h('p', {}, h('b', {}, 'Spells'), ` ${[...(c.caster.classSpells ?? []), ...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
-      ...abilities.map(([name, text]) => h('p', {}, h('b', {}, name), ` ${text}`)),
+      defenses(e, c),
+      ...teamwork(e, c),
+      traits.length ? h('p', { class: 'traits' }, traits.join('. ')) : '',
+      ...c.attacks.filter(a => showBothHands || !pairedCopy(a, c.attacks)).map(a => {
+        const rune = runeOn(c, a)?.rune ?? 0;
+        const grip = a.requiresHold ? ', only against someone it holds' : '';
+        const hit = a.onHit ? ', ' + ON_HIT[a.onHit] : '';
+        const venom = a.onHit === 'imp-venom' ? ` (Fortitude DC ${e.dc(c, a.onHit).total})` : '';
+        return h('p', {}, h('b', {}, showBothHands ? weaponName(c, a) : a.name), ` ${signed(a.bonus + rune)}, ${runicDice(a, rune)} ${a.type}${strikeDistance(e, a)}${grip}${hit}${venom}`);
+      }),
+      !c.caster ? '' : isHero(c) ? h('p', {}, h('b', {}, 'Spell ' + dc))
+        : h('p', {}, h('b', {}, 'Spells'), ` ${[...(c.caster.classSpells ?? []), ...c.caster.cantrips, ...c.caster.spells].map(s => SPELLS[s]!.name).join(', ')}, ${dc}`),
+      ...abilities,
       ...(c.finds ?? []).map((f) => h('p', {}, h('b', {}, f.name), ` ${f.text}`)),
-      ...conditionsOf(c).map((x) => h('p', { class: x.good ? 'good' : 'bad' }, h('b', {}, x.label), ` ${x.about}`)));
+      ...conditionsOf(c, e).map((x) => h('p', { class: x.good ? 'good' : 'bad' }, h('b', {}, x.label), ` ${x.about}`)));
     this.card.hidden = false;
     this.card.scrollTop = 0;
     lamp?.scrollIntoView({ block: 'nearest' });
@@ -484,17 +611,84 @@ export class Hud {
 
   coverOnArrival(c: Creature, at: Pt, left: number) {
     const e = this.e;
-    if (!e?.greaterCover) return;
+    if (!e?.rules.greaterCover) return;
     const names = this.coverNames(e, c, at);
-    if (names) return '+2 cover vs ' + names + (left > 0 && nearCover(e, at) ? ' · Gear → Take Cover for +4' : '');
+    if (names) return '+2 cover vs ' + names + (left > 0 && (e.rules.coverDuration || nearCover(e, at)) ? ' · Gear → Take Cover for +4' : '');
   }
 
-  coverLines(a: Action, c: Creature) {
+  seekLines(c: Creature, checks: ReturnType<typeof seekScan>['checks']) {
+    if (!checks.length) return ['No hidden foes here. Aim at a gold square.'];
+    const luck = fortune(c);
+    const lines: string[] = [];
+    if (luck) lines.push('Perception · roll twice, keep the ' + (luck > 0 ? 'better' : 'worse'));
+    else if (!this.touch || checks.length > 1) lines.push(this.touch ? 'One Perception roll' : 'One Perception roll · only you spot them');
+    const groups = new Map<string, string[]>();
+    for (const x of checks) {
+      const [crit, hit] = odds(x.bonus, x.dc, luck);
+      const mods = x.notes ? ' (' + x.notes + ')' : '';
+      const dc = x.dc + (x.dcNotes ? ' (' + x.dcNotes + ')' : '');
+      const concealment = x.concealed ? ' · Still concealed · DC ' + concealedDC(c) : '';
+      const result = `${percent(crit + hit)} to spot · ${signed(x.bonus)}${mods} vs DC ${dc}${concealment}`;
+      const names = groups.get(result) ?? [];
+      names.push(x.target.name);
+      groups.set(result, names);
+    }
+    for (const [result, names] of groups) lines.push(names.join(', ') + ' · ' + result);
+    return lines;
+  }
+
+  actionLines(a: Action, c: Creature) {
     const e = this.e;
-    if (!e?.greaterCover || a.id !== 'take-cover' || a.blocked) return [a.desc];
+    if (e?.rules.sureStrike && a.spell === 'sure-strike' && !a.blocked) {
+      const shot = sureShot(e, c, actionsFor(e, c));
+      const lines = [fortune(c, true) ? 'Roll twice on your next attack this turn.' : 'Cancel misfortune on your next attack this turn.',
+        'Ignore sight checks and circumstance penalties.'];
+      if (shot) lines.push(shot.action.name + ' vs ' + shot.foe.name, percent(shot.before) + ' → ' + percent(shot.after) + ' to hit');
+      else if (c.effects.some(f => f.id === 'sure-strike')) lines.push('Sixpence’s Band already rolls twice');
+      else if (c.turn.actions > 1) lines.push('No better shot in reach');
+      return lines;
+    }
+    if (a.attack?.range && !a.attack.volley && inPointBlank(c) && a.id.startsWith('strike:'))
+      return [a.desc, `Point Blank · +2 damage within ${a.attack.range} ft`];
+    if (e?.rules.stealth && a.id === 'hide' && !a.blocked) {
+      const checks = hideChecks(e, c), luck = fortune(c);
+      const lines = [luck ? 'Stealth · roll twice, keep the ' + (luck > 0 ? 'better' : 'worse') : 'One Stealth roll against Perception'];
+      for (const x of checks.slice(0, 3)) {
+        const [crit, success] = odds(x.bonus, x.dc, luck);
+        const dc = 'DC ' + x.dc + (x.dcNotes ? ' (' + x.dcNotes + ')' : '');
+        lines.push(`${x.observer.name} · ${percent(crit + success)} · ${signed(x.bonus)} vs ${dc} · ${x.notes || x.reason}`);
+      }
+      if (checks.length > 3) lines.push(`And ${checks.length - 3} more`);
+      const exposed = exposedTo(e, c);
+      if (exposed.length) lines.push('Still visible to ' + exposed.slice(0, 2).map(x => x.name).join(', ') + (exposed.length > 2 ? ' and ' + (exposed.length - 2) + ' more' : ''));
+      lines.push('Success · off-guard to your next Strike');
+      return lines;
+    }
+    if (e?.rules.coverDuration && a.id === 'leave-cover') {
+      const names = this.coverNames(e, c, c.pos);
+      return names ? [a.desc, '+4 drops to +2 against ' + names] : [a.desc];
+    }
+    if (!e?.rules.greaterCover || a.id !== 'take-cover' || a.blocked || (e.rules.proneMovement && condition(c, 'prone'))) return [a.desc];
     const names = this.coverNames(e, c, c.pos);
     return [a.desc, names ? '+4 now against ' + names
       : 'No foe across an obstacle right now.'];
+  }
+
+  actionWarnings(a: Action, c: Creature) {
+    const warnings = [];
+    if (a.grabCheck) {
+      const cost = a.spell ? 'the spell' : a.cost > 1 ? 'both actions' : 'the action';
+      warnings.push(`Grabbed · DC ${GRAB_DC} flat check · ${percent(GRAB_FAILURE)} to lose ${cost}`);
+    }
+    if (this.e?.rules.spellshape && c.turn.shape && !a.shaped) warnings.push('Loses ' + shapes[c.turn.shape].name);
+    if (this.e?.rules.sureStrike && a.id === 'bond:sure-strike' && c.used.has('sure-strike')) warnings.push('Restores the slot for a later fight');
+    if (this.e?.rules.sureStrike && a.cost === c.turn.actions) {
+      if (a.spell === 'sure-strike') warnings.push('No actions left to attack');
+      else if (sureActive(c) && !rollsAttack(a)) warnings.push('Sure Strike expires unused');
+    }
+    if (a.reload && condition(c, 'hidden')) warnings.push('Reloading reveals you');
+    if (a.id === 'swap' && this.e && swapEndsStance(this.e, c)) warnings.push('Ends Point Blank Stance');
+    return warnings;
   }
 
   /** Puts a button on the docked preview that does what a second tap would. */
@@ -519,26 +713,43 @@ export class Hud {
   }
   creatureTip(c: Creature, at: Aimed, { preview: p, effect, why, warn }: { preview: Preview | null; effect?: string | undefined; why: string | null; warn: string[] }) {
     this.tipBox.hidden = false;
-    const odds = p && h('div', { class: 'odds' }, p.kind === 'attack' ? [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `${p.title === 'medicine' ? 'to succeed' : 'to hit'}, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `they fail, ${percent(p.odds[0])} critically`)]);
+    const success = p ? p.odds[0] + p.odds[1] : 0;
+    const odds = p && h('div', { class: 'odds' }, p.kind !== 'save' ? [h('strong', {}, p.risk && p.odds[2] && success >= 0.995 ? '>99%' : percent(success)), h('span', {}, `${p.kind === 'skill' ? 'to succeed' : 'to hit'}, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `they fail, ${percent(p.odds[0])} critically`)]);
     const changes = p?.damage ? impactOf(c, p) : '';
     this.tipBox.replaceChildren(h('b', {}, c.name), healthBar(this.e!, c), rewindNotice(this.e!, c), odds ?? '', effect ? h('span', { class: 'effect' }, effect) : '',
       p?.damage ? h('span', { class: 'effect' }, expectedDamage(c, p)) : '',
+      p?.damage && !p.immuneToDamage && sleeping(c) ? h('em', {}, 'Damage wakes them up.') : '',
       changes ? h('span', { class: 'impact' }, changes) : '', p?.also ? h('span', { class: 'effect' }, p.also) : '',
-      p ? h('small', {}, [p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their ${p.save ? SAVE_NAMES[p.save] : 'save'} ${signed(p.bonus)} vs DC ${p.dc}`, ...(p.notes ?? [])].join(', ')) : '', !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, targetTraits(c, p).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
+      p?.risk && p.criticalFailure ? h('em', {}, `${p.criticalFailure < 0.01 ? '<1%' : percent(p.criticalFailure)} critical failure · ${p.risk}`) : '',
+      p ? h('small', {}, [p.kind !== 'save' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their ${p.save ? SAVE_NAMES[p.save] : 'save'} ${signed(p.bonus)} vs ${spellDcText({ total: p.dc, notes: p.dcNotes ?? [] })}`, ...(p.notes ?? [])].join(', ')) : '', !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, targetTraits(c, p).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c, this.e).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
     this.placeTip(at.x, at.y);
   }
 
-  askReaction(c: Creature, name: string, question: string): Promise<boolean> {
+  askReaction(c: Creature, { name, prompt, blocks }: Reaction): Promise<Answer> {
     return new Promise((resolve) => {
-      const answer = (yes: boolean) => { this.prompt.hidden = true; this.measure(); this.hotkeys.delete('y'); this.hotkeys.delete('n'); resolve(yes); };
-      this.prompt.replaceChildren(face(c.look, {}, 'bust', ''), h('div', {}, h('small', {}, c.name), h('h2', {}, name), h('p', {}, question), h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => answer(true) }, `Use ${name}`, h('kbd', {}, 'Y')), h('button', { onclick: () => answer(false) }, 'Save it', h('kbd', {}, 'N')))));
+      const answer = (choice: Answer) => { this.hush(); resolve(choice); };
+      const save = h('button', { onclick: () => answer(false) }, 'Save it', h('kbd', {}, 'N'));
+      const options = blocks ? h('div', { class: 'block-options' }, blocks.map((block, i) => {
+        const pick = () => answer({ action: block.action });
+        this.hotkeys.set(String(i + 1), pick);
+        return h('button', { onclick: pick }, h('b', {}, block.name + ' · Block ' + block.blocked, h('kbd', {}, i + 1)),
+          h('small', {}, block.detail));
+      }), save) : h('div', { class: 'row' },
+        h('button', { class: 'primary', onclick: () => answer(true) }, `Use ${name}`, h('kbd', {}, 'Y')), save);
+      this.prompt.replaceChildren(face(c.look, {}, 'bust', ''), h('div', {}, h('small', {}, c.name), h('h2', {}, name), h('p', {}, prompt), options));
       this.prompt.hidden = false; this.measure();
-      this.hotkeys.set('y', () => answer(true)); this.hotkeys.set('n', () => answer(false));
+      if (!blocks) this.hotkeys.set('y', () => answer(true));
+      this.hotkeys.set('n', () => answer(false));
     });
   }
 
   /** Puts an unanswered question away. */
-  hush() { if (this.prompt.hidden) return; this.prompt.hidden = true; this.measure(); this.hotkeys.delete('y'); this.hotkeys.delete('n'); }
+  hush() {
+    if (this.prompt.hidden) return;
+    this.prompt.hidden = true;
+    this.measure();
+    for (const key of ['y', 'n', '1', '2']) this.hotkeys.delete(key);
+  }
   /** Somebody else is playing this hero. */
   waiting(c: Creature, player: string, paused: boolean) {
     this.actions(c, [], null, () => {});
@@ -569,6 +780,36 @@ export class Hud {
     return cursor;
   }
 
+  private swipe(c: Creature, action: Action, picks: Creature[]) {
+    const first = picks[0]!;
+    const aim = action.aim;
+    const more = aim.kind === 'creature' && this.e!.enemies(c).some(x => x !== first && !aim.why(x) && !aim.pair?.(first, x));
+    const rows = picks.map(x => ({ x, p: action.preview!(x) }));
+    const bonus = rows[0]!.p.bonus;
+    const roll = rows.every(row => row.p.bonus === bonus) ? 'One roll at ' + signed(bonus) : 'One roll for both';
+    const hint = picks.length === 2 ? roll + '. Pick again to remove.' : more ? 'Add a foe beside ' + first.name + ' or swing now.' : 'No foe beside ' + first.name + '. Pick again to clear.';
+    return h('div', { class: 'target-review swipe', role: 'status' },
+      h('p', {}, hint),
+      rows.map(({ x, p }) => h('div', {}, h('b', {}, percent(1 - p.odds[2])), ' ', h('span', {}, x.name), ' ', h('strong', {}, 'AC ' + p.dc + ' · ' + percent(p.odds[0]) + ' crit'),
+        this.touch && h('small', {}, x.hp + ' HP · ' + expectedDamage(x, p)))));
+  }
+
+  private barrage(c: Creature, action: Action, shards: Creature[]) {
+    const e = this.e!, main = shards[0]!;
+    const full = shards[1] !== main;
+    const instruction = full ? 'Redirect the last shard.' : 'Pick others to split.';
+    const undo = shards.at(-1) === main ? 'Pick first to clear.' : 'Pick first to undo.';
+    return h('div', { class: 'target-review barrage', role: 'status' },
+      h('p', {}, instruction + ' ' + undo),
+      [...new Set(shards)].map(target => {
+        const count = shards.filter(x => x === target).length;
+        const check = spellSight(e, c, SPELLS[action.spell!]!, action.aim, target);
+        const chance = check ? ' · ' + percent(flatChance(check.dc)) + ' to hit' : '';
+        return h('div', {}, h('b', {}, shardLabel(count)), ' ', h('span', {}, target.name), ' ',
+          h('strong', {}, forceDamage(e, c, target, count).range + ' damage' + chance));
+      }));
+  }
+
   actions(c: Creature, list: Action[], selected: Action | null, pick: (a: Action | null) => void, controls?: TurnControls) {
     this.hotkeys.clear();
     delete this.waysOut;
@@ -596,8 +837,13 @@ export class Hud {
         ...moves,
       ];
     };
-    list = list.filter(a => !a.id.startsWith('strike:') || !a.attack || !pairedCopy(a.attack, c.attacks));
-    const aid = list.find(a => a.id === 'first-aid' && !a.blocked && !controls.idle(a));
+    const charged = list.find(a => a.attack && a.surge);
+    if (!charged && !list.some(a => a.rune)) list = list.filter(a => (!a.id.startsWith('strike:') && !a.huntersAim) || !a.attack || !pairedCopy(a.attack, c.attacks));
+    const aim = aimChances(this.e, c, list);
+    const reload = list.find(a => a.reload && !a.blocked && !a.grabCheck && !this.e?.threats(c).length);
+    const aid = list.find(a => a.medicine === 'trained' && !a.blocked && a.aim.kind === 'creature' &&
+      this.e?.allies(c).some(x => x.dying && a.aim.kind === 'creature' && !a.aim.why(x)))
+      ?? list.find(a => a.id === 'first-aid' && !a.blocked && !controls.idle(a));
     const room = list.find(a => a.id === 'make-room' && !a.blocked && !controls.idle(a) && safeSwap(this.e!, c));
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
@@ -611,7 +857,14 @@ export class Hud {
     const signature = !c.turn.actions ? list.find(a => a.id === 'signature' && !a.blocked && !controls.idle(a)) : undefined;
     const callRay = list.find(a => a.id === 'call-ray' && !a.blocked);
     const quarter = list.find(a => a.id === 'return-quarter' && !a.blocked && !controls.idle(a));
-    const warning = this.e?.tickets ? this.e.tickets.ready(this.e) ? 'Skills → Throw ticket. A hound can light a lamp for you.' : 'Fresh ticket next round. One lamp left.'
+    const immediate = c.turn.immediateMove && list.find(a => a.id === c.turn.immediateMove && !a.blocked);
+    const stand = list.find(a => a.id === 'stand' && !a.blocked);
+    const escape = list.find(a => a.id === 'escape' && !a.blocked);
+    const fire = this.e && fireRisk(this.e, c);
+    const danger = this.e && turnEndRisk(this.e, c);
+    const warning = fire ? `Move before turn end to avoid ${fire} fire.`
+      : this.e?.rules.assistedRecovery && this.e.burning(c) && this.e.burnRange(c)[1] ? 'Move off the burning oil before turn end.'
+      : this.e?.tickets ? this.e.tickets.ready(this.e) ? 'Skills → Throw ticket. A hound can light a lamp for you.' : 'Fresh ticket next round. One lamp left.'
       : this.e?.trolley ? !this.e.trolley.ready(this.e) ? 'Kavi resets the brake next round.' : push ? 'Gear → Push trolley. Three pushes win.' : 'Get beside the trolley. Save two actions to push.'
       : quarter ? 'Skills → Return quarter. Stop one washer intact.'
       : timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
@@ -629,6 +882,16 @@ export class Hud {
     const release = callRay ?? quarter ?? list.find(a => (a.id === 'free-ray' || a.id === 'throw-ticket') && !a.blocked && !controls.idle(a));
     const greeting = list.find(a => a.id === 'speak-name' && !a.blocked && !controls.idle(a));
     const card = list.find(a => a.id === 'give-card' && !a.blocked && !controls.idle(a));
+    const assist = list.find(a => {
+      const { aim, assist } = a;
+      return assist && !a.blocked && aim.kind === 'creature' &&
+        this.e?.creatures.some(x => !aim.why(x) && persistentRisk(this.e!, x, assist));
+    });
+    const retch = list.find(a => a.id === 'retch' && !a.blocked);
+    const wake = list.find(a => a.id === 'wake' && !a.blocked && !controls.idle(a));
+    const seek = list.find(a => a.id === 'seek' && !a.blocked);
+    const hide = this.e?.rules.stealth && (c.turn.attacks || has(c, 'sneak-attack') || takingCover(c))
+      ? list.find(a => a.id === 'hide' && !a.blocked) : undefined;
     const remedy = list.find(a => {
       if (a.blocked || (a.id !== 'item:healing-potion' && a.id !== 'item:elixir-of-life' && a.id !== 'send-medicine' && a.id !== 'share-supper')) return false;
       const { aim } = a;
@@ -641,42 +904,78 @@ export class Hud {
     const pass = list.find(a => a.id === 'relay' && !a.blocked && !controls.idle(a));
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
     const trip = list.find(a => a.id === 'round-trip' && !a.blocked);
-    const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
+    const runHint = immediate ? immediate.desc : letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : trip ? 'Move → Round Trip to regain Momentum' : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const suggested = new Set([clips, fork, clear, bell, phone, signature, push, release, greeting, aid, rescue, lamp?.action, room, points, remedy, wind,
-      signal, card, cable, parcel, pass, signalShot, trip, letter]);
-    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? lamp?.action ?? room ?? trip : tab === 'gear' ? push ?? clips ?? fork ?? clear ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy ?? wind : undefined;
+    const shape = this.e?.rules.spellshape && c.turn.shape;
+    const shaped = shape ? list.filter(a => a.shaped && !a.blocked && !controls.idle(a)) : [];
+    const expand = list.find(a => {
+      if (!a.aura || a.spell || a.blocked || !this.e || a.aim.kind !== 'emanation') return false;
+      const aura = auraOf(c, a.aura)!.aura!;
+      return auraTargets(this.e, c, a.aura, a.aim.radius).some(x =>
+        !this.e!.immuneTo(x, 'mental') && (a.aura === 'bless' ? !auraSource(this.e!, x, 'bless') : !aura.failed.includes(x.id)));
+    });
+    const sure = this.e?.rules.sureStrike && sureActive(c);
+    const shot = sure && this.e ? sureShot(this.e, c, list)?.action : undefined;
+    const magicShot = shot?.spell ? shot : undefined;
+    const weaponShot = shot?.attack ? shot : undefined;
+    const swipe = list.find(a => a.aim.kind === 'creature' && a.aim.pair && a.badge && !a.blocked);
+    const suggested = new Set([...shaped, shot, swipe, expand, reload, charged, aim.suggested, immediate, escape, stand, clips, fork, clear, bell, phone, signature, push, release, greeting, aid, rescue, lamp?.action, room, points, remedy, wind,
+      signal, card, cable, wake, assist, retch, parcel, pass, signalShot, trip, letter, seek, hide]);
+    const cue = (tab: Tab) => tab === 'magic' ? shaped[0] ?? magicShot ?? expand : tab === 'attack' ? weaponShot ?? reload ?? charged ?? swipe ?? aim.suggested ?? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid ?? seek ?? hide : tab === 'move' ? immediate ?? escape ?? stand ?? rescue ?? lamp?.action ?? room ?? trip : tab === 'gear' ? push ?? clips ?? fork ?? clear ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? wake ?? assist ?? retch ?? remedy ?? wind : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
-    if (!inTab(this.tab).length) this.tab = 'attack';
+    if (!inTab(this.tab).length || (charged && !selected && !this.bar.querySelector('.acts'))) this.tab = 'attack';
+    if (shape && !selected && !this.bar.querySelector('.acts')) this.tab = 'magic';
+    if (shot && !selected && !this.bar.querySelector('.acts')) this.tab = shot.spell ? 'magic' : shot.bomb ? 'gear' : 'attack';
     const draw = (browsing = false) => {
       const shown = inTab(this.tab), was = this.bar.querySelector('.acts')?.scrollTop;
+      if (this.touch && swipe && this.tab === 'attack') {
+        shown.splice(shown.indexOf(swipe), 1);
+        shown.splice(1, 0, swipe);
+      }
+      if (this.touch && this.tab === 'skill') shown.sort((a, b) => Number(!!b.medicine) - Number(!!a.medicine));
       if (timeCard && this.tab === 'gear') shown.sort((a, b) => Number(usesTimeCard(b)) - Number(usesTimeCard(a)));
       for (let n = 1; n <= 9; n++) this.hotkeys.delete(String(n));
       const explain = (a: Action, x: number, y: number) => {
         const why = a.blocked ?? controls.idle(a);
-        this.tip({ x, y, title: a.name, lines: [...this.coverLines(a, c), ...(a.attack && a.id.startsWith('strike:') ? traitWords(a.attack) : conditionWords(a.desc))], warn: why ? [why] : [] });
+        const warn = why ? [why] : this.actionWarnings(a, c);
+        if (!why && (a.reload || a.spellshape === 'widen') && this.e) for (const foe of this.e.threats(c)) warn.push(foe.name + ' gets a Reactive Strike');
+        this.tip({ x, y, title: a.name, lines: [...this.actionLines(a, c), ...(a.attack && a.id.startsWith('strike:') ? traitWords(a.attack, inPointBlank(c)) : a.spell === 'sure-strike' ? [] : conditionWords(a.desc))], warn });
       };
       const use = (a: Action, ev: MouseEvent) => { if (a.blocked || controls.idle(a)) explain(a, ev.clientX, ev.clientY - 30); else pick(a); };
       const button = (a: Action, look: string, ...inside: (Node | null)[]) => {
         const i = shown.indexOf(a);
         if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
         const label = a.variant && `${SPELLS[a.spell!]!.name}, ${a.variant}, ${a.cost} action${a.cost === 1 ? '' : 's'}`;
-        return h('button', { 'aria-label': label, class: `${look}${suggested.has(a) || usesTimeCard(a) ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
+        return h('button', { 'aria-label': label, class: `${look}${suggested.has(a) || usesTimeCard(a) ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev),
+          onpointerenter: (ev: PointerEvent) => {
+            if (ev.pointerType === 'touch') return;
+            if (a === selected && controls.restoreArea) controls.restoreArea();
+            else explain(a, ev.clientX, ev.clientY - 30);
+          },
+          onpointerleave: (ev: PointerEvent) => {
+            if (ev.pointerType === 'touch') return;
+            if (controls.restoreArea) controls.restoreArea();
+            else this.tip(null);
+          } },
           ...inside, i < 9 ? h('kbd', {}, i + 1) : null);
       };
       const left = (a: Action) => (a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null);
-      const count = (a: Action) => { const n = left(a), text = n === null ? a.badge : `×${n}`; return text ? h('em', {}, text) : null; };
+      const count = (a: Action) => { const n = left(a), text = n === null || a.badge === 'Spent' ? aim.labels.get(a) ?? a.badge : `×${n}`; return text ? h('em', {}, text) : null; };
       const formsOf = (a: Action) => (a.spell ? shown.filter((x) => x.spell === a.spell) : [a]);
-      const buttons = shown.filter((a) => formsOf(a)[0] === a).map((a) => {
+      const split = selected && controls.picks.length ? (selected.spell ? this.barrage(c, selected, controls.picks) : this.swipe(c, selected, controls.picks)) : null;
+      const buttons = split ? [split] : shown.filter((a) => formsOf(a)[0] === a).map((a) => {
         const forms = formsOf(a);
         if (forms.length === 1) {
-          return button(a, 'act', h('span', { class: 'name' }, a.name),
+          return button(a, 'act', h('span', { class: 'name' }, a.name, a.shaped && h('small', { class: 'shaped' }, a.shaped)),
             h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), count(a), actionArt(a, c)));
         }
+        const size = forms.find(x => x.shaped)?.shaped;
         return h('div', { class: 'act forms' },
           h('span', { class: 'name' }, spellArt(SPELLS[a.spell!]!), SPELLS[a.spell!]!.name, count(a),
-            a.spell === 'heal' && h('small', {}, '+8 HP with 2 actions')),
+            size && !isChannel(a.spell) && h('small', {}, size),
+            a.spell === 'heal' && this.e && h('small', {}, `+${channelRoll(this.e, c, a.spell).bonus} HP with 2 actions`),
+            a.spell === 'harm' && h('small', { class: 'risk' }, 'All can hit friends')),
           h('div', {}, forms.map(x => button(x, 'form', pips(x.cost), h('span', {}, x.variant)))));
       });
       const cursor = this.mapCursor(c), player = this.controller?.(c.id);
@@ -685,7 +984,7 @@ export class Hud {
         h('div', { class: 'bar-top' },
           h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {},
             player && h('span', { class: 'turn-owner' }, player.away ? `Covering for ${player.away} · ` : 'Your turn · '),
-            runHint && h('span', { class: 'running', 'aria-label': runHint }, bonus ? `+${bonus}` : trip ? 'Return' : `Run ${runUp(c)}`), c.name), h('span', { class: 'left' }, pips(c.turn.actions, Math.max(3, c.turn.actions)), h('button', { 'aria-label': c.reaction ? 'Reaction ready' : 'Reaction spent', class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R', h('span', {}, 'eaction'))))),
+            runHint && h('span', { class: 'running', 'aria-label': runHint }, immediate ? (immediate.id === 'step' ? 'Free Step' : 'Free Stride') : bonus ? `+${bonus}` : trip ? 'Return' : `Run ${runUp(c)}`), c.name), h('span', { class: 'left' }, pips(c.turn.actions, Math.max(3, c.turn.actions)), h('button', { 'aria-label': c.reaction ? 'Reaction ready' : 'Reaction spent', class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R', h('span', {}, 'eaction'))))),
           h('div', { class: 'luck' }, !selected && list.filter((a) => a.group === 'hero').map((a) => h('button', { 'data-action': a.id, title: a.desc, onclick: () => { if (!this.touch) { pick(a); return; } this.tip({ x: 0, y: 0, title: a.name, lines: [a.desc] }); this.offer('Use it', a.cost, c.turn.actions, () => pick(a), () => pick(null)); } }, 'Hero Point', c.heroPoints > 1 && ` ×${c.heroPoints}`))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => {
             const tip = cue(id);
@@ -699,20 +998,20 @@ export class Hud {
               },
             }, label, tip && h('span', { class: 'cue', 'aria-hidden': 'true' }, tip === lamp?.action || tip === remedy || tip === aid || tip === parcel ? '+' : '!'));
           })),
-          h('p', { class: 'hint' }, controls.hint ?? warning ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? (this.e?.belt ? 'Gear → Light signal. ' + signal.desc : this.e?.shoal ? 'Gear → Light signal. Open the channel.' : 'Gear → Light signal. Both green wins.') : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : lamp ? `Rescue Lamp · Select ${guardName(lamp.patient.name)}’s portrait to plan a Stride.` : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
+          h('p', { class: 'hint' }, controls.hint ?? warning ?? (shape ? shapes[shape].name + ' · Cast next' : null) ?? (sure ? 'Sure Strike · Attack this turn' : null) ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? (this.e?.belt ? 'Gear → Light signal. ' + signal.desc : this.e?.shoal ? 'Gear → Light signal. Open the channel.' : 'Gear → Light signal. Both green wins.') : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : lamp ? `Rescue Lamp · Select ${guardName(lamp.patient.name)}’s portrait to plan a Stride.` : wake ? 'Gear → Wake Up a friend beside you.' : assist ? `Gear → ${assist.name} before turn end.` : seek ? 'Skills → Seek can spot hidden foes.' : retch ? 'Sickened · Gear → Retch before drinking.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
           h('div', { class: 'row' }, controls.confirm && h('button', { class: controls.guided ? 'primary confirm track-confirm' : 'primary confirm',
             ...(this.touch && selected && { 'aria-label': controls.confirm[0], 'aria-description': budget(selected.cost, c.turn.actions) }),
-            disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { 'data-back': true, onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), !selected && h('button', { class: 'end', disabled: performance.now() < this.settling, onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
+            disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { 'data-back': true, onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), !selected && h('button', { class: 'end', disabled: performance.now() < this.settling, onclick: controls.end }, 'End turn', h('kbd', {}, 'E'), danger && h('small', {}, danger)))),
         h('div', { class: 'acts', onscroll: () => this.scrollCue() }, buttons), this.more);
       const acts = this.bar.querySelector<HTMLElement>('.acts')!;
       // Opening a marked tab should reveal the action behind its cue, even
       // when only one row fits. Don't move the list while the player aims.
       // Ring ahead and Free ray alternate in the same slot after each animation.
-      const followUp = was === undefined && !selected && (this.tab === 'skill' && this.e?.shoal || this.tab === 'gear' && clear);
+      const followUp = was === undefined && !selected && (this.tab === 'magic' && (shape || magicShot || expand) || this.tab === 'skill' && this.e?.shoal || this.tab === 'gear' && clear || this.tab === 'attack' && (charged || weaponShot || aim.suggested));
       const tip = (browsing || followUp) && cue(this.tab);
       const target = tip && acts.querySelector<HTMLElement>(`[data-action="${tip.id}"]`);
       if (target) acts.scrollTop = target.getBoundingClientRect().bottom - acts.getBoundingClientRect().bottom;
-      else if (!browsing && was !== undefined) acts.scrollTop = was;
+      else if (!split && !browsing && was !== undefined) acts.scrollTop = was;
       this.scrollCue();
     };
     if (this.settling === Infinity) { this.settling = performance.now() + 450; setTimeout(() => { const end = this.bar.querySelector<HTMLButtonElement>('.end'); if (end) end.disabled = performance.now() < this.settling; }, 460); }

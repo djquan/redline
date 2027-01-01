@@ -26,6 +26,6 @@ test('every variable casting names a distinct choice, including a spell with ext
   const labels = (id: string) => actionsFor(e, c).filter(a => a.spell === id).map(a => a.variant);
   expect(labels('heal')).toEqual(['Touch', '30 ft', 'All']);
   c.turn.shape = 'reach';
-  expect(labels('heal')).toEqual(['35 ft', '60 ft', 'All']);
+  expect(labels('heal')).toEqual(['30 ft', '60 ft', 'All']);
   expect(actionsFor(e, w).filter(a => a.spell === 'force-barrage').map(a => a.variant)).toEqual(['1 shard', '2 shards', '3 shards']);
 });

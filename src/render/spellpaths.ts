@@ -149,6 +149,8 @@ export function missile(from: THREE.Vector3, to: THREE.Vector3, color: string, k
   const arc = new THREE.Vector3().subVectors(to, from).cross(CAMERA_OFFSET).normalize().multiplyScalar(spread);
   if (!still) arc.y += kind === 'debris' ? 1.02 : 0.41;
   const middle = from.clone().lerp(to, 0.5).addScaledVector(arc, 2);
+  // Lift low arcs along the sight line so the floor can't hide a shard or flatten its projected path.
+  if (middle.y < 0.25) middle.addScaledVector(CAMERA_OFFSET, (0.25 - middle.y) / CAMERA_OFFSET.y);
   const path = new THREE.QuadraticBezierCurve3(from, middle, to);
   stroke(path.getPoints(28), kind === 'fire' ? 0.21 : 0.12);
   const tail = finish('comet-tail'), head = kind === 'debris' ? debris() : mote(kind, color), group = new THREE.Group();

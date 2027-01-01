@@ -1,4 +1,5 @@
 import { actionsFor, aimed } from '../rules/actions';
+import type { FightRules } from './fight-rules';
 import type { Build } from '../rules/character';
 import type { Carried } from '../rules/carry';
 import { FightReport } from './tally';
@@ -14,7 +15,7 @@ import { type Twist, twist } from '../rules/twists';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { greaterCover?: true; sets?: true; rehearsal?: true; drill?: string; oilTrail?: Pt[]; storyKey?: string; scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; single?: true; knotted?: true; state?: Partial<Carried>; boons?: string[]; stamps?: Stamps } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
+export interface FightPlan extends FightRules { sets?: true; rehearsal?: true; drill?: string; oilTrail?: Pt[]; storyKey?: string; scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; single?: true; knotted?: true; state?: Partial<Carried>; boons?: string[]; stamps?: Stamps } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
 export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number; replay?: { version: number; steps: string[] } }
 
@@ -72,7 +73,8 @@ export class Timeline {
   }
 
   private accepts(ask: Ask, a: Answer) {
-    if (ask.kind === 'reaction') return typeof a === 'boolean';
+    if (ask.kind === 'reaction') return typeof a === 'boolean' ||
+      (!!a && a.target === undefined && !!ask.blocks?.some(b => b.action === a.action));
     if (!a || typeof a !== 'object') return false;
     const c = this.e.get(ask.id);
     if (a.action === 'end') return true;
@@ -81,7 +83,7 @@ export class Timeline {
     const ids = a.target?.creatures, p = a.target?.point;
     if (ids && (!Array.isArray(ids) || ids.some(id => !this.e.creatures.some(x => x.id === id)))) return false;
     if (p && !(Number.isInteger(p.x) && Number.isInteger(p.y))) return false;
-    return action && !action.blocked && aimed(this.e, c, action, a.target ?? {});
+    return !!action && !action.blocked && aimed(this.e, c, action, a.target ?? {});
   }
 
   /** Moves past an event. */
@@ -96,11 +98,17 @@ export class Timeline {
     this.rng = new SeededRng(plan.seed); this.decided = this.mark;
     const party = plan.party.map((p) => Object.assign(prepareRider({ ...p, state: p.state ?? {}, boons: p.boons ?? [] }, !!plan.sets), { pos: { ...p.at } }, p.guardedBy && { guardedBy: p.guardedBy }, p.sworn && { sworn: p.sworn }, p.bond && { bond: p.bond }, p.teacher && { teacher: p.teacher }, p.cookWith && { cookWith: p.cookWith }));
     const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(c.guest ? c : toughen(c, plan.challenge), { pos: { ...plan.foes[i]!.at } }));
+    if (!plan.heritageResistance) for (const c of [...party, ...foes]) {
+      if (c.feats.has('charhide-goblin')) c.resist.fire = c.feats.has('double-lining') ? 4 : 1;
+      if (c.feats.has('strong-blooded-dwarf')) c.resist.poison = 1;
+    }
+    // Older fights rolled unrestricted jaws instead of a fist followed by Grab.
+    if (!plan.zombieBite) for (const foe of foes) for (const attack of foe.attacks) delete attack.requiresHold;
     const scene = SCENES[plan.scene]!;
     const roundOf = (i: number) => plan.foes[i]!.round ?? 1;
     this.e = new Encounter(buildGrid(scene), [...party, ...foes.filter((_, i) => roundOf(i) <= 1)], this.rng, plan.twist === 'dark' ? { dim: true, lamps: [] } : lightingFor(scene, plan.time), {
-      // Replaying a fight from before greater cover must keep its original rolls and outcomes.
-      greaterCover: !!plan.greaterCover,
+      // Preserve the rolls and reaction prompts recorded by earlier fights.
+      rules: plan,
       ...(plan.goal ? { goal: plan.goal } : {}), late: foes.flatMap((c, i) => (roundOf(i) > 1 ? [{ c, round: roundOf(i) }] : [])),
     });
     if (plan.twist) twist(this.e, plan.twist, plan.oilTrail);

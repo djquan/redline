@@ -12,16 +12,30 @@ const gold = '#ffcc67', ivory = '#fff4c9', navy = '#212b4d';
 const front = CAMERA_OFFSET.clone().normalize();
 const right = new THREE.Vector3(1, 0, -1).normalize();
 
-export const lastingMoves = ['gate', 'cornered', 'encore', 'foretold', 'bellwire', 'promised-return', 'paper-shadow', 'snapshot'] as const satisfies readonly (SignatureMove | 'bellwire' | 'promised-return' | 'paper-shadow' | 'snapshot')[];
+export const lastingMoves = ['gate', 'cornered', 'encore', 'foretold', 'bellwire', 'promised-return', 'paper-shadow', 'snapshot', 'asleep', 'hidden'] as const satisfies readonly (SignatureMove | 'bellwire' | 'promised-return' | 'paper-shadow' | 'snapshot' | 'asleep' | 'hidden')[];
 export type LastingMove = typeof lastingMoves[number];
 
 /** Small enamel pins on the near rim of the base, one per active effect. */
 export function pin(move: LastingMove) {
   const { round, panel, finish } = swatch('mark-' + move);
-  const colors = { snapshot: '#286677', 'paper-shadow': '#423075', gate: '#245685', cornered: '#75162c', encore: navy, foretold: '#593089', bellwire: '#135455', 'promised-return': '#943351' };
+  const colors = { hidden: '#124c53', asleep: '#39316d', snapshot: '#286677', 'paper-shadow': '#423075', gate: '#245685', cornered: '#75162c', encore: navy, foretold: '#593089', bellwire: '#135455', 'promised-return': '#943351' };
   round(gold, 0.32, 0.32, 0.04, 0, 0, 0).rotation.x = Math.PI / 2;
   round(colors[move], 0.277, 0.277, 0.04, 0, 0, 0.03).rotation.x = Math.PI / 2;
   switch (move) {
+    case 'hidden': {
+      const eye = round(ivory, 0.22, 0.22, 0.02, 0, 0, 0.07);
+      eye.rotation.x = Math.PI / 2;
+      eye.scale.z = 0.58;
+      round(navy, 0.087, 0.087, 0.02, 0, 0, 0.096).rotation.x = Math.PI / 2;
+      panel(colors.hidden, 0.5, 0.094, 0.02, 0, 0, 0.12, -0.78);
+      panel(gold, 0.49, 0.048, 0.02, 0, 0, 0.145, -0.78);
+      break;
+    }
+    case 'asleep':
+      round(ivory, 0.196, 0.196, 0.02, -0.02, -0.01, 0.07).rotation.x = Math.PI / 2;
+      round(colors.asleep, 0.16, 0.16, 0.02, 0.067, 0.065, 0.096).rotation.x = Math.PI / 2;
+      panel(gold, 0.067, 0.067, 0.02, 0.11, 0.093, 0.12, Math.PI / 4);
+      break;
     case 'snapshot':
       panel(ivory, 0.376, 0.231, 0.028, 0, -0.018, 0.067);
       panel(gold, 0.125, 0.056, 0.035, -0.085, 0.123, 0.076);

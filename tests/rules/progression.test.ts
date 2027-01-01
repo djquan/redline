@@ -22,7 +22,7 @@ test('both weapon sets, thrown variants and unarmed strikes gain dice at five an
 
 test.each([3, 4, 5, 6, 7, 8, 9, 10])('level %i heal and barrage roll the advertised dice', level => {
   const nurse = veteran('brannoch', level), patient = veteran('maren', 10), mage = veteran('ilyrene', level);
-  const target = foe('zombie-shambler'), rank = Math.ceil(level / 2), shards = level < 5 ? 1 : level < 8 ? 2 : 3;
+  const target = foe('zombie-shambler'), rank = Math.ceil(level / 2), shards = level < 5 ? 1 : level < 9 ? 2 : 3;
   expect(spellRank(level)).toBe(rank);
   const rolls = new LoadedDice([...Array.from({ length: rank }, (): [number, number] => [1, 8]), ...Array.from({ length: shards }, (): [number, number] => [1, 4])]);
   const e = arena([[nurse, 2, 2], [patient, 3, 2], [mage, 2, 3], [target, 6, 3]], rolls);
@@ -30,9 +30,11 @@ test.each([3, 4, 5, 6, 7, 8, 9, 10])('level %i heal and barrage roll the adverti
   act(e, nurse, 'cast:heal:0', { creatures: [patient.id] });
   expect(patient.hp).toBe(1 + rank);
   e.active = mage;
-  expect(actionsFor(e, mage).find(a => a.id === 'cast:force-barrage:0')?.desc).toContain(`${shards}d4+1`);
+  const volley = actionsFor(e, mage).find(a => a.id === 'cast:force-barrage:0')!;
+  expect(volley.desc).toContain(`${volley.variant} per action, each 1d4+1 force`);
+  expect(volley.aim).toMatchObject({ count: shards });
   act(e, mage, 'cast:force-barrage:0', { creatures: [target.id] });
-  expect(target.maxHp - target.hp).toBe(shards + 1);
+  expect(target.maxHp - target.hp).toBe(shards * 2);
   expect(rolls.left).toBe(0);
 });
 

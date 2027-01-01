@@ -44,6 +44,7 @@ export class SeededRng implements Rng {
 }
 
 export const rollDie = (rng: Rng, faces: number) => 1 + Math.floor(rng.next() * faces);
+export const flatChance = (dc: number) => dc ? (21 - dc) / 20 : 1;
 
 export interface Dice { count: number; faces: number; bonus: number }
 
@@ -81,7 +82,7 @@ export function degreeOf(die: number, total: number, dc: number): Degree {
 }
 
 export type BonusType = 'status' | 'circumstance' | 'item' | 'untyped';
-export type Stat = 'attack' | 'damage' | 'ac' | Save | 'perception' | 'skill' | 'speed';
+export type Stat = 'attack' | 'damage' | 'ac' | 'dc' | Save | 'perception' | 'skill' | 'speed';
 export interface Mod { stat: Stat | Stat[]; type: BonusType; value: number; label: string }
 
 /** Same-type bonuses don't stack, same-type penalties don't stack, untyped always does. */

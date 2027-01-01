@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { lampRescues, trackMoves } from '../../src/rules/rescue';
 import { actionsFor } from '../../src/rules/actions';
 import { condition } from '../../src/rules/creature';
+import { fireRisk, lightGround } from '../../src/rules/fire-ray';
 import { act, arena, drive, foe, hero } from './harness';
 
 function platform() {
@@ -39,6 +40,47 @@ test('a friend in burning oil can be hauled to dry ground', () => {
   run();
   expect(e.burning(b)).toBeFalsy();
   expect(a.turn.actions).toBe(2);
+});
+
+test('Pull Clear avoids every Fire Ray square and skips friends who resist all the damage', () => {
+  const a = hero('maren'), b = hero('pip'), c = hero('brannoch'), brute = foe('zombie-brute');
+  const e = arena([[a, 5, 4], [b, 5, 7], [c, 2, 7], [brute, 5, 5]]);
+  drive(lightGround(e, c, brute));
+  brute.pos = { x: 10, y: 10 };
+  b.pos = { x: 5, y: 6 };
+  const pull = () => actionsFor(e, a).find(x => x.id === 'pull-clear');
+  b.resist = { fire: 6 };
+  expect(pull()).toBeUndefined();
+  b.resist = {};
+  expect(fireRisk(e, b)).toBe('1d6');
+  const to = pull()!.destination!(b)!;
+  expect(fireRisk(e, b, to)).toBeUndefined();
+  expect(to).toEqual({ x: 4, y: 5 });
+  const hp = b.hp;
+  act(e, a, 'pull-clear', { creatures: [b.id] });
+  expect(b.pos).toEqual(to);
+  expect(b.hp).toBe(hp);
+  expect(pull()).toBeUndefined();
+});
+
+test.each(['track', 'lamp'])('%s escape plans skip destinations on Fire Ray ground', kind => {
+  const c = hero('grukka'), a = hero('maren'), caster = hero('brannoch'), dog = foe('wolf');
+  const e = arena([[c, 8, 8], [a, 12, 8], [caster, 3, 3], [dog, 8, 16]]);
+  if (kind === 'track') e.express = 8;
+  else {
+    c.feats.add('rescue-lamp');
+    a.hp = 0;
+  }
+  const plans = kind === 'track' ? trackMoves : lampRescues;
+  const move = () => plans(e, c, actionsFor(e, c))[0]!.to;
+  const first = move(), away = dog.pos;
+  dog.pos = first;
+  drive(lightGround(e, caster, dog));
+  dog.pos = away;
+  expect(fireRisk(e, c, first)).toBe('1d6');
+  expect(fireRisk(e, c, move())).toBeUndefined();
+  c.resist = { fire: 6 };
+  expect(move()).toEqual(first);
 });
 
 test.each(['self', 'foe', 'held', 'prone helper', 'trapped helper', 'too far', 'down', 'wall', 'no landing', 'no actions'])('no illegal pull or charge for %s', reason => {

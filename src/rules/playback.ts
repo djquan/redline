@@ -81,8 +81,9 @@ export class Playback {
     const rolled = rollDice(e.rng, this.wide ? '3d6' : '2d6') + Math.max(0, source.level - 3);
     yield e.log('Playback catches ' + hit.map(c => c.name).join(', ') + '.', hit.some(isHero) ? 'bad' : 'good');
     // A large body on several marks is still struck only once.
+    const dc = e.dc(source, 'class').total;
     for (const c of hit) {
-      const save = yield* e.save(c, 'ref', source.classDc, [], source);
+      const save = yield* e.save(c, 'ref', dc, [], source);
       const amount = Math.floor(rolled * [2, 1, 0.5, 0][save]!);
       if (amount) yield* e.harm(c, [{ amount, type: 'electricity', label: 'Playback' }], source, { cause: 'playback' });
     }

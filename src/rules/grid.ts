@@ -53,6 +53,7 @@ export function footprint(pos: Pt, space: number): Pt[] {
 }
 
 const DIRS: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+export const neighbors = (p: Pt) => DIRS.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy }));
 
 export interface Walk { cost: number; path: Pt[] }
 export interface WalkRules {

@@ -19,7 +19,8 @@ import { type FightPlan, Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
-import { begin, enter, expect, lightSignals, open, openStory, playAction, playFight, prepareStory, saved, tale, test, worn } from './play';
+import { begin, dimCleric, enter, expect, fireCleric, lightSignals, open, openAim, openAura, openBarrage, openBenchFight, openBurning, openChannelFight, openDuel, openFlasks, openGuidance, openHiddenArcher, openHunt, openMedicine, openRange, openRunes, openShields, openSpellshape, openStance, openStory, openSureStrike, openSurge, openSwipe, playAction, playFight, prepareStory, resumeFight, reveal, saved, tale, test, worn } from './play';
+import { FIGHT_RULES } from '../../src/game/fight-rules';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -553,6 +554,2008 @@ async function resumeMelee(page: Page, seed: number, foes: FightPlan['foes'], re
   await page.locator('.end:visible').waitFor();
 }
 
+test('a Scoundrel can Feint with the last action and tap a free Step before auto-end', async ({ page }) => {
+  const rng = new SeededRng(7);
+  const rogue = settle({ ...PREMADES.find(p => p.id === 'pip')!, subclass: 'scoundrel' }, () => rng.next());
+  const rat = { x: 9, y: 5 };
+  await openDuel(page, 1, rogue, 'giant-rat', { touch: true });
+  const tip = page.locator('.tip');
+  const target = async (action: string) => {
+    await page.getByRole('tab', { name: 'Skills' }).tap();
+    await page.locator(`[data-action=${action}]`).tap();
+    await settled(page, rat);
+    const at = await page.evaluate(p => window.redline.stage.screenOf(p), rat);
+    await page.touchscreen.tap(at.x, at.y - 8);
+    await expect(tip.locator('.odds')).toContainText('to succeed');
+    expect(await lost(page, '.tip')).toEqual([]);
+  };
+  await target('demoralize');
+  await expect(tip).toContainText('no shared language');
+  await expect(tip).toContainText('Frightened 1');
+  await tip.locator('.go').tap();
+  for (const left of [1, 0]) {
+    await target('feint');
+    await expect(tip).toContainText('Free Step afterward');
+    await expect(tip.locator('.budget')).toContainText(`${left} left`);
+    await tip.locator('.go').tap();
+    await expect(page.locator('.whose .running:visible')).toHaveText('Free Step');
+    await expect(page.getByRole('tab', { name: 'Move' })).toHaveAttribute('title', 'Step');
+  }
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await expect(page.locator('[data-action=step]')).toContainText('free');
+  const to = { x: 8, y: 6 };
+  await settled(page, to);
+  const at = await page.evaluate(p => window.redline.stage.screenOf(p), to);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip.locator('.go')).toHaveText('Step');
+  await expect(tip.locator('.budget')).toHaveText('0 actions · 0 left');
+  await tip.locator('.go').tap();
+  await expect.poll(() => where(page, rogue.id)).toEqual(to);
+  await expect(page.locator('.whose .running')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).tap();
+  await expect(page.locator('.whose .running:visible')).toHaveText('Free Step');
+  expect(await where(page, rogue.id)).toEqual({ x: 9, y: 6 });
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.round), { timeout: 30_000 }).toBeGreaterThan(1);
+});
+
+test('a folded phone previews Drop Prone, cover in the open and a five-foot Crawl', async ({ page }) => {
+  await openDuel(page, 1, PREMADES.find(b => b.id === 'maren')!, 'giant-rat', { touch: true });
+  const move = page.getByRole('tab', { name: 'Move' }), tip = page.locator('.tip');
+  await move.tap();
+  await page.locator('[data-action=drop-prone]').tap();
+  await expect(tip).toContainText('off-guard');
+  await expect(tip).toContainText('Gear → Take Cover');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 2 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(move).toHaveAttribute('title', 'Stand');
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=take-cover]').tap();
+  await expect(tip).toContainText('+4 AC against ranged attacks');
+  await expect(tip).not.toContainText('No foe across an obstacle');
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await move.tap();
+  await page.locator('[data-action=crawl]').tap();
+  const to = { x: 8, y: 6 };
+  await settled(page, to);
+  const at = await page.evaluate(p => window.redline.stage.screenOf(p), to);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip).toContainText('Crawl · 5 feet');
+  await expect(tip).toContainText('Stay prone and off-guard');
+  await expect(tip).toContainText('Crawling ends Take Cover');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 0 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect.poll(() => where(page, 'maren')).toEqual(to);
+  expect(await page.evaluate(() => window.redline.battle!.e.get('maren').effects.map(f => f.id))).toEqual(['prone']);
+  await page.getByRole('button', { name: 'Undo', exact: true }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  expect(await where(page, 'maren')).toEqual({ x: 9, y: 6 });
+});
+
+test('a prone rider can check area cover behind a bench on a folded phone', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 1, challenge: 'normal',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'ilyrene')!, level: 5 }, at: { x: 6, y: 8 } }],
+    foes: [{ id: 'archer-sentry', at: { x: 9, y: 8 } }],
+  }, [{ action: 'drop-prone' }]), { touch: true });
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=take-cover]').tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('+4 AC against ranged attacks');
+  await expect(tip).toContainText('+2 melee AC and Reflex against areas, or +4 across an obstacle');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.locator('.party-rail .hero').first()).toHaveAccessibleName(/Taking cover/);
+});
+
+test('a folded phone can keep Ancient Blood in reserve after a reload and a rotation', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 66, challenge: 'normal',
+    party: [{ build: PREMADES[2]!, at: { x: 6, y: 6 } }],
+    foes: [{ id: 'goblin-pyro', at: { x: 9, y: 6 } }],
+  }, [{ action: 'end' }]), { touch: true, ask: true });
+  const prompt = page.locator('.prompt');
+  await expect(prompt).toContainText('Reflex +4 → +5 vs DC 17');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  for (const [width, height] of [[320, 480], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(prompt.getByRole('button', { name: /Use Call on Ancient Blood/ })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => lost(page, '.prompt')).toEqual([]);
+  }
+  await prompt.getByRole('button', { name: /Save it/ }).tap();
+  await expect(page.getByRole('log')).toContainText('d20 12 +4 = 16 vs 17');
+  await expect(page.getByRole('log')).toContainText('Brannoch Emberhand takes 8 damage');
+});
+
+test('a folded phone previews cover against a cone and ignores it for Electric Arc', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 2, challenge: 'normal',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'ilyrene')!, level: 5 }, at: { x: 6, y: 8 } }],
+    foes: [{ id: 'archer-sentry', at: { x: 9, y: 8 } }],
+  }), { touch: true });
+  const magic = page.getByRole('tab', { name: 'Magic' }), tip = page.locator('.tip');
+  await magic.tap();
+  await page.locator('[data-action="cast:electric-arc:0"]').tap();
+  const target = await reveal(page, { x: 9, y: 8 });
+  await page.touchscreen.tap(target.x, target.y);
+  await expect(tip).toContainText('Their Reflex +10 vs DC 21');
+  await expect(tip).not.toContainText('cover');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await page.locator('.bar .row [data-back]').tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await magic.tap();
+  await page.locator('[data-action="cast:breathe-fire:0"]').tap();
+  const at = await reveal(page, { x: 9, y: 8 });
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip).toContainText('Reflex · DC 21');
+  await expect(tip).toContainText('Rooftop Archer, 40% to fail, ~14 damage · +2 cover');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('d20 10 +10 (+2 cover) = 22 vs 21');
+  await expect(page.getByRole('log')).toContainText('Rooftop Archer takes 8 damage');
+});
+
+test('a folded phone shows the cover cost of movement and spell attacks across a reload', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 2, challenge: 'normal',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'ilyrene')!, level: 5 }, at: { x: 4, y: 8 } }],
+    foes: [{ id: 'archer-sentry', at: { x: 10, y: 7 } }],
+  }), { touch: true });
+  const gear = page.getByRole('tab', { name: 'Gear' }), tip = page.locator('.tip'), log = page.getByRole('log');
+  const leave = page.locator('[data-action=leave-cover]'), hero = page.locator('.party-rail .hero').first();
+  await gear.tap();
+  await page.locator('[data-action=take-cover]').tap();
+  await expect(tip).toContainText('+4 now against Rooftop Archer');
+  await expect(tip).toContainText('Ends when you attack');
+  await tip.locator('.go').tap();
+  await expect(hero).toHaveAccessibleName(/Taking cover/);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const badge = hero.locator('.tags i').first();
+  await expect(badge).toHaveText('Cover');
+  await expect.poll(() => badge.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await gear.tap();
+  await leave.tap();
+  await expect(tip).toContainText('Obstacles still give normal cover');
+  await expect(tip).toContainText('+4 drops to +2 against Rooftop Archer');
+  await expect(tip.locator('.budget')).toHaveText('0 actions · 2 left');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await expect(hero).toHaveAccessibleName(/Taking cover/);
+  await leave.tap();
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Ilyrene Vash leaves cover');
+  await expect(hero).not.toHaveAccessibleName(/Taking cover/);
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.getByRole('button', { name: /Undo/ }).tap();
+  await expect(hero).toHaveAccessibleName(/Taking cover/);
+  await page.setViewportSize({ width: 344, height: 570 });
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=drop-prone]').tap();
+  await expect(tip).toContainText('Keep your cover and get +4 AC against ranged attacks');
+  await tip.locator('.cancel-preview').tap();
+  await page.locator('[data-action=step]').tap();
+  const point = await reveal(page, { x: 5, y: 8 });
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(tip).toContainText('Moving ends Take Cover');
+  await page.locator('.bar .row [data-back]').tap();
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:telekinetic-projectile:0"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' }).tap();
+  await expect(tip).toContainText('Ends Take Cover');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Ilyrene Vash casts Telekinetic Projectile');
+  await expect(hero).not.toHaveAccessibleName(/Taking cover/);
+});
+
+test('a wounded archer takes cover and a folded phone can compare a spell attack with a save', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 6, challenge: 'normal',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'ilyrene')!, level: 5 }, at: { x: 6, y: 8 } }],
+    foes: [{ id: 'archer-sentry', at: { x: 11, y: 8 } }],
+  }, [{ action: 'take-cover' }, { action: 'cast:frostbite:0', target: { creatures: ['foe-0'] } }, { action: 'end' }]),
+  { touch: true });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const archer = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' });
+  await expect(log).toContainText('Rooftop Archer takes cover');
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:telekinetic-projectile:0"]').tap();
+  await archer.tap();
+  await expect(tip.locator('.odds strong')).toHaveText('55%');
+  await expect(tip).toContainText('AC +4 greater cover');
+  await expect(tip).toContainText('Ends Take Cover');
+  await expect(tip.locator('.tags')).toContainText('Taking cover');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await page.locator('[data-action="cast:frostbite:0"]').tap();
+  await archer.tap();
+  await expect(tip.locator('.odds strong')).toHaveText('65%');
+  await expect(tip).toContainText('Their Fortitude +7 vs DC 21');
+  await expect(tip).not.toContainText('Ends Take Cover');
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+});
+
+test('a folded phone warns that a Keep Watch strike ends Take Cover', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 1, challenge: 'normal',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'maren')!, level: 5 }, at: { x: 6, y: 8 } }],
+    foes: [{ id: 'zombie-shambler', at: { x: 6, y: 5 } }],
+  }, [{ action: 'take-cover' }, { action: 'watch', target: { creatures: ['maren'] } }, { action: 'end' }]),
+  { touch: true, ask: true });
+  const prompt = page.locator('.prompt'), hero = page.locator('.party-rail .hero').first();
+  await expect(prompt).toContainText('This ends Take Cover');
+  await expect(hero).toHaveAccessibleName(/Taking cover/);
+  await expect.poll(() => lost(page, '.prompt')).toEqual([]);
+  await prompt.getByRole('button', { name: /Use Keep Watch/ }).tap();
+  await expect(page.getByRole('log')).toContainText('Maren Holt intercepts Zombie Shambler');
+  await expect(hero).not.toHaveAccessibleName(/Taking cover/);
+});
+
+test('a folded phone can cross Fire Ray ground, undo, and block the fire at turn end', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 2, challenge: 'normal',
+    party: [{ build: fireCleric(), at: { x: 9, y: 6 } },
+      { build: { ...PREMADES.find(b => b.id === 'ilyrene')!, level: 5 }, at: { x: 8, y: 5 } }],
+    foes: [{ id: 'giant-rat', at: { x: 9, y: 4 } }, { id: 'zombie-shambler', at: { x: 16, y: 7 } }],
+  }), { touch: true, ask: true });
+  const log = page.getByRole('log'), tip = page.locator('.tip'), end = page.locator('.end');
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:fire-ray:0"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Giant Rat' }).tap();
+  await expect(tip).toContainText('3d6 fire at turn end');
+  await settled(page);
+  expect(await lost(page, '.tip')).toEqual([]);
+  const target = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 4 }));
+  expect(target.y).toBeLessThan((await tip.boundingBox())!.y);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await settled(page);
+  expect(await lost(page, '.tip')).toEqual([]);
+  const rat = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 4 }));
+  expect(rat.x).toBeLessThan((await tip.boundingBox())!.x);
+  await page.getByRole('button', { name: 'Cancel preview' }).tap();
+  await page.setViewportSize({ width: 344, height: 570 });
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await page.locator('[data-action="cast:fire-ray:0"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Giant Rat' }).tap();
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Giant Rat takes 44 damage');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await end.tap();
+  await expect(page.locator('.whose')).toContainText('Ilyrene');
+  const step = async (x: number, y: number) => {
+    await page.getByRole('tab', { name: 'Move' }).tap();
+    await page.locator('[data-action=step]').tap();
+    const at = await reveal(page, { x, y });
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(tip.locator('.go')).toBeVisible();
+    if (x === 9) await expect(tip).toContainText('End your turn here · 3d6 fire');
+    else await expect(tip).not.toContainText('3d6 fire');
+    expect(await lost(page, '.tip')).toEqual([]);
+    await tip.locator('.go').tap();
+    await expect.poll(() => where(page, 'ilyrene')).toEqual({ x, y });
+  };
+  await step(9, 4);
+  await expect(end).toContainText('3d6 fire');
+  await expect(page.locator('.party-rail .hero').nth(1)).toHaveAccessibleName(/41 . 41.*Fire Ray/);
+  const badge = page.locator('.party-rail .hero').nth(1).locator('.tags i').first();
+  await expect(badge).toHaveText('Fire');
+  expect(await badge.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(end).toContainText('3d6 fire');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('oil-flames')?.visible)).toBe(true);
+  await step(8, 4);
+  await expect(end).not.toContainText('3d6 fire');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.getByRole('button', { name: /Undo/ }).tap();
+  await expect(end).toContainText('3d6 fire');
+  await page.locator('.party-rail .hero').nth(1).tap();
+  await expect(page.locator('.dossier')).toContainText('End a turn here and take 3d6 fire');
+  await page.locator('.dossier').getByRole('button', { name: 'Close' }).tap();
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:shield:0"]').tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  for (const [width, height] of [[640, 344], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(end).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => lost(page, '.bar-top')).toEqual([]);
+  }
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await expect(page.getByRole('tab', { name: 'Gear' })).toHaveAttribute('aria-selected', 'true');
+  await end.tap();
+  await expect(page.locator('.prompt')).toContainText('11 damage incoming. Shield spell blocks 10, leaving 1');
+  await page.getByRole('button', { name: /Use Shield Block/ }).tap();
+  await expect(log).toContainText('Ilyrene Vash takes 1 damage');
+  await expect(page.locator('.whose')).toContainText('Brannoch');
+  expect(await page.evaluate(() => [window.redline.battle!.e.get('ilyrene').hp, window.redline.battle!.e.rayFires.length,
+    !!window.redline.stage.world.getObjectByName('oil-flames')])).toEqual([40, 0, false]);
+});
+
+test('a folded phone warns both cooks before a swap into Fire Ray and lets a friend pull them clear', async ({ page }) => {
+  const level = 8;
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 4, challenge: 'normal',
+    party: [
+      { build: { ...fireCleric(level), learned: ['early-service'] }, boons: ['half-ticket'], cookWith: 'pip', at: { x: 9, y: 6 } },
+      { build: { ...PREMADES.find(b => b.id === 'maren')!, level }, at: { x: 8, y: 5 } },
+      { build: { ...PREMADES.find(b => b.id === 'pip')!, level }, cookWith: 'brannoch', at: { x: 8, y: 4 } },
+    ],
+    foes: [{ id: 'orc-veteran', name: 'Patrol', at: { x: 9, y: 4 }, against: level }],
+  }), { touch: true });
+  const patrol = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Patrol' });
+  const pip = page.locator('.party-rail .hero', { hasText: 'Pip' }), tip = page.locator('.tip');
+  const move = page.getByRole('tab', { name: 'Move' });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:fire-ray:0"]').tap();
+  await patrol.tap();
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=change-places]').tap();
+  await patrol.tap();
+  await expect(tip).toContainText('You risk 4d6 fire at turn end');
+  await tip.locator('.go').tap();
+  await expect(page.locator('.end')).toContainText('4d6 fire');
+  await move.tap();
+  await page.locator('[data-action=make-room]').tap();
+  await pip.tap();
+  await expect(tip).toContainText('They risk 4d6 fire at turn end');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose')).toContainText('Maren');
+  await expect(pip).toHaveAccessibleName(/Fire Ray/);
+  await move.tap();
+  await page.locator('[data-action=pull-clear]').tap();
+  await pip.tap();
+  await expect(tip).toContainText('Pull Pip Underlark to safety beside you');
+  await tip.locator('.go').tap();
+  await expect.poll(() => where(page, 'pip')).toEqual({ x: 9, y: 5 });
+  await expect(pip).not.toHaveAccessibleName(/Fire Ray/);
+  await expect(page.getByRole('log')).toContainText('Maren Holt pulls Pip Underlark clear');
+});
+
+test('a spell attack stays beside the map on a narrow landscape phone', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 1, challenge: 'normal',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'ilyrene')!, level: 9 }, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'rift-adept', at: { x: 9, y: 3 }, against: 9 }],
+  }), { touch: true });
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:telekinetic-projectile:0"]').tap();
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 3 }));
+  await page.touchscreen.tap(at.x, at.y - 8);
+  const tip = page.locator('.tip');
+  await expect(tip.locator('.go')).toContainText('Telekinetic Projectile');
+  await expect(tip.locator('.go')).toHaveAttribute('aria-description', '2 actions · 1 left');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  expect(await lost(page, '.tip')).toEqual([]);
+  expect((await tip.boundingBox())!.x).toBeGreaterThan(at.x);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Ilyrene Vash casts Telekinetic Projectile');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+});
+
+test('a folded phone can spend the spell to save a steel shield and remember the choice', async ({ page }) => {
+  await openShields(page, { touch: true });
+  const shield = page.locator('[data-action="cast:shield:0"]'), log = page.getByRole('log');
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await expect(shield).toContainText('Block 10');
+  await shield.tap();
+  await expect(shield).toContainText('Active');
+  await expect(shield).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('.party-rail .hero').first().tap();
+  await expect(page.locator('.dossier')).toContainText('Block a physical attack or magic (Hardness 10)');
+  await page.locator('.dossier').getByRole('button', { name: 'Close' }).tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=raise-shield]').tap();
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  const prompt = page.locator('.prompt');
+  await expect(prompt).toContainText('18 damage incoming. Choose one shield.');
+  const spell = prompt.getByRole('button', { name: /Shield spell/ });
+  await expect(spell).toContainText('8 through · Spell spent for the fight');
+  await expect(prompt.getByRole('button', { name: /Steel Shield/ })).toContainText('13 through · 20 → 7 HP (breaks)');
+  expect(await lost(page, '.prompt')).toEqual([]);
+  await spell.tap();
+  await expect(log).toContainText('Shield spell absorbs 10');
+  await expect(log).toContainText('Brannoch Emberhand takes 8 damage');
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(shield).toContainText('Spent');
+  await expect(shield).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => {
+    const b = window.redline.battle!, hero = b.e.get('brannoch');
+    return [b.line.answers.at(-1), hero.hp, hero.shield!.hp, hero.used.has('shield-spell')];
+  })).toEqual([{ action: 'block-spell' }, 52, 20, true]);
+});
+
+test('both shields and the option to save the reaction fit after rotating a folded phone', async ({ page }) => {
+  await openShields(page, { touch: true, ready: true, seed: 1 });
+  const prompt = page.locator('.prompt');
+  await expect(prompt.locator('.block-options button')).toHaveCount(3);
+  await expect(prompt).toContainText('37 through · 20 → 0 HP (shatters)');
+  for (const [width, height] of [[320, 480], [740, 360], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(prompt).toBeInViewport({ ratio: 1 });
+    expect(await lost(page, '.prompt')).toEqual([]);
+  }
+  await prompt.getByRole('button', { name: /Save it/ }).tap();
+  await expect(page.getByRole('log')).toContainText('Brannoch Emberhand takes 42 damage');
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.battle!.e.get('brannoch').hp)).toBe(18);
+});
+
+test('a folded phone can take a hit on steel and keep Shield for later', async ({ page }) => {
+  await openShields(page, { touch: true, ready: true });
+  await page.locator('.prompt').getByRole('button', { name: /Steel Shield/ }).tap();
+  await expect(page.getByRole('log')).toContainText('blocks 5 with the steel shield, which breaks');
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await expect(page.locator('[data-action="cast:shield:0"]')).toContainText('Block 10');
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await expect(page.locator('[data-action=raise-shield]')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('a folded phone can save Shield for the second spell and see the damage left', async ({ page }) => {
+  const build = { ...PREMADES.find(b => b.id === 'ilyrene')!, level: 9 };
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 1, challenge: 'normal',
+    party: [{ build, at: { x: 9, y: 6 } }], foes: [{ id: 'rift-adept', at: { x: 9, y: 3 }, against: 9 }],
+  }), { touch: true, ask: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const shield = page.locator('[data-action="cast:shield:0"]'), prompt = page.locator('.prompt');
+  await expect(shield).toContainText('Block 15');
+  await shield.tap();
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(prompt).toContainText('4 damage incoming. Shield spell blocks 4, leaving 0. Spend it for the fight?');
+  expect(await lost(page, '.prompt')).toEqual([]);
+  await prompt.getByRole('button', { name: /Save it/ }).tap();
+  await expect(prompt).toContainText('10 damage incoming. Shield spell blocks 10, leaving 0. Spend it for the fight?');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(prompt).toBeInViewport({ ratio: 1 });
+  expect(await lost(page, '.prompt')).toEqual([]);
+  await prompt.getByRole('button', { name: /Use Shield Block/ }).tap();
+  await expect(page.getByRole('log')).toContainText('Shield spell absorbs 10');
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await expect(shield).toContainText('Spent');
+  expect(await page.evaluate(() => window.redline.battle!.e.get('ilyrene').hp)).toBe(65);
+});
+
+test('Shield Block warns about breaking the shield before the rider commits', async ({ page }) => {
+  await openDuel(page, 1, PREMADES.find(b => b.id === 'maren')!, 'orc-veteran', { touch: true, ask: true });
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  const raise = page.locator('[data-action=raise-shield]');
+  await gear.tap();
+  await raise.tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  const prompt = page.locator('.prompt');
+  await expect(prompt).toContainText('Block 5 of 16 damage? 11 damage gets through. Steel Shield 20 → 9 HP (breaks).');
+  expect(await lost(page, '.prompt')).toEqual([]);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(prompt).toBeInViewport({ ratio: 1 });
+  expect(await lost(page, '.prompt')).toEqual([]);
+  await prompt.getByRole('button', { name: /Use Shield Block/ }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await gear.tap();
+  await expect(raise).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => {
+    const m = window.redline.battle!.e.get('maren');
+    return [m.hp, m.shield!.hp, m.shield!.raised];
+  })).toEqual([10, 9, false]);
+});
+
+test('Reactive Shield shows the hit it will stop on a folded phone', async ({ page }) => {
+  await openDuel(page, 9, PREMADES.find(b => b.id === 'maren')!, 'giant-rat', { touch: true, ask: true });
+  const prompt = page.locator('.prompt');
+  await expect(prompt).toContainText('Giant Rat rolled 19. Raise AC from 18 to 20 to turn a hit into a miss?');
+  await expect(prompt.getByRole('button', { name: /Save it/ })).toBeVisible();
+  expect(await lost(page, '.prompt')).toEqual([]);
+  await prompt.getByRole('button', { name: /Use Reactive Shield/ }).tap();
+  await expect(prompt).toBeHidden();
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await page.getByRole('button', { name: 'Combat log' }).tap();
+  await expect(page.getByRole('log').locator('small').filter({ hasText: 'Reactive Shield' })).toContainText('19 vs 20 [AC +2 Reactive Shield]');
+});
+
+for (const level of [1, 3]) test(`Dizzying Colors at level ${level} distinguishes immunity from a better save on a folded phone`, async ({ page }) => {
+  const build = { ...PREMADES.find(b => b.id === 'ilyrene')!, subclass: 'mentalism', level };
+  const fight = new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 3, challenge: 'easy',
+    party: [{ build, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'wight', at: { x: 9, y: 5 } }, { id: 'sewer-ooze', at: { x: 9, y: 4 } }],
+  });
+  await resumeFight(page, fight, { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:dizzying-colors:0"]').tap();
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 5 }));
+  await page.touchscreen.tap(at.x, at.y);
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Sewer Ooze · Immune to visual effects');
+  await expect(tip).toContainText('Failure blinds and stuns · Success dazzles');
+  if (level === 1) {
+    await expect(tip).toContainText('Will · DC 17 · Rank 1');
+    await expect(tip).toContainText('Barrow Wight, 5% to fail · Level 3 improves the save by one degree');
+    await expect(tip).toContainText('30% dazzled only');
+  } else {
+    await expect(tip).toContainText('Will · DC 19 · Rank 2');
+    await expect(tip).toContainText('Barrow Wight, 45% to fail');
+    await expect(tip).toContainText('50% dazzled only');
+    await expect(tip).not.toContainText('improves the save');
+  }
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  const log = page.getByRole('log');
+  await expect(log).toContainText('Sewer Ooze · Immune to visual effects');
+  await expect(log).not.toContainText('Sewer Ooze: Will save');
+  await expect(log).toContainText(level === 1 ? 'Rank 1 vs level 3 · failure → success' : 'd20 2 +9 = 11 vs 19');
+  expect(await page.evaluate(() => window.redline.battle!.e.get('foe-0').effects.map(x => x.id))).toEqual(
+    level === 1 ? ['dazzled'] : ['dazzled', 'stunned', 'blinded']);
+});
+
+test('a folded phone previews a hidden archer, loses the arc and keeps one action after reload', async ({ page }) => {
+  await openHiddenArcher(page, 9, true);
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  await page.locator('[data-action="cast:force-barrage:0"]').tap();
+  await expect(tip).toContainText('Force Barrage needs a visible target');
+  await page.locator('[data-action="cast:electric-arc:0"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' }).tap();
+  await expect(tip.locator('.odds strong')).toHaveText('21%');
+  await expect(tip).not.toContainText('+2 cover');
+  await expect(tip).toContainText('Hidden · DC 9 flat check · 40% go wide');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.getByRole('button', { name: 'Cast at 1 target', exact: true }).tap();
+  await expect(log).toContainText('Electric Arc misses Rooftop Archer');
+  await expect(log).toContainText('Hidden · flat check 6 vs 9');
+  await expect(log).not.toContainText('Reflex save');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await expect(log).toContainText('Electric Arc misses Rooftop Archer');
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:force-bolt:0"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' }).tap();
+  await expect(tip).toContainText('Hidden · DC 9 flat check · 40% go wide');
+  await expect(tip).not.toContainText('Never misses');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 0 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+});
+
+test('a folded phone can review and replace a risky last target before casting Electric Arc', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', challenge: 'easy', seed: 14,
+    party: [{ build: PREMADES.find(b => b.id === 'ilyrene')!, at: { x: 7, y: 5 } }],
+    foes: [
+      { id: 'archer-sentry', at: { x: 7, y: 9 } },
+      { id: 'cultist', at: { x: 10, y: 5 } },
+      { id: 'goblin-warrior', at: { x: 8, y: 3 } },
+    ],
+  }), { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:electric-arc:0"]').tap();
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const pick = (name: string) => page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name }).tap();
+  const cast = page.getByRole('button', { name: 'Cast at 2 targets', exact: true });
+  await pick('Riftbound Cultist');
+  await pick('Rooftop Archer');
+  await expect(tip).toContainText('Hidden · DC 9 flat check · 40% go wide');
+  await expect(cast).toHaveAttribute('aria-description', '2 actions · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await pick('Goblin Warrior');
+  await expect(tip).toContainText('Goblin Warrior');
+  await expect(tip).not.toContainText('go wide');
+  await expect(cast).toBeVisible();
+  await pick('Goblin Warrior');
+  await expect(page.getByRole('button', { name: 'Cast at 1 target', exact: true })).toBeVisible();
+  await pick('Rooftop Archer');
+  await expect(log).not.toContainText('casts Electric Arc');
+  await cast.tap();
+  await expect(log).toContainText('Electric Arc misses Rooftop Archer');
+  await expect(log).toContainText('Riftbound Cultist takes 10 damage');
+  await expect(log).not.toContainText('Goblin Warrior takes');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+});
+
+test('a folded phone assigns both Force Barrage shards before one check in dim light', async ({ page }) => {
+  const rng = new SeededRng(2);
+  const build = randomBuild('test', () => rng.next(), { cls: 'wizard', ancestry: 'human' });
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', twist: 'dark', challenge: 'easy', seed: 1,
+    party: [{ build, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'cultist', at: { x: 9, y: 4 } }],
+  }), { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:force-barrage:1"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Riftbound Cultist' }).tap();
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  await expect(tip).toContainText('2 shards');
+  await expect(tip).toContainText('dim light · DC 5 flat check · 20% go wide');
+  await expect(page.locator('.barrage')).toContainText('2 shards Riftbound Cultist 4–10 damage · 80% to hit');
+  await expect(tip).not.toContainText('Never misses');
+  await expect(tip.locator('em')).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Cast at 1 target', exact: true }).tap();
+  await expect(log).toContainText('Force Barrage reaches Riftbound Cultist');
+  await expect(log).toContainText('dim light · flat check 11 vs 5');
+  await expect(log).toContainText('Riftbound Cultist takes 10 damage');
+  await expect(log).toContainText('5 force + 5 force');
+});
+
+test('a folded phone stacks, splits and reclaims heightened shards before committing', async ({ page }) => {
+  await openBarrage(page, 9, true);
+  const pick = (name: string) => page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name }).tap();
+  const tray = page.locator('.barrage'), rows = tray.locator(':scope > div');
+  const main = 'Riftbound Cultist', goblin = 'Goblin Warrior', wight = 'Barrow Wight';
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const barrage = (n: number) => page.getByRole('button', { name: `Force Barrage, ${n} shards,` });
+  await barrage(9).tap();
+  await expect(page.locator('.tip')).toContainText('9 shards · 1d4+1 force each');
+  await pick(main);
+  await expect(rows).toContainText(['9 shards Riftbound Cultist 18–45 damage']);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await barrage(3).tap();
+  await pick(goblin);
+  await pick(main);
+  await pick(main);
+  await expect(tray).toContainText('Redirect the last shard');
+  await pick(wight);
+  await expect(rows).toContainText(['1 shard Goblin Warrior', '1 shard Riftbound Cultist', '1 shard Barrow Wight']);
+  for (let i = 0; i < 3; i++) await pick(goblin);
+  await expect(tray).toHaveCount(0);
+  await expect(page.locator('.confirm')).toBeDisabled();
+  await barrage(6).tap();
+  await pick(main);
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 6 }));
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(rows).toHaveCount(2);
+  await pick(goblin);
+  await pick(wight);
+  await expect(rows).toContainText(['3 shards Riftbound Cultist 6–15 damage', '2 shards Goblin Warrior 4–10 damage', '1 shard Barrow Wight 2–5 damage']);
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  const cast = page.getByRole('button', { name: 'Cast at 3 targets', exact: true });
+  await expect(cast).toHaveAttribute('aria-description', '2 actions · 1 left');
+  expect(await lost(page, '.bar-top')).toEqual([]);
+  await page.setViewportSize({ width: 640, height: 344 });
+  await expect(cast).toBeInViewport({ ratio: 1 });
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  expect(await lost(page, '.bar-top')).toEqual([]);
+  await expect(page.getByRole('log')).not.toContainText('casts Force Barrage');
+  await cast.tap();
+  const log = page.getByRole('log');
+  await expect(log).toContainText('Riftbound Cultist takes 11 damage');
+  await expect(log).toContainText('Goblin Warrior takes 5 damage');
+  await expect(log).toContainText('Barrow Wight takes 4 damage');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.battle!.e.enemies(window.redline.battle!.e.active!).map(x => x.hp))).toEqual([49, 13, 116]);
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:force-bolt:0"]').tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('3d4+3 force');
+  await pick(wight);
+  await expect(tip).toContainText('Never misses. 6–15 damage');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 0 left');
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Barrow Wight takes 8 damage');
+});
+
+test('a folded phone attaches Light, checks Heal and dismisses the orb', async ({ page }) => {
+  await resumeFight(page, dimCleric(), { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const maren = page.locator('.party-rail .hero').filter({ hasText: 'Maren' });
+  await page.locator('[data-action="cast:light:0"]').tap();
+  await maren.tap();
+  await expect(tip).toContainText('Follows Maren Holt');
+  await expect(tip).toContainText('Lights you, Maren Holt for enemies too');
+  await expect(tip).not.toContainText('flat check');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('casts Light');
+  await page.locator('[data-action="cast:heal:0"]').tap();
+  await maren.tap();
+  await expect(tip).toContainText('Restores 1d8');
+  await expect(tip).not.toContainText('flat check');
+  await page.locator('[data-action="move-light:1"]').tap();
+  await maren.tap();
+  await expect(tip).toContainText('Back in dim light');
+  await expect(tip.locator('.go')).toContainText('Dismiss Light');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('dismisses Light');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('light-orb'))).toBe(false);
+});
+
+test('a folded phone places a replacement light on the map after resuming four orbs', async ({ page }) => {
+  const fight = new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', twist: 'dark', challenge: 'easy', seed: 2,
+    party: [dimCleric().plan.party[0]!], foes: [{ id: 'giant-rat', at: { x: 8, y: 12 } }],
+  }, [6, 7, 8, 9].flatMap(x => [{ action: 'cast:light:0', target: { point: { x, y: 5 } } }, { action: 'end' }]));
+  await resumeFight(page, fight, { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const tip = page.locator('.tip');
+  await page.locator('[data-action="cast:light:0:replace:2"]').tap();
+  const to = { x: 9, y: 8 };
+  await settled(page, to);
+  const at = await page.evaluate(p => window.redline.stage.screenOf(p), to);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip).toContainText('Replace Light 2');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.battle!.e.orbs.map(o => o.at))).toEqual([
+    { x: 6, y: 5 }, { x: 8, y: 5 }, { x: 9, y: 5 }, to,
+  ]);
+  await page.locator('[data-action="move-light:2"]').tap();
+  await settled(page, to);
+  const orb = await page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const glow = stage.world.children.find(o => o.name === 'light-orb' && o.position.z > stage.middle(battle!.e.active!.id).z)!;
+    const core = glow.getObjectByName('light-core')!;
+    return stage.project(core.getWorldPosition(core.position.clone()));
+  });
+  await page.touchscreen.tap(orb.x, orb.y);
+  await expect(tip.locator('.go')).toContainText('Dismiss Light');
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('dismisses Light');
+  expect(await page.evaluate(() => window.redline.battle!.e.orbs.map(o => o.slot))).toEqual([1, 3, 4]);
+});
+
+test('a folded phone distinguishes targeted and area Heal in dim light', async ({ page }) => {
+  await resumeFight(page, dimCleric(), { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  await page.locator('[data-action="cast:heal:2"]').tap();
+  await expect(tip).toContainText('Maren Holt');
+  await expect(tip).not.toContainText('flat check');
+  await page.locator('[data-action="cast:heal:1"]').tap();
+  await page.locator('.party-rail .hero').filter({ hasText: 'Maren' }).tap();
+  await expect(tip).toContainText('Restores 1d8+8');
+  await expect(tip).toContainText('dim light · DC 5 flat check · 20% go wide');
+  await expect(tip.locator('em')).toBeInViewport({ ratio: 1 });
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Heal misses Maren Holt');
+  await expect(log).toContainText('dim light · flat check 2 vs 5');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBe(6);
+});
+
+test('a folded phone can confirm a Seek by portrait and resume after a failed search', async ({ page }) => {
+  await openHiddenArcher(page, 9, true);
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const skills = page.getByRole('tab', { name: 'Skills' });
+  const archer = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' });
+  await skills.tap();
+  await page.locator('[data-action=seek]').tap();
+  await expect(tip).toContainText('Only you spot them');
+  await archer.tap();
+  await expect(tip).toContainText('Seek · 30-foot cone');
+  await expect(tip).toContainText('45% to spot');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 2 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Ilyrene Vash finds no one');
+  await expect(log).toContainText('10 vs Stealth DC 16 (+2 cover) · still hidden');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.locator('[data-action=hero-point]').tap();
+  await tip.locator('.go').tap();
+  await skills.tap();
+  await page.locator('[data-action=seek]').tap();
+  await archer.tap();
+  await expect(tip).toContainText('roll twice, keep the better');
+  await expect(tip).toContainText('70% to spot');
+  expect(await lost(page, '.tip')).toEqual([]);
+});
+
+test('a folded phone searches for two archers with one roll and keeps dim light after success', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', twist: 'dark', seed: 94, challenge: 'easy',
+    party: [{ build: PREMADES[0]!, at: { x: 7, y: 5 } }],
+    foes: [{ id: 'archer-sentry', at: { x: 7, y: 9 } }, { id: 'archer-sentry', at: { x: 8, y: 9 } }],
+  }), { touch: true });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await page.locator('[data-action=seek]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer 1' }).tap();
+  await expect(tip).toContainText('One Perception roll');
+  await expect(tip).toContainText('Rooftop Archer 1');
+  await expect(tip).toContainText('Rooftop Archer 2');
+  await expect(tip).toContainText('60% to spot');
+  await expect(tip).toContainText('Still concealed · DC 5');
+  await settled(page);
+  expect(await page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const top = document.querySelector('.tip')!.getBoundingClientRect().top;
+    const bottom = document.querySelector('.log')!.getBoundingClientRect().bottom;
+    return battle!.e.enemies(battle!.e.get('maren')).every(x => {
+      const y = stage.project(stage.middle(x.id)).y;
+      return y < top && y > bottom;
+    });
+  })).toBe(true);
+  await expect(tip.locator('.go')).toBeInViewport({ ratio: 1 });
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Maren Holt spots Rooftop Archer 1, Rooftop Archer 2');
+  await expect(log).toContainText('Seek · Perception d20 12 +7');
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  expect(await page.evaluate(() => {
+    const { e } = window.redline.battle!, c = e.get('maren');
+    return e.enemies(c).map(x => e.flatDc(c, x));
+  })).toEqual([5, 5]);
+});
+
+test('a folded phone keeps the fallen bard’s buffs until the right initiative after a reload', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 3, challenge: 'normal',
+    party: [{ build: PREMADES[5]!, at: { x: 9, y: 6 }, state: { hp: 1, wounded: 3, heroPoints: 0 } },
+      { build: PREMADES[0]!, at: { x: 9, y: 10 } }],
+    foes: [{ id: 'wolf', at: { x: 9, y: 5 } }],
+  }, [{ action: 'cast:courageous-anthem:0' }, { action: 'cast:guidance:0', target: { creatures: ['maren'] } }, { action: 'end' }]), { touch: true });
+  const party = page.locator('.party-rail'), maren = party.getByRole('button', { name: /Maren Holt/ });
+  await expect(party.getByRole('button', { name: /Fizzwick the Loud, Dead/ })).toBeVisible();
+  await expect(maren).toHaveAccessibleName(/Courageous Anthem, Guidance/);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(maren).toHaveAccessibleName(/Courageous Anthem, Guidance/);
+  await page.locator('.end').tap();
+  await expect(page.locator('.whose')).toContainText('Maren Holt');
+  await expect(maren).not.toHaveAccessibleName(/Courageous Anthem|Guidance/);
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+});
+
+test('a folded phone rejects a second Guidance and lets the ally choose a critical hit', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 44, challenge: 'normal',
+    party: [{ build: PREMADES[5]!, at: { x: 9, y: 6 } }, { build: PREMADES[0]!, at: { x: 8, y: 6 } }],
+    foes: [{ id: 'goblin-pyro', at: { x: 9, y: 5 } }],
+  }), { touch: true, ask: true });
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  const ally = order.getByRole('button', { name: 'Maren Holt' });
+  const tip = page.locator('.tip'), prompt = page.locator('.prompt');
+  const spell = page.locator('[data-action="cast:guidance:0"]');
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await spell.tap();
+  await ally.tap();
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await spell.tap();
+  await ally.tap();
+  await expect(tip).toContainText('Already had Guidance this fight');
+  await expect(tip.locator('.go')).toHaveCount(0);
+  await order.getByRole('button', { name: 'Fizzwick the Loud' }).tap();
+  await expect(tip.locator('.go')).toBeVisible();
+  await page.locator('.bar .row [data-back]').tap();
+  await page.locator('.end').tap();
+  await expect(page.locator('.whose')).toContainText('Maren Holt');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.locator('[data-action="strike:main:longsword"]').tap();
+  await order.getByRole('button', { name: 'Goblin Pyro' }).tap();
+  await expect(tip).toContainText('+1 guidance');
+  await tip.locator('.go').tap();
+  await expect(prompt).toContainText('Longsword against Goblin Pyro · +9 → +10');
+  await expect(prompt).toContainText('Fizzwick the Loud’s next turn');
+  await expect.poll(() => lost(page, '.prompt')).toEqual([]);
+  await prompt.getByRole('button', { name: /Use Guidance/ }).tap();
+  await expect(page.getByRole('log')).toContainText('d20 17 +9 (+1 guidance) = 27 vs 17');
+});
+
+test('a folded phone can keep saving Guidance after a missed attack without spending a reaction', async ({ page }) => {
+  await openGuidance(page, { touch: true });
+  await page.setViewportSize({ width: 320, height: 480 });
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  const prompt = page.locator('.prompt'), log = page.getByRole('log'), tip = page.locator('.tip');
+  const badge = page.locator('.party-rail .hero .tags i').first();
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:guidance:0"]').tap();
+  await order.getByRole('button', { name: 'Fizzwick the Loud' }).tap();
+  await expect(tip).toContainText('Choose before rolling');
+  await tip.locator('.go').tap();
+  await expect(badge).toHaveText('Guide');
+  await expect.poll(() => badge.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.locator('[data-action="strike:main:rapier"]').tap();
+  await order.getByRole('button', { name: 'Goblin Pyro' }).tap();
+  for (const bonus of ['+6 → +7', '+1 → +2']) {
+    await expect(tip).toContainText('+1 guidance');
+    await tip.locator('.go').tap();
+    await expect(prompt).toContainText('Rapier against Goblin Pyro · ' + bonus);
+    await expect.poll(() => lost(page, '.prompt')).toEqual([]);
+    await prompt.getByRole('button', { name: /Save it/ }).tap();
+    if (bonus === '+6 → +7') {
+      await expect(log).toContainText('d20 10 +6 = 16 vs 17');
+      await expect(page.getByLabel('Reaction ready')).toBeVisible();
+      await expect(badge).toHaveText('Guide');
+      await expect(tip).toContainText('−5 multiple attacks, +1 guidance');
+    }
+  }
+  await expect(prompt).toContainText('Reflex save');
+  await prompt.getByRole('button', { name: /Use Guidance/ }).tap();
+  await expect(log).toContainText('d20 10 +6 (+1 guidance) = 17 vs 17');
+  await expect(log).toContainText('Fizzwick the Loud takes 3 damage');
+});
+
+test('a folded phone can reserve Guidance for a save through rotation and reload', async ({ page }) => {
+  await openGuidance(page, { touch: true, anthem: true });
+  const tip = page.locator('.tip'), log = page.getByRole('log'), prompt = page.locator('.prompt');
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  const spell = page.locator('[data-action="cast:guidance:0"]');
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await spell.tap();
+  await order.getByRole('button', { name: 'Fizzwick the Loud' }).tap();
+  await expect(tip).toContainText('Attacks already have a status bonus');
+  await expect(page.locator('.party-rail .hero .tags i').first()).toHaveText('Song');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(spell).toContainText('Spent');
+  await expect(page.locator('.party-rail .hero')).toHaveAccessibleName(/Guidance/);
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action="strike:main:rapier"]').tap();
+  await order.getByRole('button', { name: 'Goblin Pyro' }).tap();
+  await expect(tip).toContainText('+1 anthem');
+  await expect(tip).not.toContainText('+1 guidance');
+  await tip.locator('.go').tap();
+  await expect(prompt).toContainText('Reflex save · +6 → +7 vs DC 17');
+  await expect(log).not.toContainText('Reflex save,');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  for (const [width, height] of [[320, 480], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(prompt).toContainText('Ends at the start of your next turn');
+    await expect(prompt.getByRole('button', { name: /Use Guidance/ })).toBeInViewport({ ratio: 1 });
+    await expect(prompt.getByRole('button', { name: /Save it/ })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => lost(page, '.prompt')).toEqual([]);
+  }
+  await prompt.getByRole('button', { name: /Use Guidance/ }).tap();
+  await expect(log).toContainText('d20 10 +6 (+1 guidance) = 17 vs 17');
+  await expect(log).toContainText('Fizzwick the Loud takes 3 damage');
+  await expect(page.locator('.party-rail .hero')).not.toHaveAccessibleName(/Guidance/);
+});
+
+test('a folded phone shows which skills Monster Hunter uses as the ranger changes training', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 7, { largeText: true });
+  await page.getByRole('button', { name: /^Party/ }).tap();
+  await page.locator('[data-hero=pip]').getByRole('button', { name: 'Swap' }).tap();
+  await page.locator('[data-pick=grukka]').tap();
+  await page.locator('[data-hero=grukka]').getByRole('button', { name: 'Edit' }).tap();
+  await page.locator('.stations').getByRole('button', { name: 'Class' }).tap();
+  const edge = page.locator('[data-pick=outwit]');
+  await expect(edge).toContainText('Recall Knowledge');
+  await edge.tap();
+  await page.locator('.stations').getByRole('button', { name: 'Training' }).tap();
+  const feat = page.locator('[data-pick=monster-hunter]');
+  await feat.tap();
+  await expect(feat).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-pick=arcana]')).toContainText('Arcana or Crafting');
+  await expect(page.locator('[data-pick=crafting]')).toContainText('Crafting or Arcana');
+  await expect(page.locator('[data-pick=nature]')).toContainText('Identify animals');
+  await expect(page.locator('[data-pick=occultism]')).toContainText('Identify oozes');
+  const religion = page.locator('[data-pick=religion]');
+  await expect(religion).toContainText('Identify undead and fiends');
+  await expect(religion).toHaveAttribute('aria-pressed', 'false');
+  await expect(religion.locator('em')).toHaveText('+1');
+  await religion.tap();
+  await expect(religion).toHaveAttribute('aria-pressed', 'true');
+  await expect(religion.locator('em')).toHaveText('+4');
+  await page.locator('[data-pick=twin-takedown]').tap();
+  await expect(religion).not.toContainText('Identify undead and fiends');
+});
+
+test('Battle Medicine on a folded phone compares both DCs, cancels and saves a failed treatment', async ({ page }) => {
+  await openMedicine(page, 20, true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  const trained = page.locator('[data-action="battle-medicine"]'), expert = page.locator('[data-action="battle-medicine:expert"]');
+  const patient = page.locator('.party-rail .hero', { hasText: 'Brannoch' }), tip = page.locator('.tip');
+  await expect(trained).toBeInViewport({ ratio: 0.95 });
+  await expect(expert).toBeInViewport({ ratio: 0.95 });
+  await trained.tap();
+  await patient.tap();
+  await expect(tip).toContainText('80%');
+  await expect(tip).toContainText('5% critical failure · 1d8 damage');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await expert.tap();
+  await patient.tap();
+  await expect(tip).toContainText('55%');
+  await expect(tip).toContainText('Medicine +10 vs 20');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(tip.locator('.go')).toBeInViewport({ ratio: 1 });
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('patches up Brannoch Emberhand: failure');
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('brannoch').used.has('battle-medicine'))).toBe(true);
+});
+
+test('First Aid treats a friend on a small screen without using their Battle Medicine attempt', async ({ page }) => {
+  await openMedicine(page, 12, true, true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  const patient = page.locator('.party-rail .hero', { hasText: 'Brannoch' }), tip = page.locator('.tip');
+  await page.locator('[data-action="first-aid"]').tap();
+  await patient.tap();
+  await expect(tip).toContainText('Stabilizes at 0 HP. Still unconscious.');
+  await expect(tip).toContainText('5% critical failure · Dying +1');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('stabilizes Brannoch Emberhand');
+  await expect(patient).toHaveAccessibleName(/wounded 1/);
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await page.locator('[data-action="battle-medicine"]').tap();
+  await patient.tap();
+  await expect(tip).toContainText('Wakes them');
+  await expect(tip).toContainText('1d8 damage · Dying 2');
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('patches up Brannoch Emberhand');
+});
+
+for (const lucky of [false, true]) test(`a medic can risk a rescue on a folded phone · use a Hero Point ${lucky}`, async ({ page }) => {
+  await openMedicine(page, 172, true, true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const tip = page.locator('.tip'), patient = page.locator('.party-rail .hero', { hasText: 'Brannoch' });
+  if (lucky) {
+    await page.locator('[data-action=hero-point]').tap();
+    await tip.locator('.go').tap();
+    await expect(page.locator('[data-action=hero-point]')).toHaveCount(0);
+  }
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await page.locator('[data-action="battle-medicine"]').tap();
+  await patient.tap();
+  await expect(tip).toContainText(lucky ? '96%' : '80%');
+  await expect(tip).toContainText(lucky ? '<1% critical failure' : '5% critical failure');
+  await expect(tip).toContainText('1d8 damage · Dying +1');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText(lucky ? 'comes around, wounded 1' : 'Brannoch Emberhand is dying 2');
+  await expect(patient).toHaveAccessibleName(lucky ? /wounded 1/ : /dying 2/);
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(patient).toHaveAccessibleName(lucky ? /wounded 1/ : /dying 2/);
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+});
+
+test('Swipe on a folded phone lets you change the pair, cancel and confirm after rotating', async ({ page }) => {
+  await openSwipe(page, true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const pick = (name: string) => page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name }).tap();
+  const swipe = page.locator('[data-action="swipe"]'), tip = page.locator('.tip');
+  await expect(swipe).toBeInViewport({ ratio: 0.95 });
+  await swipe.tap();
+  await expect(tip).toContainText('Counts as two attacks');
+  await pick('Goblin Pyro');
+  await expect(page.locator('.swipe')).toContainText('No foe beside Goblin Pyro');
+  await pick('Wolf');
+  await expect(tip).toContainText('Pick a foe beside Goblin Pyro');
+  await expect(page.locator('.confirm')).toHaveAccessibleName('Swipe one');
+  await pick('Goblin Pyro');
+  await expect(page.locator('.confirm')).toBeDisabled();
+  await pick('Wolf');
+  await pick('Goblin Warrior');
+  const rows = page.locator('.swipe > div');
+  await expect(rows).toContainText(['80% Wolf AC 18 · 30% crit', '75% Goblin Warrior AC 19 · 25% crit']);
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  await expect(tip).toBeHidden();
+  await expect(rows.last()).toContainText('11 HP · About 9 damage, 17 on a critical');
+  await expect.poll(() => lost(page, '.bar-top')).toEqual([]);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await swipe.tap();
+  await pick('Goblin Warrior');
+  await pick('Wolf');
+  await pick('Goblin Warrior');
+  await expect(rows).toHaveCount(1);
+  await pick('Goblin Warrior');
+  await page.setViewportSize({ width: 568, height: 320 });
+  const confirm = page.getByRole('button', { name: 'Swipe both', exact: true });
+  await expect(confirm).toHaveAttribute('aria-description', '2 actions · 1 left');
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.bar-top')).toEqual([]);
+  await confirm.tap();
+  await expect(page.getByRole('log')).toContainText('Goblin Warrior takes 20 damage');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('[data-action="strike:main:battle-axe"]')).toContainText('−10');
+  await expect(page.getByRole('log')).toContainText('Wolf takes 20 damage');
+});
+
+test('a landscape phone shows the current penalty and extra scimitar damage before a follow-up Swipe', async ({ page }) => {
+  await openSwipe(page, true, true);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.locator('[data-action="swipe"]').tap();
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  for (const name of ['Wolf', 'Goblin Warrior']) await order.getByRole('button', { name }).tap();
+  const tray = page.locator('.swipe');
+  await expect(tray).toContainText('One roll at +8');
+  await expect(tray.locator('div')).toContainText(['55% Wolf AC 18 · 5% crit', '50% Goblin Warrior AC 19 · 5% crit']);
+  await expect(tray.locator('small')).toContainText(['26 HP · About 9 damage, 17 on a critical', '11 HP · About 9 damage, 17 on a critical']);
+  const confirm = page.getByRole('button', { name: 'Swipe both', exact: true });
+  await expect(confirm).toHaveAttribute('aria-description', '2 actions · 0 left');
+  await expect.poll(() => lost(page, '.bar-top')).toEqual([]);
+  await confirm.tap();
+  const log = page.getByRole('log');
+  await expect(log).toContainText('d20 10 +12 (−5 multiple attacks, +1 sweep) = 18 vs 18');
+  await expect(log).toContainText('Wolf takes 8 damage');
+  await expect(log).toContainText('Maren Holt misses Goblin Warrior with Swipe');
+});
+
+test('a folded phone can cancel Sure Strike and keep a prone crossbow shot ready through Continue', async ({ page }) => {
+  await openSureStrike(page, true, true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const sure = page.locator('[data-action="cast:sure-strike:0"]'), tip = page.locator('.tip');
+  await sure.tap();
+  await expect(tip).toContainText('21% → 70% to hit');
+  await expect(tip).toContainText('1 action · 1 left');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await sure.tap();
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  const shot = page.locator('[data-action="strike:main:crossbow"]');
+  await expect(shot).toHaveClass(/suggested/);
+  await expect(shot).toBeInViewport({ ratio: 0.95 });
+  await shot.tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' }).tap();
+  await expect(tip.locator('.odds strong')).toHaveText('70%');
+  await expect(tip).toContainText('Ignores prone and hidden');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Sure Strike rolled 14 and 1');
+});
+
+test('a landscape phone distinguishes an attack from a save before spending Sure Strike', async ({ page }) => {
+  await openSureStrike(page, false, true);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const sure = page.locator('[data-action="cast:sure-strike:0"]'), tip = page.locator('.tip');
+  const archer = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' });
+  await sure.tap();
+  await expect(tip).toContainText('30% → 75% to hit');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.locator('[data-action="cast:hand-of-the-apprentice:0"]')).toHaveClass(/suggested/);
+  await page.locator('[data-action="bond:sure-strike"]').tap();
+  await expect(tip).toContainText('Restores the slot for a later fight');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('recovers Sure Strike');
+  await expect(sure).toContainText('Spent');
+  await expect(sure).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('[data-action="cast:fear:0"]').tap();
+  await archer.tap();
+  await expect(tip).toContainText('Sure Strike expires unused');
+  await expect(tip).toContainText('Hidden · DC 9 flat check');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await page.locator('.bar .row [data-back]').tap();
+  await page.locator('[data-action="cast:telekinetic-projectile:0"]').tap();
+  await archer.tap();
+  await expect(tip.locator('.odds strong')).toHaveText('75%');
+  await expect(tip).not.toContainText('expires unused');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Sure Strike rolled 19 and 18');
+});
+
+test('a folded phone can cast and Sustain Bless after resuming', async ({ page }) => {
+  await openAura(page, 'bless', { touch: true, casting: true });
+  await page.setViewportSize({ width: 320, height: 480 });
+  const magic = page.getByRole('tab', { name: 'Magic' }), tip = page.locator('.tip');
+  await magic.tap();
+  await page.locator('[data-action="cast:bless:0"]').tap();
+  await expect(tip).toContainText('Bless · 15 ft');
+  await expect(tip).not.toContainText('Maren');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await page.locator('.bar .confirm').tap();
+  await expect(page.getByRole('log')).toContainText('casts Bless');
+  await page.locator('.end').tap();
+  await expect(page.locator('.whose')).toContainText('Maren Holt');
+  await page.locator('.end').tap();
+  await expect(page.locator('.whose')).toContainText('Brannoch Emberhand');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await magic.tap();
+  const expand = page.locator('[data-action="sustain:bless"]');
+  await expand.tap();
+  await expect(tip).toContainText('Maren Holt · New');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await page.locator('.bar [data-back]').tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await expand.tap();
+  await page.locator('.bar .confirm').tap();
+  await expect(page.getByRole('log')).toContainText('sustains Bless');
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+});
+
+test('a landscape phone can Sustain Bane and distinguish an affected foe from a new save', async ({ page }) => {
+  await openAura(page, 'bane', { touch: true, casting: true });
+  await page.setViewportSize({ width: 568, height: 320 });
+  const magic = page.getByRole('tab', { name: 'Magic' }), tip = page.locator('.tip');
+  await magic.tap();
+  await page.locator('[data-action="cast:bane:0"]').tap();
+  await expect(tip).toContainText('Goblin Warrior, 65% to fail');
+  await expect(tip).not.toContainText('Rooftop Archer');
+  await page.locator('.bar .confirm').tap();
+  await expect(page.getByRole('log')).toContainText('Goblin Warrior: Will save, critical failure');
+  await page.locator('.end').tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await magic.tap();
+  await page.locator('[data-action="sustain:bane"]').tap();
+  await expect(tip).toContainText('Goblin Warrior · Already affected');
+  await expect(tip).toContainText('Rooftop Archer, 45% to fail');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await page.locator('.bar .confirm').tap();
+  await expect(page.getByRole('log')).toContainText('Rooftop Archer: Will save, failure');
+});
+
+test('a folded phone previews a new Bane save along a Stride without rolling early', async ({ page }) => {
+  await openAura(page, 'bane', { touch: true });
+  const log = page.getByRole('log'), tip = page.locator('.tip');
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action="stride"]').tap();
+  const at = await reveal(page, { x: 5, y: 8 });
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip).toContainText('Bane · Will save for Rooftop Archer');
+  await expect(tip).not.toContainText('Goblin Warrior');
+  await expect(log).not.toContainText('Rooftop Archer: Will save');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Rooftop Archer: Will save, failure');
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+});
+
+test('a folded phone can review Reach Spell and keep the exact touch boundary through Continue', async ({ page }) => {
+  await openSpellshape(page, 'heal', true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const tip = page.locator('.tip'), magic = page.getByRole('tab', { name: 'Magic' });
+  await magic.tap();
+  const reach = page.locator('[data-action="shape:reach"]'), short = page.locator('[data-action="cast:heal:0"]');
+  await expect(short).toContainText('Touch');
+  await reach.tap();
+  await expect(tip).toContainText('Touch becomes 30 feet');
+  await expect(tip).toContainText('1 action · 2 left');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await reach.tap();
+  await tip.locator('.go').tap();
+  await expect(short).toContainText('30 ft');
+  await expect(short).toHaveClass(/suggested/);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(magic).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-action="cast:heal:1"]')).toContainText('60 ft');
+  await expect(short).toContainText('30 ft');
+  await short.tap();
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  await order.getByRole('button', { name: /Pip Underlark/ }).tap();
+  await expect(tip).toContainText('Out of range');
+  await expect(tip.locator('.go')).toHaveCount(0);
+  await order.getByRole('button', { name: /Maren Holt/ }).tap();
+  await expect(tip).toContainText('1 action · 1 left');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Maren Holt regains 8 HP');
+  await expect(short).toContainText('Touch');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+});
+
+test('a landscape phone can preview Widen Spell and aim a longer cone twice without spending it early', async ({ page }) => {
+  await openSpellshape(page, 'widen', true);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const tip = page.locator('.tip'), fire = page.locator('[data-action="cast:breathe-fire:0"]');
+  const widen = page.locator('[data-action="shape:widen"]');
+  await widen.tap();
+  await expect(tip).toContainText('Breathe Fire 20 ft cone');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(fire).toContainText('20 ft cone');
+  await expect(fire).toBeInViewport({ ratio: 0.95 });
+  const aim = async () => {
+    await fire.tap();
+    await expect(tip).toContainText('20-foot cone');
+    await settled(page, { x: 7, y: 7 });
+    const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 7 }));
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(tip).toContainText('2 foes caught · 20 ft cone');
+    const box = await tip.boundingBox();
+    expect(box!.x).toBeGreaterThan(at.x);
+    await expect(tip).toContainText('2 actions · 0 left');
+    await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  };
+  await aim();
+  await tip.locator('.cancel-preview').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await aim();
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Wolf takes 12 damage');
+  await expect(page.getByRole('log')).toContainText('Goblin Warrior takes 6 damage');
+});
+
+test('a folded phone can cancel a second crossbow shot and reload just the weapon', async ({ page }) => {
+  await openStance(page, 'crossbow', true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const bolt = () => page.evaluate(() => !!window.redline.stage.units.get('maren')!.actor.root.getObjectByName('quarrel'));
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  await page.locator('[data-action="strike:main:crossbow"]').tap();
+  await wolf.tap();
+  await tip.locator('.go').tap();
+  await expect(tip.locator('.go')).toHaveText('Reload then shoot');
+  await expect(tip).toContainText('2 actions · 0 left');
+  await expect(tip).toContainText('−5 multiple attacks');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await expect.poll(bolt).toBe(false);
+  const load = page.locator('[data-action="reload:main:crossbow"]');
+  await load.tap();
+  await expect(tip).toContainText('1 action · 1 left');
+  await expect(tip).toContainText('still takes −5 for multiple attacks');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Maren Holt reloads Crossbow');
+  await expect.poll(bolt).toBe(true);
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('[data-action="strike:main:crossbow"]')).toBeEnabled();
+  await expect.poll(bolt).toBe(true);
+  await page.locator('[data-action="strike:main:crossbow"]').tap();
+  await wolf.tap();
+  await expect(tip).toContainText('Crossbow +4 vs 15');
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Maren Holt misses Wolf with Crossbow');
+});
+
+test('a spare crossbow shows its own bolt through a swap and Continue', async ({ page }) => {
+  await openStance(page, 'crossbow', true, 'crossbow');
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const bolt = () => page.evaluate(() => !!window.redline.stage.units.get('maren')!.actor.root.getObjectByName('quarrel'));
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  await page.locator('[data-action="strike:main:crossbow"]').tap();
+  await wolf.tap();
+  await tip.locator('.go').tap();
+  await expect(tip.locator('.go')).toHaveText('Reload then shoot');
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect.poll(bolt).toBe(false);
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  const swap = page.locator('[data-action=swap]');
+  await expect(swap).toContainText('Loaded');
+  await swap.tap();
+  await expect(tip).toContainText('Switch to Crossbow. Loaded.');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Crossbow · Loaded');
+  await expect.poll(bolt).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await expect(swap).toContainText('Empty');
+  await swap.tap();
+  await expect(tip).toContainText('Switch to Crossbow. Empty.');
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await expect.poll(bolt).toBe(true);
+  await page.locator('[data-action="strike:main:crossbow"]').tap();
+  await wolf.tap();
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Maren Holt misses Wolf with Crossbow');
+  await expect.poll(bolt).toBe(false);
+});
+
+test('a landscape phone reloads and fires a crossbow in place after Continue', async ({ page }) => {
+  await openStance(page, 'crossbow', true);
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  await page.locator('[data-action="strike:main:crossbow"]').tap();
+  await wolf.tap();
+  await tip.locator('.go').tap();
+  await expect(tip.locator('.go')).toHaveText('Reload then shoot');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.locator('[data-action="reload:main:crossbow"]')).toBeEnabled();
+  await settled(page, { x: 9, y: 4 });
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 4 }));
+  await page.touchscreen.tap(at.x, at.y - 10);
+  await expect(tip.locator('.go')).toHaveText('Reload then shoot');
+  await expect(tip).toContainText('2 actions · 0 left');
+  await expect(tip.locator('.odds strong')).toHaveText('50%');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Maren Holt reloads Crossbow');
+  await expect(log).toContainText('d20 10 +9 (−5 multiple attacks) = 14 vs 15');
+});
+
+test('Point Blank Stance on a folded phone shows the shortbow bonus after resuming', async ({ page }) => {
+  await openStance(page, 'shortbow', true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const tip = page.locator('.tip'), stance = page.locator('[data-action=point-blank-stance]');
+  await stance.tap();
+  await expect(tip).toContainText('Shortbow gains +2 circumstance damage within 60 ft');
+  await expect(tip).toContainText('1 action · 2 left');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await stance.tap();
+  await tip.locator('.go').tap();
+  await expect(page.locator('[data-action=dismiss-stance]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action="strike:main:shortbow"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' }).tap();
+  await expect(tip).toContainText('Point Blank +2 damage');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('12 piercing (Point Blank +4) + 5 deadly');
+});
+
+test('Point Blank Stance warns before switching to a sword and allows dismissal on a phone', async ({ page }) => {
+  await openStance(page, 'longbow', true);
+  const tip = page.locator('.tip'), stance = page.locator('[data-action=point-blank-stance]');
+  await stance.tap();
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=swap]').tap();
+  await expect(tip).toContainText('Ends Point Blank Stance');
+  await expect(tip).toContainText('Longsword');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action=dismiss-stance]').tap();
+  await expect(tip).toContainText('You can enter again next turn');
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Maren Holt ends Point Blank Stance');
+  await expect(stance).toHaveAttribute('aria-disabled', 'true');
+  await stance.tap({ force: true });
+  await expect(tip).toContainText('Available next turn');
+});
+
+test('Hunter’s Aim shares one button for matching hatchets through rotation and reload', async ({ page }) => {
+  await openAim(page, { touch: true, hands: { main: 'hatchet', off: 'hatchet' } });
+  await page.setViewportSize({ width: 320, height: 480 });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  await page.locator('[data-action=hunt-prey]').tap();
+  await wolf.tap();
+  await tip.locator('.go').tap();
+  const aim = page.locator('[data-action^="hunters-aim"]');
+  await expect(aim).toHaveCount(1);
+  await expect(aim).toContainText('48% → 75%');
+  await aim.tap();
+  await wolf.tap();
+  await expect(tip).toContainText('Ignores concealment and lesser cover');
+  await expect(tip).toContainText('2 actions · 0 left');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await aim.tap();
+  await wolf.tap();
+  await expect(tip).toContainText('Hatchet (thrown) +10 vs 16');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Wolf takes 6 damage');
+});
+
+test('Hunter’s Aim on a folded phone can switch from a dagger to an off-hand hatchet', async ({ page }) => {
+  await openAim(page, { touch: true, hands: { main: 'dagger', off: 'hatchet' } });
+  const tip = page.locator('.tip');
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  await page.locator('[data-action=hunt-prey]').tap();
+  await wolf.tap();
+  await tip.locator('.go').tap();
+  await page.locator('[data-action="hunters-aim"]').tap();
+  await wolf.tap();
+  await expect(tip).toContainText('Dagger (thrown) +10 vs 16');
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await page.locator('[data-action="hunters-aim:off"]').tap();
+  await wolf.tap();
+  await expect(tip).toContainText('Hatchet (thrown) +10 vs 16');
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Grukka Two-Rivers hits Wolf with Hatchet (thrown)');
+});
+
+test('Hunter’s Aim preserves the friendly splash warning on a folded phone', async ({ page }) => {
+  await openAim(page, { touch: true, flask: true });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  await page.locator('[data-action=hunt-prey]').tap();
+  await wolf.tap();
+  await tip.locator('.go').tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  const flask = page.locator('[data-action="hunters-aim:acid-flask"]');
+  await expect(flask).toContainText('Aim · Acid Flask');
+  await flask.tap();
+  await wolf.tap();
+  await expect(tip).toContainText('A hit splashes Maren Holt for 1');
+  await expect(tip).toContainText('Ignores concealment and lesser cover');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Wolf takes 1d6 persistent acid');
+  await expect(log).toContainText('Maren Holt takes 1 damage');
+});
+
+test('a folded phone keeps Monster Hunter tied to the wolf across reload and rotation', async ({ page }) => {
+  await openHunt(page, true);
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  const wolf = order.getByRole('button', { name: 'Wolf' });
+  const hero = page.locator('.party-rail .hero').first();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.locator('[data-action=hunt-prey]').tap();
+  await wolf.tap();
+  await expect(tip).toContainText('Nature +4 vs DC 15');
+  await expect(tip).toContainText('50% to learn weakest save · 5%');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('next attack roll against this foe');
+  await expect(hero).toHaveAccessibleName(/Monster Hunter · Wolf/);
+  const badge = hero.locator('.tags i').first();
+  await expect(badge).toHaveText('Hunt');
+  await expect.poll(() => badge.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await hero.tap();
+  await expect(page.locator('.dossier')).toContainText('+1 circumstance bonus to your next attack roll against Wolf');
+  await page.locator('.dossier').getByRole('button', { name: 'Close' }).tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.locator('[data-action="strike:main:shortsword"]').tap();
+  await wolf.tap();
+  await expect(tip).toContainText('+1 monster hunter');
+  await expect(tip).toContainText('Weak Will');
+  await expect.poll(() => tip.locator('.odds strong').evaluate(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true);
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('d20 18 +7 (+1 monster hunter) = 26 vs 15');
+  await expect(hero).not.toHaveAccessibleName(/Monster Hunter/);
+  await tip.getByRole('button', { name: 'Cancel' }).tap();
+  const badgeText = page.locator('[data-action="strike:main:shortsword"]').getByText('−2 prey · −4');
+  await expect(badgeText).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => badgeText.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('a folded phone aims Seek at marked prey and sees the Hunt Prey bonus', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 18, challenge: 'easy',
+    party: [{ build: PREMADES.find(x => x.id === 'grukka')!, at: { x: 7, y: 5 } }],
+    foes: [{ id: 'archer-sentry', at: { x: 7, y: 9 } }],
+  }), { touch: true });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  await page.locator('[data-action=hunt-prey]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' }).tap();
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('marks Rooftop Archer as prey');
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await page.locator('[data-action=seek]').tap();
+  const to = { x: 7, y: 8 };
+  await settled(page, to);
+  const at = await page.evaluate(p => window.redline.stage.screenOf(p), to);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip).toContainText('60% to spot · +7 (+2 Hunt Prey, −1 frightened)');
+  await expect(tip).toContainText('DC 16 (+2 cover)');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await expect(tip.locator('.go')).toBeInViewport({ ratio: 1 });
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Grukka Two-Rivers spots Rooftop Archer');
+  await expect(log).toContainText('Seek · Perception d20 15 +6');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.battle!.e.get('grukka').turn.attacks)).toBe(0);
+});
+
+test('a folded phone can spot a hidden archer with a Step and undo it', async ({ page }) => {
+  const pip = PREMADES.find(x => x.id === 'pip')!;
+  const fight = new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 11, challenge: 'easy',
+    party: [{ build: { ...pip, hands: pip.altHands!, altHands: pip.hands }, at: { x: 7, y: 6 } }],
+    foes: [{ id: 'archer-sentry', at: { x: 7, y: 9 } }],
+  });
+  await resumeFight(page, fight, { touch: true });
+  const log = page.getByRole('log'), tip = page.locator('.tip');
+  const pin = () => page.evaluate(() => !!window.redline.stage.units.get('foe-0')!.actor.root.getObjectByName('mark-hidden'));
+  await expect(log).toContainText('Rooftop Archer hides from Pip Underlark');
+  expect(await pin()).toBe(true);
+  const aim = async () => {
+    await page.getByRole('tab', { name: 'Attack' }).tap();
+    await page.locator('[data-action="strike:main:shortbow"]').tap();
+    await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Rooftop Archer' }).tap();
+  };
+  await aim();
+  await expect(tip).toContainText('Hidden · DC 11 flat check · 50% go wide');
+  await expect(tip.locator('.odds strong')).toHaveText('23%');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=step]').tap();
+  const point = { x: 7, y: 7 };
+  await settled(page, point);
+  const at = await page.evaluate(p => window.redline.stage.screenOf(p), point);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip).toContainText('Spot Rooftop Archer · no longer hidden');
+  expect(await pin()).toBe(true);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Pip Underlark spots Rooftop Archer');
+  await expect.poll(pin).toBe(false);
+  await aim();
+  await expect(tip).not.toContainText('go wide');
+  await expect(tip.locator('.odds strong')).toHaveText('55%');
+  await page.locator('.bar .row [data-back]').tap();
+  await page.getByRole('button', { name: 'Undo', exact: true }).tap();
+  await expect.poll(pin).toBe(true);
+  await expect(log).not.toContainText('Pip Underlark spots Rooftop Archer');
+});
+
+test('a folded phone compares Hide before and after Take Cover and keeps the angle through a reload', async ({ page }) => {
+  await openBenchFight(page, 17, true);
+  const skills = page.getByRole('tab', { name: 'Skills' }), hide = page.locator('[data-action=hide]'), tip = page.locator('.tip');
+  await expect(skills).toHaveAttribute('title', 'Hide');
+  await skills.tap();
+  await expect(hide).toHaveClass(/suggested/);
+  await hide.tap();
+  await expect(tip).toContainText('Riftbound Cultist · 80% · +8 vs DC 13 · +2 cover');
+  await expect(tip).toContainText('Still visible to Turnstile Bruiser');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 2 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=take-cover]').tap();
+  await expect(tip).toContainText('+4 now against Riftbound Cultist');
+  await tip.locator('.go').tap();
+  await skills.tap();
+  await hide.tap();
+  await expect(tip).toContainText('Riftbound Cultist · 90% · +10 vs DC 13 · +4 greater cover');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Stealth · d20 4 +6 · Riftbound Cultist · 14 (+4 greater cover) vs 13');
+  const state = () => page.evaluate(() => {
+    const e = window.redline.battle!.e, c = e.get('pip');
+    return [c.turn.actions, ...e.enemies(c).map(x => [e.cover(x, c), e.hiddenFrom(c, x), e.flatDc(x, c)])];
+  });
+  expect(await state()).toEqual([1, [4, true, 11], [0, false, 0]]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  expect(await state()).toEqual([1, [4, true, 11], [0, false, 0]]);
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action="strike:main:shortbow"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Riftbound Cultist' }).tap();
+  await expect(tip).toContainText('AC −2 attacker hidden');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('d20 2 +7 = 9 vs 14 [AC −2 attacker hidden]');
+});
+
+test('Sleep warns the caster and a friend can tap Wake Up on a folded phone', async ({ page }) => {
+  const wizard = { ...PREMADES.find(b => b.id === 'ilyrene')!, subclass: 'mentalism', spells: ['sleep', 'fear'], level: 7 };
+  const pip = { ...PREMADES.find(b => b.id === 'pip')!, hands: { main: 'rapier' } };
+  const fight = new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 3, challenge: 'easy',
+    party: [{ build: wizard, at: { x: 9, y: 6 } }, { build: pip, at: { x: 8, y: 6 } }],
+    foes: [{ id: 'cultist', at: { x: 9, y: 5 } }],
+  });
+  await resumeFight(page, fight, { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:sleep:0"]').tap();
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 5 }));
+  await page.touchscreen.tap(at.x, at.y);
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Will · DC 23 · Rank 4');
+  await expect(tip).toContainText('Hits you · Ilyrene Vash, 50% to fail');
+  await expect(tip).toContainText('Riftbound Cultist, 95% to fail');
+  await expect(tip).toContainText('Success · −1 Perception for a round');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await expect(gear).toHaveAttribute('title', 'Wake Up');
+  await expect(page.getByRole('log')).toContainText('Ilyrene Vash falls asleep');
+  const moons = () => page.evaluate(() => [...window.redline.stage.units].filter(([, u]) => u.actor.root.getObjectByName('mark-asleep')).map(([id]) => id).sort());
+  expect(await moons()).toEqual(['foe-0', 'ilyrene']);
+  await gear.tap();
+  const wake = page.locator('[data-action="wake"]');
+  await expect(wake).toHaveClass(/suggested/);
+  await wake.tap();
+  await page.locator('.party-rail .hero', { hasText: 'Ilyrene' }).tap();
+  await expect(tip).toContainText('Wakes up prone. Stand costs one action.');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 2 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Pip Underlark wakes Ilyrene Vash');
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await expect(wake).toHaveCount(0);
+  expect(await moons()).toEqual(['foe-0']);
+  expect(await page.evaluate(() => window.redline.battle!.e.get('ilyrene').effects.map(x => x.id))).toEqual(['prone']);
+});
+
+test('a muted folded phone starts audio on the first tap to enable sound', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 7, { volume: 0 });
+  await page.getByRole('button', { name: /^Settings/ }).tap();
+  const buttons = page.locator('[data-setting="volume"]');
+  await expect(buttons.filter({ hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => window.redline.sound.context)).toBeNull();
+  await buttons.filter({ hasText: 'Quiet' }).tap();
+  await expect.poll(() => page.evaluate(() => window.redline.sound.context?.state)).toBe('running');
+  expect(await page.evaluate(() => window.redline.sound.master?.gain.value)).toBe(0.25);
+  await buttons.filter({ hasText: 'Off' }).tap();
+  expect(await page.evaluate(() => window.redline.sound.master?.gain.value)).toBe(0);
+});
+
+test('area Harm on a folded phone warns about both friendly fire and healing a zombie', async ({ page }) => {
+  await openChannelFight(page, 'harm', true);
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const wave = page.locator('[data-action="cast:harm:2"]');
+  await expect(page.locator('.forms', { has: wave })).toContainText('All can hit friends');
+  await wave.tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Riftbound Cultist');
+  await expect(tip.locator('em')).toHaveText([/Also heals Zombie Shambler for 1d8 HP/, /Hits Maren Holt/]);
+  await expect(tip).not.toContainText('Brannoch');
+  const cast = page.getByRole('button', { name: 'Use Harm', exact: true });
+  await expect(cast).toHaveAttribute('aria-description', '3 actions · 0 left');
+  await cast.tap();
+  const log = page.getByRole('log');
+  await expect(log).toContainText('Maren Holt takes 4 damage');
+  await expect(log).toContainText('Riftbound Cultist takes 8 damage');
+  await expect(log).toContainText('Zombie Shambler regains 8 HP');
+});
+
+test('heightened Heal on a folded phone reserves the flat bonus for healing', async ({ page }) => {
+  const fight = new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [
+      { build: { ...PREMADES.find(b => b.id === 'brannoch')!, level: 5 }, at: { x: 9, y: 6 } },
+      { build: { ...PREMADES[0]!, level: 5 }, at: { x: 8, y: 6 }, state: { hp: 1 } },
+    ],
+    foes: [{ id: 'cultist', at: { x: 8, y: 5 } }, { id: 'zombie-shambler', at: { x: 9, y: 5 } }],
+  });
+  await resumeFight(page, fight, { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const heal = page.locator('[data-action="cast:heal:1"]'), tip = page.locator('.tip');
+  await expect(page.locator('.forms', { has: heal })).toContainText('+24 HP with 2 actions');
+  await heal.tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Zombie Shambler' }).tap();
+  await expect(tip).toContainText('About 19 damage');
+  await expect(tip).not.toContainText('+24');
+  await page.locator('.party-rail .hero').filter({ hasText: 'Maren' }).tap();
+  await expect(tip).toContainText('Restores 3d8+24');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('Maren Holt regains 40 HP');
+});
+
+test('a sickened wizard previews an area spell at the right DC on a folded phone', async ({ page }) => {
+  await openDuel(page, 320, PREMADES.find(b => b.id === 'ilyrene')!, 'ghoul-stalker', { touch: true });
+  await page.locator('.party-rail .hero').first().tap();
+  await expect(page.locator('.dossier')).toContainText('Spell DC 16 (−1 sickened)');
+  await page.locator('.dossier').getByRole('button', { name: 'Close' }).tap();
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:breathe-fire:0"]').tap();
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 5 }));
+  await page.touchscreen.tap(at.x, at.y);
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Reflex · DC 16 (−1 sickened)');
+  await expect(tip).toContainText('Ghoul Stalker, 35% to fail');
+  await expect(tip.locator('.budget')).toHaveText('2 actions · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('d20 8 +8 = 16 vs 16');
+  await expect(page.getByRole('log')).toContainText('Ghoul Stalker takes 2 damage');
+});
+
+test('a sickened rider on a folded phone can Retch, then use the last action to drink', async ({ page }) => {
+  await openDuel(page, 32, PREMADES[0]!, 'ghoul-stalker', { touch: true });
+  const gear = page.getByRole('tab', { name: 'Gear' }), tip = page.locator('.tip');
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await expect(gear).toHaveAttribute('title', 'Retch');
+  await expect(gear.locator('.cue')).toBeVisible();
+  await expect(gear).toHaveAttribute('aria-description', /70% to reduce sickened 1/);
+  const hero = page.locator('.party-rail .hero').first(), card = page.locator('.dossier');
+  await hero.tap();
+  await expect(card.locator('.vitals dd b')).toHaveText(['17', '+6', '+5', '+4']);
+  await expect(card.locator('.vitals small')).toHaveText(['base 18', 'base +7', 'base +6', 'base +5']);
+  expect(await card.locator('.vitals').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await card.getByRole('button', { name: 'Close' }).tap();
+  await gear.tap();
+  const potion = page.locator('[data-action="item:healing-potion"]');
+  await potion.tap();
+  await expect(tip).toContainText('Sickened. Retch before eating or drinking.');
+  await expect(tip.locator('.go')).toHaveCount(0);
+  const retch = page.locator('[data-action=retch]');
+  await expect(retch).toContainText('70%');
+  await retch.tap();
+  await expect(tip).toContainText('Fortitude +6 vs DC 13');
+  await expect(tip).toContainText('slow');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(retch).toHaveCount(0);
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await hero.tap();
+  await expect(card.locator('.vitals dd b')).toHaveText(['18', '+7', '+6', '+5']);
+  await expect(card.locator('.vitals small')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Close' }).tap();
+  await potion.tap();
+  await hero.tap();
+  await expect(tip.locator('.budget')).toHaveText('1 action · 0 left');
+  await tip.locator('.go').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('maren').items['healing-potion'])).toBe(0);
+  await expect(page.getByRole('log')).toContainText('regains 6 HP');
+});
+
+test('a folded phone warns before a grabbed rider swaps weapons or drinks a potion', async ({ page }) => {
+  await openDuel(page, 86, PREMADES.find(b => b.id === 'pip')!, 'zombie-shambler', { touch: true });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  const tip = page.locator('.tip'), swap = page.locator('[data-action=swap]');
+  await swap.tap();
+  await expect(tip).toContainText('DC 5 flat check · 20% to lose the action');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 2 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await page.locator('[data-action="item:elixir-of-life"]').tap();
+  await expect(tip).toContainText('DC 5 flat check');
+  await page.locator('.party-rail .hero').first().tap();
+  await expect(tip).toContainText('20% to lose the action');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  expect(await page.evaluate(() => {
+    const pip = window.redline.battle!.e.get('pip');
+    return [pip.hp, pip.items['elixir-of-life']];
+  })).toEqual([8, 1]);
+  await swap.tap();
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+});
+
+test('a grabbed healer sees the risk on an area spell and a targeted spell on a folded phone', async ({ page }) => {
+  await openDuel(page, 10, PREMADES.find(b => b.id === 'brannoch')!, 'zombie-shambler', { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const tip = page.locator('.tip');
+  await page.locator('[data-action="cast:heal:2"]').tap();
+  await expect(tip).toContainText('20% to lose the spell');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('[data-action="cast:heal:0"]').tap();
+  await page.locator('.party-rail .hero').first().tap();
+  await expect(tip).toContainText('20% to lose the spell');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.battle!.e.get('brannoch').hp)).toBe(14);
+});
+
+test('a restrained caster on a folded phone can still raise a magical shield', async ({ page }) => {
+  await openDuel(page, 18, PREMADES.find(b => b.id === 'ilyrene')!, 'zombie-shambler', { touch: true });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const fear = page.locator('[data-action="cast:fear:0"]');
+  await expect(fear).toHaveAttribute('aria-disabled', 'true');
+  await fear.scrollIntoViewIfNeeded();
+  const box = (await fear.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('.tip')).toContainText('Restrained');
+  await page.locator('[data-action="cast:shield:0"]').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  const effects = await page.evaluate(() => window.redline.battle!.e.get('ilyrene').effects.map(f => f.condition?.id ?? f.id));
+  expect(effects).toEqual(expect.arrayContaining(['restrained', 'shield-spell']));
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=escape]').tap();
+  await expect(page.locator('.tip')).toContainText('to escape Zombie Shambler');
+  await expect(page.locator('.tip')).not.toContainText('flat check');
+});
+
+test('a restrained rider sees the bite warning and can break free on a folded phone', async ({ page }) => {
+  await openDuel(page, 138, PREMADES.find(b => b.id === 'maren')!, 'zombie-shambler', { touch: true });
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  const escape = page.locator('[data-action=escape]');
+  await escape.tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('65% to escape Zombie Shambler');
+  await expect(tip).toContainText('Break free to prevent its bite');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(escape).toHaveCount(0);
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.round)).toBe(2);
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBe(14);
+});
+
+test('Escape previews the original skill check on a phone after loading an earlier fight', async ({ page }) => {
+  await resumeFight(page, new Timeline({
+    sets: true, greaterCover: true, scene: 'metro', time: 'night', seed: 79, challenge: 'easy',
+    party: [{ build: PREMADES[0]!, at: { x: 9, y: 6 } }], foes: [{ id: 'ticket-hound', at: { x: 9, y: 5 } }],
+  }, [{ action: 'escape' }]), { touch: true });
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=escape]').tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Athletics or Acrobatics against DC 18');
+  await expect(tip).not.toContainText('Escape locked');
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('d20 4 +7 (−5 multiple attacks) = 6 vs 18');
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+});
+
+test('Escape previews the check and lets the rider aim the free Stride or stay put', async ({ page }) => {
+  await openDuel(page, 370, PREMADES.find(b => b.id === 'maren')!, 'ticket-hound', { touch: true });
+  const move = page.getByRole('tab', { name: 'Move' });
+  await expect(move).toHaveAttribute('title', 'Escape');
+  await move.tap();
+  const escape = page.locator('[data-action=escape]');
+  await expect(escape).toContainText('60%');
+  await escape.tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Unarmed +9 vs DC 18');
+  await expect(tip).toContainText('Critical failure');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose .running:visible')).toHaveText('Free Stride');
+  const from = { x: 9, y: 6 }, to = { x: 8, y: 6 };
+  expect(await where(page, 'maren')).toEqual(from);
+  await move.tap();
+  const stride = page.locator('[data-action=escape-stride]');
+  await expect(stride).toContainText('free');
+  await stride.tap();
+  await expect(tip).toContainText('trigger reactions');
+  await settled(page, to);
+  const at = await page.evaluate(p => window.redline.stage.screenOf(p), to);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(tip.locator('.budget')).toHaveText('0 actions · 2 left');
+  await tip.locator('.go').tap();
+  await expect.poll(() => where(page, 'maren')).toEqual(to);
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await expect(stride).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).tap();
+  await expect(page.locator('.whose .running:visible')).toHaveText('Free Stride');
+  expect(await where(page, 'maren')).toEqual(from);
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=raise-shield]').tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await move.tap();
+  await expect(stride).toHaveCount(0);
+  expect(await where(page, 'maren')).toEqual(from);
+});
+
 const resumeGiants = (page: Page) => resumeMelee(page, 1, [
   { id: 'skeletal-giant', at: { x: 9, y: 4 } }, { id: 'zombie-brute', at: { x: 6, y: 6 } },
 ]);
@@ -873,6 +2876,7 @@ test.describe('while a hero acts', () => {
     await page.getByRole('tab', { name: 'Move' }).tap();
     const answers = () => page.evaluate(() => window.redline.battle!.line.answers.length), before = await answers();
     await page.locator('[data-action=stand]').tap();
+    await expect(page.locator('.tip')).toContainText('once you’re standing');
     await expect(page.locator('.tip')).toContainText('gets a Reactive Strike');
     expect(await answers()).toBe(before);
     await page.locator('.tip .go').tap();
@@ -4008,6 +6012,11 @@ test('a Shield spell survives Continue, then fades at the start of the caster’
   await page.getByRole('button', { name: /Back to the fight/ }).tap();
   const ward = () => page.evaluate(() => !!window.redline.stage.units.get('ilyrene')?.actor.root.getObjectByName('glass-ward'));
   await expect.poll(ward).toBe(true);
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const shield = page.locator('[data-action="cast:shield:0"]');
+  await expect(shield).toBeVisible();
+  await expect(shield).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(shield).not.toContainText('Active');
   await page.locator('.end').tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle?.e.round)).toBe(2);
   await expect.poll(ward).toBe(false);
@@ -4047,6 +6056,10 @@ test('Guard Ally survives a reload, asks the shield bearer and dents the right s
   const block = page.getByRole('button', { name: /Use Guard Ally/ });
   await expect(block).toBeInViewport({ ratio: 1 });
   await expect(page.getByText(/Block 5 of 6 damage to Pip/)).toBeVisible();
+  await expect(page.locator('.prompt')).toContainText('Steel Shield 20 → 19 HP');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.locator('.prompt')).toBeInViewport({ ratio: 1 });
+  expect(await lost(page, '.prompt')).toEqual([]);
   await block.tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle?.e.get('maren').shield?.hp)).toBe(19);
   await expect.poll(() => shows('dented-shield')).toBe(true);
@@ -7910,6 +9923,441 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await down.tap();
   await expect.poll(async () => (await saved(page)).chapter).toBe('crypt');
   expect((await saved(page)).tale).toMatchObject({ silver: after.silver, finds: after.finds });
+});
+
+test('Runic Weapon can change hands on a folded phone before spending the spell', async ({ page }) => {
+  await openRunes(page, { touch: true, level: 9 });
+  await page.setViewportSize({ width: 320, height: 480 });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const magic = page.getByRole('tab', { name: 'Magic' });
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  const pip = order.getByRole('button', { name: 'Pip Underlark' });
+  await magic.tap();
+  await page.getByRole('button', { name: 'Runic Weapon, Main hand, 2 actions' }).tap();
+  await pip.tap();
+  await expect(tip).toContainText('Shortsword · +15 → +16 to hit. Keeps 3d6+4 piercing.');
+  await expect(tip).toContainText('2 actions · 1 left');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await magic.tap();
+  await page.getByRole('button', { name: 'Runic Weapon, Off hand, 2 actions' }).tap();
+  await order.getByRole('button', { name: 'Brannoch Emberhand' }).tap();
+  await expect(tip).toContainText('No off-hand weapon');
+  await expect(tip.locator('.go')).toHaveCount(0);
+  await pip.tap();
+  await expect(tip).toContainText('Dagger · +15 → +16 to hit. Keeps 3d4+4 piercing.');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Pip Underlark gains a +1 rune on Dagger');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await pip.tap();
+  const card = page.locator('.dossier');
+  await expect(card).toContainText('Dagger +16, 3d4+4 piercing');
+  await expect(card).toContainText('Shortsword +15, 3d6+4 piercing');
+  await expect(card).toContainText('Runic Weapon · Dagger');
+  await expect(card).toContainText('10 rounds left');
+});
+
+test('Runic Weapon stays on one of two identical daggers through a swap and reload', async ({ page }) => {
+  await openRunes(page, { touch: true, twin: true });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const order = page.getByRole('list', { name: 'Initiative order' });
+  const pip = order.getByRole('button', { name: 'Pip Underlark' });
+  const gear = page.getByRole('tab', { name: 'Gear' }), attack = page.getByRole('tab', { name: 'Attack' });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.getByRole('button', { name: 'Runic Weapon, Off hand, 2 actions' }).tap();
+  await pip.tap();
+  await expect(tip).toContainText('Off-hand dagger · +7 → +8 to hit. 1d4+4 → 2d4+4');
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('gains a +1 rune on Off-hand dagger');
+  await page.locator('.bar .end').tap();
+  await expect(page.locator('.whose')).toContainText('Pip');
+  const main = page.locator('[data-action="strike:main:dagger"]'), off = page.locator('[data-action="strike:off:dagger"]');
+  await expect(main).toContainText('Main dagger');
+  await expect(off).toContainText('Off-hand dagger +1');
+  const swap = page.locator('[data-action="swap"]');
+  await gear.tap();
+  await swap.tap();
+  await expect(log).toContainText('Pip Underlark switches weapons');
+  await pip.tap();
+  await expect(page.locator('.dossier')).toContainText('Runic Weapon · Dagger (stowed)');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await attack.tap();
+  await expect(page.locator('[data-action="strike:main:shortbow"]')).not.toContainText('+1');
+  await gear.tap();
+  await swap.tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await attack.tap();
+  await expect(off).toContainText('Off-hand dagger +1');
+  await off.tap();
+  await order.getByRole('button', { name: 'Wolf' }).tap();
+  await expect(tip).toContainText('Dagger +8 vs 13, +1 runic weapon');
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('Pip Underlark hits Wolf with Dagger');
+});
+
+test('Weapon Surge lets a folded phone preview both hands and throw the charged dagger', async ({ page }) => {
+  await openSurge(page, true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const magic = page.getByRole('tab', { name: 'Magic' }), attacks = page.getByRole('tab', { name: 'Attack' });
+  await magic.tap();
+  await page.getByRole('button', { name: 'Weapon Surge, Mace, 1 action' }).tap();
+  await expect(tip).toContainText('Strike with Mace');
+  await expect(tip).toContainText('1 action · 2 left');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await magic.tap();
+  await page.getByRole('button', { name: 'Weapon Surge, Dagger, 1 action' }).tap();
+  await expect(tip).toContainText('Strike with Dagger');
+  await expect(tip).toContainText('+2d6 spirit');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('casts Weapon Surge on Dagger');
+  await expect(attacks).toHaveAttribute('title', 'Dagger');
+  await expect(attacks).toHaveAttribute('aria-selected', 'true');
+  const thrown = page.locator('[data-action="strike:off:dagger:thrown"]');
+  await expect(thrown).toContainText('+2d6');
+  await thrown.tap();
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  await wolf.tap();
+  await expect(tip).toContainText('Dagger (thrown) +13 vs 23');
+  await expect(tip).toContainText('Weapon Surge · +2d6 spirit');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('hits Wolf with Dagger (thrown)');
+  await expect(log).toContainText('13 piercing + 9 spirit');
+  await expect(tip).toContainText('Mace');
+  await expect(tip).not.toContainText('Weapon Surge');
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(thrown).not.toContainText('+2d6');
+  await magic.tap();
+  await expect(page.locator('[data-action="cast:weapon-surge:0"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('[data-action="cast:weapon-surge:1"]')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('a folded phone can distinguish the charged twin from an identical dagger', async ({ page }) => {
+  await openSurge(page, true, { main: 'dagger', off: 'dagger' });
+  const tip = page.locator('.tip');
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.getByRole('button', { name: 'Weapon Surge, Off-hand dagger, 1 action' }).tap();
+  await expect(tip).toContainText('Strike with Off-hand dagger');
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('casts Weapon Surge on Off-hand dagger');
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await expect(page.locator('[data-action="strike:main:dagger"]')).not.toContainText('+2d6');
+  const charged = page.locator('[data-action="strike:off:dagger"]');
+  await expect(charged).toContainText('Off-hand dagger');
+  await expect(charged).toContainText('+2d6');
+  await charged.tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' }).tap();
+  await expect(tip).toContainText('Weapon Surge · +2d6 spirit');
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('13 piercing + 9 spirit');
+  await expect(charged).toHaveCount(0);
+});
+
+test('Weapon Surge on one weapon names it before casting and shows when it is stowed', async ({ page }) => {
+  await openSurge(page, true, { main: 'warhammer', off: 'steel-shield' });
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const cast = page.locator('[data-action="cast:weapon-surge:0"]');
+  await expect(cast).toContainText('Weapon Surge');
+  await expect(page.locator('[data-action="cast:weapon-surge:1"]')).toHaveCount(0);
+  await cast.tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Strike with Warhammer');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(page.getByRole('log')).toContainText('casts Weapon Surge on Warhammer');
+  await expect(page.locator('[data-action="strike:main:warhammer"]')).toBeInViewport({ ratio: 1 });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action="swap"]').tap();
+  await expect(page.getByRole('log')).toContainText('switches weapons');
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await expect(page.locator('[data-action="strike:main:spear"]')).not.toContainText('+2d6');
+  const priest = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Brannoch Emberhand' });
+  await priest.tap();
+  const card = page.locator('.dossier');
+  await expect(card).toContainText('Weapon Surge · Warhammer (stowed)');
+  await expect(card).toContainText('+2d6 spirit damage');
+});
+
+test('a folded phone can reserve Weapon Surge for Keep Watch and resume the reaction', async ({ page }) => {
+  const build = { ...fireCleric(9), domain: 'zeal', hands: { main: 'mace', off: 'dagger' } };
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 1, challenge: 'normal',
+    party: [{ build, at: { x: 9, y: 6 } }], foes: [{ id: 'wolf', at: { x: 9, y: 8 }, against: 9 }],
+  }, [{ action: 'cast:weapon-surge:0' }]), { touch: true, ask: true });
+  await page.locator('[data-action="watch"]').tap();
+  await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: build.name }).tap();
+  const tip = page.locator('.tip'), prompt = page.locator('.prompt');
+  await expect(tip).toContainText('Weapon Surge · +2d6 spirit');
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.locator('.bar .end').tap();
+  await expect(prompt).toContainText('Strike with Mace? Weapon Surge · +2d6 spirit');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(prompt).toContainText('Strike with Mace? Weapon Surge · +2d6 spirit');
+  await expect.poll(() => lost(page, '.prompt')).toEqual([]);
+  await prompt.getByRole('button', { name: /Use Keep Watch/ }).tap();
+  const log = page.getByRole('log');
+  await expect(log).toContainText('intercepts Wolf');
+  await expect(log).toContainText('17 bludgeoning + 9 spirit');
+});
+
+test('a folded phone shows the extra fire check, preserves failure through reload and rolls again at turn end', async ({ page }) => {
+  await openBurning(page, 2, true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  const fizz = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Fizzwick the Loud' });
+  const tip = page.locator('.tip'), log = page.getByRole('log'), action = page.locator('[data-action="assist:fire"]');
+  const preview = async () => {
+    await gear.tap();
+    await action.tap();
+    await fizz.tap();
+    await expect(tip).toContainText('55% to end fire now · DC 10 flat check');
+    await expect(tip).toContainText('0–3 damage at turn end');
+    await expect(tip).toContainText('2 actions · 1 left');
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  };
+  await expect(page.locator('.end small')).toHaveText('0–3 damage');
+  await preview();
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await preview();
+  await expect.poll(() => lost(page, '.whose')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('flat check 2 vs 10');
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await gear.tap();
+  await expect(action).toHaveAttribute('aria-disabled', 'true');
+  await fizz.tap();
+  const card = page.locator('.dossier');
+  await expect(card).toContainText('Extra check used this round.');
+  await card.getByRole('button', { name: 'Close' }).tap();
+  await page.locator('.bar .end').tap();
+  await expect(log).toContainText('2 persistent fire, resists 2 fire');
+  await expect(log).toContainText('flat check 4 vs 10');
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await gear.tap();
+  await expect(action).toBeEnabled();
+});
+
+for (const type of ['acid', 'fire'] as const) {
+  test(`water helps a friend clear persistent ${type} on a folded screen`, async ({ page }) => {
+    const acid = type === 'acid';
+    const mage = PREMADES.find(b => b.id === 'ilyrene')!;
+    const priest = PREMADES.find(b => b.id === 'brannoch')!;
+    const fizz = PREMADES.find(b => b.id === 'fizzwick')!;
+    const build = acid ? { ...mage, cantrips: ['caustic-blast', ...mage.cantrips.slice(1)] }
+      : { ...priest, heritage: 'strong-blooded-dwarf' };
+    const end = { action: 'end' };
+    await resumeFight(page, new Timeline({
+      ...FIGHT_RULES, scene: 'laundry', time: 'night', seed: acid ? 13 : 33, challenge: 'normal',
+      party: [{ build, at: { x: 9, y: 6 } }, { build: fizz, at: { x: 10, y: 6 } }],
+      foes: [{ id: acid ? 'wolf' : 'goblin-pyro', at: { x: 11, y: 5 }, against: 1 }],
+    }, acid ? [{ action: 'cast:caustic-blast:0', target: { point: { x: 10, y: 5 } } }, end, end] : Array(6).fill(end)), { touch: true });
+    const tip = page.locator('.tip'), log = page.getByRole('log');
+    const person = acid ? fizz : priest;
+    const target = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: person.name });
+    if (!acid) {
+      await target.tap();
+      await expect(page.locator('.end small')).toHaveText('0–5 damage');
+      await expect(page.locator('.dossier')).toContainText('Resists poison 1');
+      await expect(page.locator('.dossier')).toContainText('Move off the oil to avoid 1–6 fire');
+      await expect(page.locator('.dossier')).toContainText('A DC 15 flat check');
+      await page.locator('.dossier').getByRole('button', { name: 'Close' }).tap();
+    }
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    await page.locator('[data-action="assist:' + type + '"]').tap();
+    await target.tap();
+    await expect(tip).toContainText('55% to end ' + type + ' now · DC 10 flat check. Water helps.');
+    if (!acid) await expect(tip).toContainText('The floor still burns.');
+    await expect.poll(() => lost(page, '.tip')).toEqual([]);
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await tip.locator('.go').tap();
+    await expect(log).toContainText(person.name + ' shakes off the ' + type);
+    await expect(log).toContainText('flat check ' + (acid ? 16 : 18) + ' vs 10');
+    await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+    const result = await page.evaluate(id => {
+      const e = window.redline.battle!.e, friend = e.get(id);
+      return { ongoing: friend.persistent, burning: e.burning(friend) };
+    }, person.id);
+    expect(result).toEqual({ ongoing: {}, burning: !acid });
+    if (!acid) {
+      await expect(page.locator('.end small')).toHaveText('0–5 damage');
+      await target.tap();
+      await expect(page.locator('.dossier')).toContainText('Burning oil');
+      await expect(page.locator('.dossier')).not.toContainText('1d4+1 fire');
+    }
+  });
+}
+
+for (const [item, seed, type, hp, ally] of [['acid-flask', 3, 'acid', 79, 20], ['alchemists-fire', 1, 'fire', 59, 19]] as const) {
+  test(`a folded phone shows exactly who gets splashed by ${item} before and after a reload`, async ({ page }) => {
+    await openFlasks(page, seed, item, true);
+    await page.setViewportSize({ width: 320, height: 480 });
+    const target = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Zombie Shambler' });
+    const tip = page.locator('.tip'), log = page.getByRole('log');
+    const aim = async () => {
+      await page.getByRole('tab', { name: 'Gear' }).tap();
+      await page.locator('[data-action="item:' + item + '"]').tap();
+      await target.tap();
+      await expect(tip).toContainText('Ordinary miss · 1 to target only');
+      await expect(tip).toContainText(type === 'acid' ? 'Persistent acid · 1d6 or 2d6 on a crit' : 'Persistent fire · 1 or 2 on a crit');
+      await expect(tip.locator('em')).toContainText('A hit splashes Brannoch Emberhand for 1');
+      await expect(tip).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => lost(page, '.tip')).toEqual([]);
+    };
+    await aim();
+    await settled(page);
+    expect(await page.evaluate(() => {
+      const { stage, battle } = window.redline;
+      const at = stage.screenOf(battle!.e.get('foe-0').pos);
+      return document.elementFromPoint(at.x, at.y)?.tagName;
+    })).toBe('CANVAS');
+    await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+    await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await aim();
+    await expect(page.getByLabel('Reaction ready')).toBeVisible();
+    await expect.poll(() => lost(page, '.whose')).toEqual([]);
+    const splash = page.evaluate(kind => new Promise<{ flight?: string; reachesAlly: boolean }>(resolve => {
+      const fx = window.redline.stage.effects.root;
+      let flight: string | undefined;
+      const observe = () => {
+        flight ??= fx.children.find(x => x.name.startsWith('flying-'))?.name;
+        const field = fx.getObjectByName('spell-' + kind);
+        const floor = field?.getObjectByName('spell-footprint') as Mesh | undefined;
+        if (!floor) return;
+        fx.removeEventListener('childadded', observe);
+        const positions = floor.geometry.getAttribute('position');
+        const xs = [], zs = [];
+        for (let i = 0; i < positions.count; i++) { xs.push(positions.getX(i)); zs.push(positions.getZ(i)); }
+        resolve({ flight, reachesAlly: Math.max(...zs) - Math.min(...zs) > 1.5 * (Math.max(...xs) - Math.min(...xs)) });
+      };
+      fx.addEventListener('childadded', observe);
+    }), type);
+    await tip.locator('.go').tap();
+    await expect(log).toContainText('Zombie Shambler takes ' + (80 - hp) + ' damage');
+    expect(await splash).toEqual({ flight: `flying-${type}-flask`, reachesAlly: ally === 19 });
+    const state = () => page.evaluate(id => {
+      const e = window.redline.battle!.e;
+      return [e.get('foe-0').hp, e.get('brannoch').hp, e.get('pip').items[id], e.get('foe-0').persistent];
+    }, item);
+    const expected = [hp, ally, 1, type === 'acid' ? {} : { fire: '2' }];
+    await expect.poll(state).toEqual(expected);
+    await page.reload();
+    await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+    await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+    expect(await state()).toEqual(expected);
+  });
+}
+
+test('a long flask throw shows range and cover separately and preserves the last flask on cancel', async ({ page }) => {
+  const grukka = PREMADES.find(b => b.id === 'grukka')!;
+  await resumeFight(page, new Timeline({
+    ...FIGHT_RULES, scene: 'metro', time: 'night', seed: 1, challenge: 'normal',
+    party: [{ build: { ...grukka, items: { 'alchemists-fire': 1 } }, at: { x: 9, y: 5 } }],
+    foes: [{ id: 'wolf', at: { x: 9, y: 14 } }],
+  }), { touch: true });
+  const tip = page.locator('.tip'), log = page.getByRole('log');
+  const count = () => page.evaluate(() => window.redline.battle!.e.get('grukka').items['alchemists-fire']);
+  const aim = async () => {
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    await page.locator('[data-action="item:alchemists-fire"]').tap();
+    await page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' }).tap();
+    await expect(tip).toContainText('−4 range, 45 ft · no range penalty within 20 ft, AC +2 cover');
+    await expect(tip.locator('.odds strong')).toHaveText('30%');
+    await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  };
+  await aim();
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  expect(await count()).toBe(1);
+  await expect(page.locator('.whose [aria-label="3 actions"]')).toBeVisible();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await aim();
+  await settled(page);
+  await expect.poll(() => page.evaluate(() => {
+    const p = window.redline.stage.screenOf({ x: 9, y: 14 });
+    return document.elementFromPoint(p.x, p.y - 10)?.tagName;
+  })).toBe('CANVAS');
+  await tip.locator('.go').tap();
+  await expect(log).toContainText('d20 11 +6 (−4 range) = 13 vs 17 [AC +2 cover]');
+  await expect(log).toContainText('Wolf takes 1 damage');
+  expect(await count()).toBe(0);
+});
+
+test('a long throw leaves the walk-up shortcut intact and lines up a follow-up at the right penalty', async ({ page }) => {
+  await openRange(page, true);
+  await page.locator('.party-rail .hero').tap();
+  const card = page.locator('.dossier');
+  await expect(card).toContainText('10 ft increments up to 60 ft');
+  await expect(card.getByText('Hatchet (thrown)', { exact: true })).toHaveCount(1);
+  await card.getByRole('button', { name: 'Close' }).tap();
+  const wolf = page.getByRole('list', { name: 'Initiative order' }).getByRole('button', { name: 'Wolf' });
+  const tip = page.locator('.tip'), go = tip.locator('.go'), log = page.getByRole('log');
+  const tapWolf = async () => {
+    await settled(page, { x: 9, y: 10 });
+    const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 10 }));
+    await page.touchscreen.tap(at.x, at.y - 10);
+  };
+  await tapWolf();
+  await expect(go).toContainText('Move, then Hatchet');
+  await expect(tip).toContainText('20 feet first, 2 actions in all');
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await page.locator('[data-action="strike:main:hatchet:thrown"]').tap();
+  await wolf.tap();
+  await expect(tip).toContainText('−4 range, 25 ft · no range penalty within 10 ft');
+  await expect(go).toContainText('Throw hatchet');
+  await tip.getByRole('button', { name: 'Cancel preview' }).tap();
+  await page.locator('[data-action=hunt-prey]').tap();
+  await wolf.tap();
+  await go.tap();
+  await expect(log).toContainText('marks Wolf as prey');
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.locator('[data-action="strike:main:hatchet:thrown"]').tap();
+  await wolf.tap();
+  await expect(tip).toContainText('−4 range, 25 ft · no range penalty within 20 ft');
+  await expect(tip.locator('.odds strong')).toHaveText('40%');
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await settled(page);
+  await expect.poll(() => page.evaluate(() => {
+    const p = window.redline.stage.screenOf({ x: 9, y: 10 });
+    return document.elementFromPoint(p.x, p.y - 10)?.tagName;
+  })).toBe('CANVAS');
+  await go.tap();
+  await expect(log).toContainText('d20 11 +6 (−4 range) = 13 vs 15');
+  await expect(go).toContainText('Throw hatchet');
+  await expect(tip).toContainText('−4 range, −2 multiple attacks');
+  await expect(tip.locator('.odds strong')).toHaveText('30%');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect.poll(() => lost(page, '.tip')).toEqual([]);
+  await expect(tip.getByRole('button', { name: 'Cancel preview' })).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await tapWolf();
+  await expect(go).toContainText('Throw hatchet');
+  await expect(tip.locator('.odds strong')).toHaveText('30%');
+  await go.tap();
+  await expect(log).toContainText('d20 20 +6 (−4 range, −2 multiple attacks) = 20 vs 15');
 });
 
 test('Grukka has one swing, one throw, and a separate two-weapon move', async ({ page }) => {
@@ -13936,6 +16384,7 @@ test('a fired crossbow stays empty on Continue until Pip seats another bolt', as
   await resume();
   await expect(reload).toBeEnabled();
   expect(await loaded()).toBe(false);
+  await expect(page.locator('.tip .go')).toHaveCount(0);
   await reload.tap();
   await expect.poll(loaded).toBe(true);
   await expect(page.locator('[data-action="strike:main:crossbow"]')).toBeEnabled();
@@ -13970,7 +16419,7 @@ for (const [item, type, width, height] of [['acid-flask', 'acid', 412, 570], ['a
       await settled(page);
       const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 7 }));
       await page.touchscreen.tap(at.x, at.y - 9);
-      await expect(page.locator('.tip em')).toContainText('Brannoch Emberhand');
+      await expect(page.locator('.tip em')).toContainText('Even a miss can splash Brannoch Emberhand');
       await expect(page.getByRole('button', { name: /^Cancel/ })).toHaveCount(1);
       expect(await page.evaluate(at => document.elementFromPoint(at.x, at.y - 9)?.tagName, at)).toBe('CANVAS');
       expect(await lost(page, '.tip')).toEqual([]);
@@ -14213,9 +16662,9 @@ test('the illustrated kit distinguishes a pair, a spare bow and a shield, with t
   await expect(kit).toContainText('+1 AC when raised');
   await pick('Grukka Two-Rivers');
   await expect(kit.getByText('Hatchet ×2', { exact: true })).toBeVisible();
-  await expect(kit).toContainText(/Throw .+up to 20 ft/);
-  await expect(kit).toContainText('up to 240 ft');
-  await expect(kit).toContainText('none against your prey');
+  await expect(kit).toContainText(/Throw .+up to 60 ft/);
+  await expect(kit).toContainText('up to 360 ft');
+  await expect(kit).toContainText('Range penalty beyond 10 ft · 20 ft against your prey');
   await expect(kit).toContainText('120 ft against your prey');
   await expect(kit).toContainText('Minor Healing Potion ×2');
   await expect(kit).toContainText('Minor Elixir of Life ×2');
@@ -14346,7 +16795,7 @@ test('a character sheet distinguishes a companion’s own move from the lesson t
 
 test('the spellbook shows castings and targeting before a fight and folds without hiding the open page', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 570 });
-  await openStory(page, 'crypt', tale(['ilyrene', 'brannoch'], w => { w.tale.level = 3; }), 7, { largeText: true, reduceMotion: true });
+  await openStory(page, 'crypt', tale(['ilyrene', 'brannoch'], w => { w.tale.level = 3; }), 7, { largeText: true, reduceMotion: true, volume: 0 });
   await page.locator('.open-pack').tap();
   const pack = page.locator('.pack'), book = pack.locator('.spell-list');
   await pack.getByRole('button', { name: 'Character sheet' }).tap();
@@ -14364,12 +16813,14 @@ test('the spellbook shows castings and targeting before a fight and folds withou
   const barrage = spell('force-barrage');
   await barrage.locator('summary').tap();
   await expect(barrage).toContainText('120 ft');
-  await expect(barrage).toContainText('Never misses');
+  await expect(barrage).toContainText('Never misses a clear target');
+  await expect(barrage).toContainText('foes you can see');
   await pack.getByRole('button', { name: 'Brannoch Emberhand' }).tap();
   const heal = spell('heal');
   await heal.locator('summary').tap();
   await expect(heal).toContainText('Heal ×4');
-  await expect(heal).toContainText('+8 HP');
+  await expect(heal).toContainText('Restore 2d8 HP');
+  await expect(heal).toContainText('+16 HP to healing only');
   for (const [width, height] of [[320, 480], [568, 320], [751, 390], [704, 850], [980, 610]] as const) {
     await page.setViewportSize({ width, height });
     await heal.locator('summary').scrollIntoViewIfNeeded();

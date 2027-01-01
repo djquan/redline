@@ -1,3 +1,4 @@
+import { shapedTarget, shapes } from './spellshape';
 import { MASTERWORKS } from './masterworks';
 import { parseDice } from './core';
 import type { Creature } from './creature';
@@ -55,12 +56,12 @@ export const BOONS: Record<string, Boon> = {
   punch: feat('exacting-strike', 'Ticket Punch', 'Exacting Strike: a follow-up that costs you no accuracy if it misses.', swing, melee),
   shoulder: feat('tumble-behind', 'Sharp Elbows', 'Tumble Through a foe and it’s off-guard to your next attack.', (c) => c.skills.acrobatics),
   blindspot: feat('sneak-attack', 'Blind Spot Mirror', '1d6 extra damage to off-guard foes, with agile, finesse, or ranged weapons.', (c) => Math.max(...c.attacks.filter(sly).map((a) => a.bonus)), (c) => c.attacks.some(sly)),
-  overhead: feat('reach-spell', 'Overhead Wire', 'Reach Spell: one action, and your next spell reaches 30 feet further.', (c) => c.caster!.cantrips.length + c.caster!.spells.length, (c) => !!c.caster),
+  overhead: feat('reach-spell', 'Overhead Wire', 'Reach Spell costs one action. ' + shapes.reach.desc, (c) => c.caster!.cantrips.length + c.caster!.spells.length, (c) => !!c.caster),
   badge: { name: 'Transit Authority Badge', text: '+1 to every saving throw.', fits: () => true, suits: (c) => -(c.saves.fort + c.saves.ref + c.saves.will), grant: (c) => { for (const s of ['fort', 'ref', 'will'] as const) c.saves[s]++; } },
   lantern: { name: 'Track Lantern', text: 'Darkvision: you never miss for want of light.', fits: (c) => c.vision === 'normal', suits: (c) => Math.max(...c.attacks.map((a) => a.bonus)), grant: (c) => { c.vision = 'darkvision'; } },
   umbrella: feat('snagging-strike', 'Lost Umbrella', 'Snagging Strike: a hit that leaves the foe off-guard to you, if you have a hand free.', swing, (c) => melee(c) && c.freeHand),
   gloves: feat('healing-hands', 'Night Nurse’s Gloves', 'Heal spells roll d10s instead of d8s.', (c) => c.caster!.dc, casts((s) => s.id === 'heal')),
-  exits: feat('widen-spell', 'Emergency Exit Map', 'Widen Spell: one action, and your next cone or large burst covers 5 more feet.', (c) => c.caster!.dc, casts((s) => s.forms.some(({ target: t }) => t.kind === 'cone' || (t.kind === 'burst' && t.radius >= 10)))),
+  exits: feat('widen-spell', 'Emergency Exit Map', 'Widen Spell costs one action. ' + shapes.widen.desc, (c) => c.caster!.dc, casts(s => s.forms.some(({ target }) => shapedTarget(s, target, 'widen') !== target))),
 };
 
 /** Only these finds are dealt on a ride. Their order is part of the seed. */

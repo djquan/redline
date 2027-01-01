@@ -1230,12 +1230,13 @@ test('big spell footprints and burning oil stay batched and clear on a scene cha
 });
 
 test('electricity fades without blinking and repeated shards take separate paths', async ({ page }) => {
+  const { PITCH } = await import('../../src/render/projection');
   const { SCENES } = await import('../../src/world/scenes');
   const { SPELLS } = await import('../../src/rules/data/spells');
   await open(page);
   for (const reduced of [false, true]) {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    const result = await page.evaluate(async ({ scene, spells }) => {
+    const result = await page.evaluate(async ({ scene, spells, pitch }) => {
       const { stage } = window.redline;
       await stage.load(scene, 'night');
       const fx = stage.effects;
@@ -1259,14 +1260,42 @@ test('electricity fades without blinking and repeated shards take separate paths
       }));
       const flying = shards.filter(s => s.children.some(o => o.visible && o.name !== 'comet-tail')).length;
       fx.clear();
+      const low = from.clone().setY(0.55), close = low.clone().set(15, 0.45, 13);
+      const fan = (count: number) => {
+        fx.spell(spells.barrage, low, Array.from({ length: count }, () => close.clone()), [], undefined);
+        fx.tick(0.16);
+        const lines = fx.root.getObjectsByProperty('name', 'comet-tail') as import('three').Mesh[];
+        const positions = lines.map(line => line.geometry.getAttribute('position'));
+        const height = positions.map(v => {
+          const i = Math.floor(v.count / 2);
+          return v.getY(i) * Math.cos(pitch) - (v.getX(i) + v.getZ(i)) * Math.sin(pitch) * Math.SQRT1_2;
+        });
+        const floor = Math.min(...positions.map(v => Math.min(...Array.from({ length: v.count }, (_, i) => v.getY(i)))));
+        fx.clear();
+        return { paths: new Set(height).size, width: Math.max(...height) - Math.min(...height), floor };
+      };
+      const nine = fan(9);
+      fx.spell(spells.barrage, low, [close, to, close.clone()], [], undefined);
+      fx.tick(0.16);
+      const split = fx.root.getObjectsByProperty('name', 'comet-tail') as import('three').Mesh[];
+      const ends = split.map(line => {
+        const v = line.geometry.getAttribute('position');
+        return Math.round(v.getX(v.count - 1));
+      });
+      fx.clear();
       fx.spell(spells.shield, from, [from], [], undefined);
       fx.tick(0.25);
       const ward = fx.root.getObjectByName('spell-ward')?.visible;
       const particles = fx.root.children.filter(o => o.type === 'Points').length;
       fx.tick(2);
-      return { fading, paths: paths.size, flying, ward, particles, remaining: fx.root.children.length };
-    }, { scene: SCENES.metro!, spells: { arc: SPELLS['electric-arc']!, barrage: SPELLS['force-barrage']!, shield: SPELLS.shield! } });
+      return { fading, paths: paths.size, flying, ward, particles, remaining: fx.root.children.length, nine, ends };
+    }, { scene: SCENES.metro!, pitch: PITCH, spells: { arc: SPELLS['electric-arc']!, barrage: SPELLS['force-barrage']!, shield: SPELLS.shield! } });
     expect(result).toMatchObject({ fading: true, paths: 3, flying: reduced ? 0 : 3, ward: true, particles: reduced ? 0 : 1, remaining: 0 });
+    expect(result.nine.paths).toBe(9);
+    expect(result.nine.floor).toBeGreaterThan(0);
+    expect(result.nine.width).toBeGreaterThan(2);
+    expect(result.nine.width).toBeLessThan(4);
+    expect(result.ends.sort()).toEqual([15, 15, 21]);
   }
 });
 

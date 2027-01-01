@@ -177,6 +177,12 @@ export class Effects {
       : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
       : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
     this.flash(focus, color, 1.6, 0.3);
+    if (spell.id === 'light' && point) {
+      const at = point.clone().setY(1.38);
+      this.beam(focus, at, color);
+      this.sparks(at, color, 10, 1.6, 0.25);
+      return 0.18;
+    }
     if (spell.id === 'fold-the-map' && point) {
       const still = this.reduced();
       for (const [at, arriving] of [[from, false], [point, true]] as const) {
@@ -213,11 +219,23 @@ export class Effects {
           this.track(weapon, hit * 2, tick, 0, restore);
         } else {
           const payload = spell.id === 'telekinetic-projectile' && !this.reduced() ? 'debris' : kind;
-          targets.forEach((target, i) => this.bolt(focus, target, color, payload, (i - (targets.length - 1) / 2) * 0.82, hit));
+          const groups: { at: THREE.Vector3; count: number }[] = [];
+          for (const at of targets) {
+            const group = groups.find(x => x.at.equals(at));
+            if (group) group.count++;
+            else groups.push({ at, count: 1 });
+          }
+          for (const { at, count } of groups) {
+            const spacing = Math.min(0.82, 1.2 * UNIT / Math.max(1, count - 1));
+            for (let i = 0; i < count; i++) this.bolt(focus, at, color, payload, (i - (count - 1) / 2) * spacing, hit);
+          }
         }
         return hit;
       }
-      case 'arc': this.lightning([focus, ...targets], color); for (const t of targets) this.sparks(t, color); return 0.15;
+      case 'arc':
+        if (targets.length) this.lightning([focus, ...targets], color);
+        for (const t of targets) this.sparks(t, color);
+        return 0.15;
       case 'beam':
         if (cells.length) this.field(cells, from, color, kind);
         else for (const t of targets) {

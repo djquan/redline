@@ -1,3 +1,4 @@
+import { FIGHT_RULES } from '../../src/game/fight-rules';
 import { Timeline, type FightPlan } from '../../src/game/timeline';
 import { storyCrew, storyVictory } from '../../src/game/story-fight';
 import { decide } from '../../src/rules/ai';
@@ -49,7 +50,7 @@ function seatTrial(f: Fight, team: Omit<FightPlan['party'][number], 'at'>[], see
     for (const [i, body] of group.entries()) body.pos = marks[i]!;
     taken.push(...marks);
   }
-  return { sets: true, scene: f.scene, time: f.time, goal: f.goal, twist: f.twist, challenge, party, seed, foes: cast.map((c, i) => ({ ...c, at: bodies[i]!.pos })) };
+  return { sets: true, ...FIGHT_RULES, scene: f.scene, time: f.time, goal: f.goal, twist: f.twist, challenge, party, seed, foes: cast.map((c, i) => ({ ...c, at: bodies[i]!.pos })) };
 }
 
 export function playTrial(plan: FightPlan) {

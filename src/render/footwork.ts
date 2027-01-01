@@ -13,6 +13,13 @@ function motion(name: string, joints: Record<string, [Turn, Turn, Turn]>) {
 }
 
 const wide: [Turn, Turn, Turn] = [[2.64, 0, 0.66], [2.85, -0.3, 1.06], [2.76, 0, 0.45]];
+export const retch = motion('Retch', {
+  spine: [[-0.04], [0.74, -0.08], [0.19]],
+  head: [[0.12], [0.42, 0.08], [0.13]],
+  upperarmr: [[2.76, 0, 0.38], [2.34, 0, 0.62], [2.75, 0, 0.44]],
+  upperarml: [[2.76, 0, -0.38], [2.34, 0, -0.62], [2.75, 0, -0.44]],
+});
+
 export const brace = motion('Brace', {
   spine: [[0.1], [-0.12, 0.31], [0.08]],
   head: [[0.05], [0.19, -0.26], [0.08]],
@@ -101,6 +108,20 @@ export const toast = (() => {
   return new THREE.AnimationClip('Toast', 0.45, Object.keys(poses[0]!).map(bone =>
     new THREE.QuaternionKeyframeTrack(bone + '.quaternion', times, poses.flatMap(p => p[bone]!.toArray()))));
 })();
+
+/** Pull forward twice on the braced elbow, stopping before the knees come under the hips. */
+export function crawl(rise: THREE.AnimationClip) {
+  const clip = rise.clone();
+  clip.name = 'Crawl';
+  clip.duration = 0.56;
+  for (const track of clip.tracks) {
+    const sample = track.InterpolantFactoryMethodLinear();
+    const values = [0, 0.21, 0.055, 0.24, 0].flatMap(t => Array.from(sample.evaluate(t * rise.duration) as Float32Array));
+    track.times = new Float32Array([0, 0.13, 0.27, 0.41, clip.duration]);
+    track.values = new Float32Array(values);
+  }
+  return clip;
+}
 
 const ducked = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
 

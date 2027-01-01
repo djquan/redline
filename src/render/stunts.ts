@@ -67,7 +67,7 @@ export async function readyShot(actor: Actor, attack: Attack, distance: number) 
   const cast = beastShot(actor.look.body, distance);
   if (cast) return cast;
   const bomb = attack.traits.includes('bomb');
-  const thrown = attack.traits.some(t => t.startsWith('thrown'));
+  const thrown = !bomb && attack.traits.some(t => t.startsWith('thrown'));
   const sling = !attack.model && attack.type === 'bludgeoning';
   const bow = !bomb && !thrown && !sling;
   const launcher = bow ? attack.model ?? 'bow' : undefined;

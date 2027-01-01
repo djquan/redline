@@ -19,7 +19,7 @@ test('First Aid stabilizes a dying companion but cannot get them up or add a sec
   act(e, rescuer, 'swap');
   const a = actionsFor(e, rescuer).find(a => a.id === 'first-aid');
   expect(a?.blocked).toBeNull();
-  expect(a!.preview!(patient).dc).toBe(16);
+  expect(a!.preview!(patient)).toMatchObject({ dc: 16, risk: 'Dying +1', also: 'Stabilizes at 0 HP. Still unconscious.' });
   aid();
   expect(rescuer.turn.actions).toBe(0);
   expect([patient.wounded, patient.dying, patient.hp, condition(patient, 'unconscious')]).toEqual([1, 0, 0, 1]);
@@ -32,7 +32,7 @@ test('Toughness lowers the recovery and aid checks, while Diehard raises the dea
   const { e, patient, rescuer, aid } = rescue(1);
   patient.feats.add('toughness'); patient.feats.add('diehard'); patient.dying = 3;
   act(e, rescuer, 'swap');
-  expect(actionsFor(e, rescuer).find(a => a.id === 'first-aid')!.preview!(patient).dc).toBe(17);
+  expect(actionsFor(e, rescuer).find(a => a.id === 'first-aid')!.preview!(patient)).toMatchObject({ dc: 17, risk: 'Dying +1' });
   aid();
   expect(patient.dying).toBe(4);
   expect(patient.dead).toBe(false);
@@ -42,6 +42,7 @@ test('a critical failure risks a real death, with the ordinary Hero Point decisi
   const { e, patient, rescuer, aid } = rescue(1);
   patient.dying = 3; patient.heroPoints = 1;
   act(e, rescuer, 'swap');
+  expect(actionsFor(e, rescuer).find(a => a.id === 'first-aid')!.preview!(patient).risk).toBe('Can kill');
   expect(aid().asks).toMatchObject([{ kind: 'reaction', name: 'Hero Point', id: patient.id }]);
   expect(patient.dead).toBe(true);
   expect(patient.heroPoints).toBe(1);

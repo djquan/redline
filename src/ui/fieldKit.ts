@@ -25,7 +25,7 @@ function handSet(hands: Hands, attacks: Attack[], shield: HeldShield | undefined
     }
     const range = strike.range ?? thrown?.range;
     if (range) {
-      const prey = !hunts ? '' : thrown ? ' · none against your prey' : ` · ${range * 2} ft against your prey`;
+      const prey = !hunts ? '' : ` · ${range * 2} ft against your prey`;
       lines.push('Range penalty beyond ' + range + ' ft' + prey);
     }
     if (strike.extra?.length) lines.push('Also deals ' + strike.extra.map(x => x.dice + ' ' + x.type).join(' and '));

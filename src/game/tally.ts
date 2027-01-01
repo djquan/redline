@@ -27,8 +27,9 @@ export class FightReport {
     if (ev.t === 'lift' && isHero(e.get(ev.id))) this.lifted += ev.silver;
     if (ev.t === 'knots' && ev.saved) this.caught = true;
     if (ev.t === 'swing' && e.get(ev.id).side === 'party') {
-      this.strikes++;
+      this.strikes += ev.second ? 2 : 1;
       if (ev.degree >= 2) this.hits++;
+      if (ev.second && ev.second.degree >= 2) this.hits++;
     }
     if (ev.t === 'healed' && ev.amount > 0 && e.get(ev.id).side === 'party') {
       this.healed += ev.amount;

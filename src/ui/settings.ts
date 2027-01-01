@@ -33,6 +33,7 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
   const root = h('section', { class: 'screen sheet-screen' });
   const row = <K extends keyof Settings>(id: K, label: string, note: string, options: [string, Settings[K]][], after?: () => void) => h('div', { class: 'boost' }, h('h3', {}, label, h('small', {}, note)), h('div', { class: 'chips' }, options.map(([text, value]) => h('button', { 'data-setting': id, class: save.settings[id] === value ? 'on' : '', 'aria-pressed': save.settings[id] === value, onclick: async () => {
     save.settings[id] = value;
+    if (id === 'volume') sound.setVolume(save.settings.volume);
     if (id === 'largeText' || id === 'reduceMotion') applyReading();
     const stored = await persist();
     const top = root.scrollTop;
@@ -72,12 +73,12 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
     row('pace', 'Fight speed', 'How fast everyone moves and swings', [['Relaxed', 0.75], ['Normal', 1], ['Quick', 1.6], ['Blur', 3]]),
     row('largeText', 'Reading size', 'Story, choices, letters and journal', [['Standard', false], ['Larger', true]]),
     row('reduceMotion', 'Motion', 'Follow this device or cut straight to the action without camera sweeps or shakes', [['System', false], ['Reduced', true]]),
-    row('volume', 'Sound', 'Footsteps, steel, spells, and the room itself', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.6], ['Loud', 1]], () => { sound.setVolume(save.settings.volume); draw(); }),
+    row('volume', 'Sound', 'Footsteps, steel, spells, and the room itself', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.6], ['Loud', 1]]),
     row('music', 'Music', 'It listens to how the fight is going', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.5], ['Loud', 1]], () => { sound.setMusic(save.settings.music); draw(); }),
     canBuzz() ? row('buzz', 'Vibration', 'A tap when it’s your turn, a jolt when it hurts', [['On', true], ['Off', false]], () => { buzz(30); draw(); }) : '',
     canFill() ? h('div', { class: 'boost' }, h('h3', {}, 'Screen', h('small', {}, 'Full screen hides the browser’s own bars')), h('div', { class: 'chips' }, h('button', { onclick: () => void fill() }, 'Full screen on or off'))) : '',
     row('challenge', 'Difficulty', 'How tough and how accurate foes are, from the next fight on. A ride on the Last Train keeps the difficulty it left with', (Object.keys(CHALLENGES) as Challenge[]).map((c) => [CHALLENGES[c].name, c])),
-    row('reactions', 'Reactions', 'Reactive Strike, Shield Block, and the rest', [['Ask me', 'ask'], ['Always use them', 'always']]),
+    row('reactions', 'Reactions', 'Reactive Strike, Shield Block, Guidance and other choices', [['Ask me', 'ask'], ['Always use them', 'always']]),
     row('autoEnd', 'End turns', 'When you run out of actions', [['Automatically', true], ['When I say so', false]]),
     row('lessons', 'Lessons', 'A short note the first time something matters', [['On', true], ['Off', false]]),
     h('div', { class: 'chips' }, h('button', { disabled: !save.taught.length, onclick: () => { save.taught.length = 0; persist(); draw(); } }, 'Show them all again')),

@@ -1,6 +1,6 @@
-import type { Aim } from './actions';
+import { type Aim, odds } from './actions';
 import { rollDice } from './core';
-import { type Creature, alive, condition } from './creature';
+import { type Creature, alive, condition, fortune } from './creature';
 import type { Encounter, Flow } from './encounter';
 
 /** What a companion will do once a fight, and only for somebody they trust. */
@@ -19,7 +19,10 @@ const foe = (e: Encounter, c: Creature, x: Creature) => (x.side === c.side || !a
 const pressed = (e: Encounter, x: Creature) => e.enemies(x).filter((f) => e.gap(f, x) <= 5).length;
 const HOLD = 10, POUR = '1d8+4';
 /** How often somebody fails to keep their feet, out of 100. */
-const taken = (e: Encounter, c: Creature, x: Creature) => Math.max(5, Math.min(95, (c.classDc - 1 - x.saves.ref - e.mods(x, 'ref').total) * 5));
+const taken = (e: Encounter, c: Creature, x: Creature) => {
+  const bonus = x.saves.ref + e.saveMods(x, 'ref', []).total;
+  return Math.round(100 * odds(bonus, e.dc(c, 'class').total, fortune(x))[2]);
+};
 
 export const SIGNATURES: Record<string, Signature> = {
   maren: {
@@ -63,7 +66,7 @@ export const SIGNATURES: Record<string, Signature> = {
     worth: (e, c, x) => (x.side === c.side && x.hp < x.maxHp / 2 && c.hp > x.hp ? 8 * (pressed(e, x) - pressed(e, c)) : 0),
     *run(e, c, x) {
       yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
-      if (x.side !== c.side && (yield* e.save(x, 'ref', c.classDc, [])) >= 2) return;
+      if (x.side !== c.side && (yield* e.save(x, 'ref', e.dc(c, 'class').total, [])) >= 2) return;
       yield* e.swap(c, x);
     },
   },

@@ -13,6 +13,12 @@ import { sheet, titleCase } from './sheet';
 const STOPS = ['Class', 'Ancestry', 'Background', 'Abilities', 'Training', 'Magic', 'Gear', 'Appearance'] as const;
 type Stop = (typeof STOPS)[number];
 
+const HUNT_TRAINING: Partial<Record<Skill, string>> = {
+  nature: 'Identify animals.', society: 'Identify humanoids.', religion: 'Identify undead and fiends.', occultism: 'Identify oozes.',
+  arcana: 'Identify constructs with your better skill, Arcana or Crafting.',
+  crafting: 'Identify constructs with your better skill, Crafting or Arcana.',
+};
+
 /** Character creation. Each stop on the line edits one part of a build, and the build is always kept legal. */
 export function creator(start: Build | null, done: (b: Build | null, changed: boolean) => void): HTMLElement {
   let b = structuredClone(start ?? randomBuild(newId())), stop: Stop = 'Class';
@@ -77,8 +83,14 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
     },
     Training: () => {
       const c = CLASSES[b.cls]!, granted = grantedSkills(b), picks = skillPicks(b), sheetNow = toCreature(b);
+      const skillCard = (s: Skill) => {
+        const hunt = sheetNow.feats.has('monster-hunter') && HUNT_TRAINING[s];
+        const desc = `${SKILL_USES[s]} ${ABILITY_NAMES[SKILLS[s]]}.` + (hunt ? ' Monster Hunter · ' + hunt : '');
+        return card({ name: titleCase(s), desc }, { on: b.skills.includes(s) || granted.includes(s), key: s, meta: signed(sheetNow.skills[s]),
+          blocked: granted.includes(s) ? 'Already trained' : null, pick: () => set(n => { n.skills = several(n.skills, s, picks); }, loose) });
+      };
       return [
-        group('Skills', counter(picks, b.skills.length), ...SKILL_IDS.map((s: Skill) => card({ name: titleCase(s), desc: `${SKILL_USES[s]} ${ABILITY_NAMES[SKILLS[s]]}.` }, { on: b.skills.includes(s) || granted.includes(s), key: s, meta: signed(sheetNow.skills[s]), blocked: granted.includes(s) ? 'Already trained' : null, pick: () => set((n) => { n.skills = several(n.skills, s, picks); }, loose) }))),
+        group('Skills', counter(picks, b.skills.length), ...SKILL_IDS.map(skillCard)),
         classFeatSlots(b) ? group(`${c.name} feat${classFeatSlots(b) > 1 ? 's' : ''}`, counter(classFeatSlots(b), b.classFeats.length, c.feats.find(f => f.id === b.classFeats[0])?.name), ...c.feats.map((x) => card(x, { on: b.classFeats.includes(x.id), key: x.id, blocked: classFeatBlocked(b, x), pick: () => set((n) => { n.classFeats = several(n.classFeats, x.id, classFeatSlots(n)); }, loose) }))) : null,
         generalFeatSlots(b) ? group('General feats', counter(generalFeatSlots(b), b.generalFeats.length, GENERAL_FEATS.find(f => f.id === b.generalFeats[0])?.name), ...GENERAL_FEATS.map((x) => card(x, { on: b.generalFeats.includes(x.id), key: x.id, blocked: generalFeatBlocked(b, x.id), pick: () => set((n) => { n.generalFeats = several(n.generalFeats, x.id, generalFeatSlots(n)); }, loose) }))) : null,
       ];

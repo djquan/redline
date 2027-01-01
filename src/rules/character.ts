@@ -227,7 +227,8 @@ export function toCreature(b: Build): Creature {
     return [s, mods[ability] + (trained.includes(s) ? proficiency(1, level) + (feats.has('night-school') ? 2 : 0) : 0) + (ability === 'str' || ability === 'dex' ? checkPenalty : 0)];
   })) as Record<Skill, number>;
 
-  if (level >= EXPERT) { const best = trained.reduce((x, y) => (skills[y] > skills[x] ? y : x)); skills[best] += 2; }
+  const expert = level >= EXPERT ? trained.reduce((x, y) => skills[y] > skills[x] ? y : x) : undefined;
+  if (expert) skills[expert] += 2;
 
   const saveRank = (s: Save): Rank => (feats.has(`canny-${s}`) || (s === 'fort' && b.subclass === 'warpriest') ? 2 : cls.saves[s]);
   const save = (s: Save, a: Ability) => mods[a] + proficiency(saveRank(s), level)
@@ -240,16 +241,17 @@ export function toCreature(b: Build): Creature {
   const altShield = shieldFrom(b.altHands);
   const caster = casterState(b, mods, feats);
   const resist: Partial<Record<DamageType, number>> = {};
-  if (b.heritage === 'charhide-goblin') resist.fire = 1;
+  const innate = Math.max(1, Math.floor(level / 2));
   if (feats.has('double-lining')) resist.fire = resist.cold = 4;
+  if (b.heritage === 'charhide-goblin') resist.fire = Math.max(innate, resist.fire ?? 0);
   if (feats.has('iron-rail')) resist.bludgeoning = resist.piercing = resist.slashing = 6;
-  if (b.heritage === 'strong-blooded-dwarf') resist.poison = 1;
+  if (b.heritage === 'strong-blooded-dwarf') resist.poison = innate;
 
   return {
     id: b.id, name: b.name, side: 'party', level, size: anc.size, traits: [b.ancestry, 'humanoid'], look: b.look, portraitKey: b.id, pos: { x: 0, y: 0 }, hp: maxHp, maxHp,
     ac: 10 + Math.min(mods.dex, armor.dexCap) + proficiency(armorRank(b, armor.category), level) + armor.ac,
-    saves: { fort: save('fort', 'con'), ref: save('ref', 'dex'), will: save('will', 'wis') }, perception, initiative: perception + (feats.has('early-service') ? 4 : 0) + (feats.has('incredible-initiative') ? 2 : 0), speed, mods, skills, trained,
-    vision: b.heritage === 'cavern-elf' ? 'darkvision' : anc.vision, metal: armor.metal, classDc: 10 + mods[b.keyAbility] + proficiency(1, level),
+    saves: { fort: save('fort', 'con'), ref: save('ref', 'dex'), will: save('will', 'wis') }, perception, initiative: perception + (feats.has('early-service') ? 4 : 0) + (feats.has('incredible-initiative') ? 2 : 0), speed, mods, skills, trained, ...(expert && { expert }),
+    vision: b.heritage === 'cavern-elf' ? 'darkvision' : anc.vision, metal: armor.metal, keyAbility: b.keyAbility, classDc: 10 + mods[b.keyAbility] + proficiency(1, level),
     bombBonus: mods.dex + proficiency(feats.has('weapon-proficiency') ? (Math.max(1, cls.weapons.martial) as Rank) : cls.weapons.martial, level),
     attacks: weaponAttacks(b, b.hands, mods), ...(b.altHands ? { altAttacks: weaponAttacks(b, b.altHands, mods), altFreeHand: handsFree(b.altHands) } : {}), ...(shield ? { shield } : {}), ...(altShield ? { altShield } : {}),
     freeHand: handsFree(b.hands), feats, immune: [], weak: {}, resist, ...(caster ? { caster } : {}), items: { ...b.items },

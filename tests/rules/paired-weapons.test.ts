@@ -30,10 +30,10 @@ test('the equipment preview includes the shield that comes out with the sidearm'
 
 test('the printed maximum matches the last legal square for a thrown hatchet and a bow', () => {
   const grukka = hero('grukka'), wolf = foe('wolf');
-  const e = arena([[grukka, 2, 2], [wolf, 3, 2]], undefined, 60);
+  const e = arena([[grukka, 2, 2], [wolf, 3, 2]], undefined, 76);
   const hatchet = grukka.attacks.find(a => a.id === 'main:hatchet:thrown')!;
   const bow = grukka.altAttacks![0]!;
-  expect([attackLimit(hatchet), attackLimit(bow)]).toEqual([20, 240]);
+  expect([attackLimit(hatchet), attackLimit(bow)]).toEqual([60, 360]);
   for (const attack of [hatchet, bow]) {
     wolf.pos.x = grukka.pos.x + attackLimit(attack) / 5;
     expect(strikeBlocked(e, grukka, attack, wolf)).toBeNull();

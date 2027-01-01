@@ -68,12 +68,13 @@ export const SHIELDS: Record<string, Shield> = {
   'steel-shield': { id: 'steel-shield', name: 'Steel Shield', ac: 2, hardness: 5, hp: 20, price: 2, model: 'shield_badge' },
 };
 
-export interface Consumable { id: string; name: string; price: number; desc: string; heal?: string; bomb?: { dice: string; type: DamageType; splash: number; persistent: string } }
+export interface Bomb { dice: string; type: DamageType; splash: number; persistent: string }
+export interface Consumable { id: string; name: string; price: number; desc: string; heal?: string; bomb?: Bomb }
 export const CONSUMABLES: Record<string, Consumable> = {
   'healing-potion': { id: 'healing-potion', name: 'Minor Healing Potion', price: 4, heal: '1d8', desc: 'Restores 1d8 Hit Points. Drink it or give it to an adjacent ally.' },
   'elixir-of-life': { id: 'elixir-of-life', name: 'Minor Elixir of Life', price: 3, heal: '1d6', desc: 'Restores 1d6 Hit Points.' },
-  'alchemists-fire': { id: 'alchemists-fire', name: 'Alchemist’s Fire', price: 3, bomb: { dice: '1d8', type: 'fire', splash: 1, persistent: '1' }, desc: 'Thrown 20 feet. 1d8 fire, 1 persistent fire, 1 splash.' },
-  'acid-flask': { id: 'acid-flask', name: 'Acid Flask', price: 3, bomb: { dice: '1', type: 'acid', splash: 1, persistent: '1d6' }, desc: 'Thrown 20 feet. 1 acid, 1d6 persistent acid, 1 splash.' },
+  'alchemists-fire': { id: 'alchemists-fire', name: 'Alchemist’s Fire', price: 3, bomb: { dice: '1d8', type: 'fire', splash: 1, persistent: '1' }, desc: 'Thrown in 20 ft increments. 1d8 fire, 1 persistent fire, 1 splash.' },
+  'acid-flask': { id: 'acid-flask', name: 'Acid Flask', price: 3, bomb: { dice: '1', type: 'acid', splash: 1, persistent: '1d6' }, desc: 'Thrown in 20 ft increments. 1 acid, 1d6 persistent acid, 1 splash.' },
 };
 
 export const STARTING_GOLD = 15;

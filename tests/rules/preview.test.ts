@@ -37,13 +37,12 @@ test('the cold weakness applies once, after a save halves the roll', () => {
   expect(x.maxHp - x.hp).toBe(7);
 });
 
-test('Reflex previews count cover and explain electricity immunity even on a legal target', () => {
+test('Electric Arc ignores cover and explains electricity immunity even on a legal target', () => {
   const c = hero('ilyrene'), x = foe('wire-eel'), e = arena([[c, 5, 5], [x, 9, 5]]);
   const arc = actionsFor(e, c).find(a => a.spell === 'electric-arc')!;
   const clear = arc.preview!(x);
   e.grid.at({ x: 8, y: 5 })!.cover = true;
-  expect(arc.preview!(x).bonus).toBe(clear.bonus + 2);
-  expect(arc.preview!(x).notes).toContain('+2 cover');
+  expect(arc.preview!(x)).toEqual(clear);
   expect(clear.adjustments).toEqual([{ type: 'electricity', kind: 'immune' }]);
   expect(clear.damage).toEqual([0, 0]);
   expect(clear.immuneToDamage).toBe(true);

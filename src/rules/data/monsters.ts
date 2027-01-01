@@ -1,7 +1,7 @@
 import type { DamageType, Skill } from '../core';
 
 export type OnHit = 'snag' | 'haul' | 'reel' | 'grab' | 'knockdown' | 'scoop' | 'blot' | 'imp-venom';
-export interface MonsterAttack { name: string; bonus: number; dice: string; type: DamageType; traits: string[]; range?: number; reload?: number; extra?: { dice: string; type: DamageType }[]; onHit?: OnHit; model?: string }
+export interface MonsterAttack { name: string; bonus: number; dice: string; type: DamageType; traits: string[]; range?: number; reload?: number; extra?: { dice: string; type: DamageType }[]; onHit?: OnHit; requiresHold?: true; model?: string }
 export interface MonsterDef {
   id: string; name: string; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; hp: number; ac: number; fort: number; ref: number; will: number; perception: number; speed: number;
   abil: [number, number, number, number, number, number]; skills: Partial<Record<Skill, number>>; attacks: MonsterAttack[]; feats: string[];
@@ -30,9 +30,9 @@ export const RUN_FOES: MonsterDef[] = [
   { id: 'skeletal-champion', name: 'Skeletal Champion', level: 2, size: 'medium', traits: ['skeleton', 'undead', 'unholy'], hp: 25, ac: 19, fort: 5, ref: 10, will: 6, perception: 8, speed: 25, abil: [4, 4, 1, -1, 2, 1], skills: { acrobatics: 8, athletics: 8, intimidation: 7 }, immune: UNDEAD, resist: BONES,
     attacks: [atk('Longsword', 10, '1d8+4', 'slashing', 'versatile-p', { model: 'bone-blade' }), atk('Claw', 10, '1d6+4', 'slashing', 'agile unarmed')], feats: ['reactive-strike'], vision: 'darkvision', role: 'brute', world: 'both', body: 'skeleton-champion', desc: 'Remembers how to fight, and little else.' },
   { id: 'zombie-shambler', name: 'Zombie Shambler', level: -1, size: 'medium', traits: ['mindless', 'undead', 'unholy', 'zombie'], hp: 20, ac: 12, fort: 6, ref: 0, will: 2, perception: 0, speed: 25, abil: [3, -2, 2, -5, 0, -2], skills: { athletics: 7 }, immune: UNDEAD, weak: { vitality: 5, slashing: 5 },
-    attacks: [atk('Fist', 7, '1d6+3', 'bludgeoning', 'unarmed', { onHit: 'grab' }), atk('Jaws', 7, '1d8+3', 'piercing', 'unarmed')], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'both', body: 'zombie', desc: 'Slow. There is always another one.' },
+    attacks: [atk('Fist', 7, '1d6+3', 'bludgeoning', 'unarmed', { onHit: 'grab' }), atk('Jaws', 7, '1d8+3', 'piercing', 'unarmed', { requiresHold: true })], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'both', body: 'zombie', desc: 'Slow. There is always another one.' },
   { id: 'plague-zombie', name: 'Rush-Hour Dead', level: 1, size: 'medium', traits: ['mindless', 'undead', 'unholy', 'zombie'], hp: 50, ac: 13, fort: 6, ref: 3, will: 4, perception: 3, speed: 25, abil: [4, -2, 3, -5, 0, -2], skills: { athletics: 9 }, immune: UNDEAD, weak: { vitality: 10, slashing: 10 },
-    attacks: [atk('Fist', 9, '1d8+4', 'bludgeoning', 'unarmed', { onHit: 'grab' }), atk('Jaws', 9, '1d12+4', 'piercing', 'unarmed')], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'dc', body: 'commuter', desc: 'Still waiting for the train. Watch those hands. One good grab and the teeth come next.' },
+    attacks: [atk('Fist', 9, '1d8+4', 'bludgeoning', 'unarmed', { onHit: 'grab' }), atk('Jaws', 9, '1d12+4', 'piercing', 'unarmed', { requiresHold: true })], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'dc', body: 'commuter', desc: 'Still waiting for the train. Watch those hands. One good grab and the teeth come next.' },
   { id: 'ghoul-stalker', name: 'Ghoul Stalker', level: 1, size: 'medium', traits: ['ghoul', 'undead', 'unholy'], hp: 16, ac: 17, fort: 4, ref: 9, will: 5, perception: 7, speed: 25, abil: [1, 4, 1, 1, 2, 2], skills: { acrobatics: 7, athletics: 8, stealth: 7 }, immune: UNDEAD,
     attacks: [atk('Jaws', 9, '1d8+1', 'piercing', 'finesse unarmed'), atk('Claw', 9, '1d6+1', 'slashing', 'agile finesse unarmed', { onHit: 'grab' })], feats: ['stench'], vision: 'darkvision', role: 'skirmisher', world: 'both', body: 'ghoul', desc: 'You smell it before you see it. Stay outside the stench if you can.' },
   { id: 'wight', name: 'Barrow Wight', level: 3, size: 'medium', traits: ['undead', 'unholy', 'wight'], hp: 40, ac: 18, fort: 11, ref: 6, will: 10, perception: 10, speed: 25, abil: [4, 1, 4, 0, 3, 2], skills: { athletics: 10, intimidation: 9, stealth: 8 }, immune: UNDEAD,
@@ -157,7 +157,7 @@ export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
   'sneak-attack': ['Sneak Attack', '+1d6 damage to anyone off-guard.'],
   'orc-ferocity': ['Ferocity', 'The first time it would drop, it stays up at 1 Hit Point.'],
   'zombie-slow': ['Slow', 'Two actions a turn, and no reactions.'],
-  stench: ['Stench', 'Start a turn within 10 feet and make a Fortitude save, or be sickened.'],
+  stench: ['Stench', 'Enter or start a turn within 10 feet and make a Fortitude save. Failure makes you sickened 1. Critical failure also slows you until you recover.'],
   'final-spite': ['Final Spite', 'Strikes whoever drops it, if they’re next to it.'],
   'filth-wave': ['Filth Wave', 'Once a fight, soaks everyone within 20 feet and slows their footing.'],
   'fanatical-frenzy': ['Fanatical Frenzy', 'Once hurt, it can gain +1 to hit and +2 damage.'],

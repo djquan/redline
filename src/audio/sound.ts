@@ -182,7 +182,7 @@ export class Sound {
   }
 
   private start() {
-    if (this.context) return;
+    if (this.context || !this.volume) return;
     this.context = new AudioContext();
     const limiter = this.context.createDynamicsCompressor(); limiter.connect(this.context.destination);
     this.master = this.context.createGain(); this.master.gain.value = this.volume; this.master.connect(limiter);
@@ -192,7 +192,11 @@ export class Sound {
     this.breathe();
   }
 
-  setVolume(v: number) { this.volume = v; if (this.master) this.master.gain.value = v; }
+  setVolume(v: number) {
+    this.volume = v;
+    if (this.master) this.master.gain.value = v;
+    else this.start();
+  }
   setMusic(v: number) { this.loudness = v; if (this.score) this.score.gain.gain.value = v; }
   mood(m: Mood) { if (m === this.mooded) return; this.mooded = m; this.score?.music.mood(m); }
   private kit(varied: boolean) { return this.context && this.master && new Kit(this.context, this.master, varied ? bend() : 1); }

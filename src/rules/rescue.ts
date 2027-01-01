@@ -2,12 +2,13 @@ import { lampPatient, LAMP_HEAL } from './masterworks';
 import type { Action } from './actions';
 import { alive, canAct, condition, deathAt, has, isHero, type Creature } from './creature';
 import type { Encounter } from './encounter';
+import { fireRisk } from './fire-ray';
 import type { Pt } from './grid';
 
 /** A forced move to the nearest safe square beside the rescuer. Don't drag anyone through fire or across a slick edge. */
 export function pullClear(e: Encounter, c: Creature): Action | undefined {
-  if (!isHero(c) || (e.express === null && !e.playback.recorder && !e.spills.some(s => s.until))) return;
-  const danger = (x: Creature, at = x.pos) => e.inLane(x, at) || e.playback.danger(x, at) || e.burning(x, at);
+  if (!isHero(c) || (e.express === null && !e.playback.recorder && !e.rayFires.length && !e.spills.some(s => s.until))) return;
+  const danger = (x: Creature, at = x.pos) => e.inLane(x, at) || e.playback.danger(x, at) || e.burning(x, at) || !!fireRisk(e, x, at);
   if (!e.allies(c).some(x => alive(x) && danger(x))) return;
   const routes = new Map<Creature, Pt[] | null>();
   const route = (x: Creature) => {
@@ -71,7 +72,7 @@ export function trackMoves(e: Encounter, c: Creature, actions: Action[]): TrackM
     let best: Pt | undefined;
     for (const { path } of action.aim.walks().values()) {
       const to = path.at(-1)!;
-      if (threatened(c, to) || path.slice(1).some(p => e.burning(c, p))) continue;
+      if (threatened(c, to) || fireRisk(e, c, to) || path.slice(1).some(p => e.burning(c, p))) continue;
       if (!action.aim.safe && (e.slippery(path) || e.threats(c, path).length)) continue;
       if (!recorder) return [{ action, who: c, to }];
       // A hero can dodge and close the distance in one move. Only offer a
@@ -99,7 +100,7 @@ export function lampRescues(e: Encounter, c: Creature, actions: Action[]): LampR
     const to = path.at(-1)!;
     const patient = lampPatient(e, c, c.pos, to);
     if (!patient || !fallen.includes(patient) || plans.has(patient)) continue;
-    if (e.inLane(c, to) || e.playback.danger(c, to) || e.slippery(path) ||
+    if (e.inLane(c, to) || e.playback.danger(c, to) || fireRisk(e, c, to) || e.slippery(path) ||
       path.slice(1).some(p => e.burning(c, p)) || e.threats(c, path).length) continue;
     plans.set(patient, { action, who: c, to, patient, heal: e.healing(patient, LAMP_HEAL).amount });
     if (plans.size === fallen.length) break;

@@ -120,10 +120,14 @@ describe('talents in a fight', () => {
     const c = knowing('maren', ['lunge']), t = tough(), e = arena([[c, 5, 5], [t, 7, 5]]), find = (id: string) => actionsFor(e, c).find((a) => a.id === id)!, why = (id: string) => { const { aim } = find(id); return aim.kind === 'creature' ? aim.why(t) : 'wrong'; };
     expect(why(`strike:${strike(c).id}`)).toBe('Out of reach'); expect(why('lunge')).toBeNull();
   });
-  test('Swipe takes both at the same penalty', () => {
-    const c = knowing('maren', ['swipe'], 4), a = tough(0), b = tough(1), e = arena([[c, 5, 5], [a, 6, 5], [b, 6, 6]], new LoadedDice([d20(12), [3, 6], d20(12), [3, 6]]));
+  test('Swipe rolls once against both foes at the same penalty', () => {
+    const c = knowing('maren', ['swipe'], 4), a = tough(0), b = tough(1), dice = new LoadedDice([d20(12), [3, 8]]);
+    const e = arena([[c, 5, 5], [a, 6, 5], [b, 6, 6]], dice);
     act(e, c, 'swipe', { creatures: [a.id, b.id] });
-    expect([a.hp, b.hp].every((hp) => hp < 200)).toBe(true); expect(c.turn.attacks).toBe(2);
+    expect(a.hp).toBeLessThan(200);
+    expect(b.hp).toBe(a.hp);
+    expect(dice.left).toBe(0);
+    expect(c.turn.attacks).toBe(2);
   });
   test('Brutal Beating frightens on a critical only', () => {
     for (const [die, fear] of [[20, 1], [11, 0]] as const) { const c = knowing('pip', ['brutal-beating']), t = tough(), e = arena([[c, 5, 5], [t, 6, 5]], new LoadedDice([d20(die), ...Array.from({ length: 6 }, () => [2, 6] as [number, number])])); act(e, c, `strike:${strike(c).id}`, { creatures: [t.id] }); expect(condition(t, 'frightened')).toBe(fear); }

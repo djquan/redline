@@ -95,9 +95,10 @@ export function reelIn(e: Encounter, c: Creature, isPrey: (x: Creature) => boole
       const x = e.get(t.creatures![0]!);
       c.used.add(id);
       yield { event: { t: 'rope', id: c.id, target: x.id } };
-      e.apply(x, { id: 'grabbed', name: 'Reeled in', source: c.id, note: String(c.classDc), rope: true,
+      const dc = e.dc(c, 'class').total;
+      e.apply(x, { id: 'grabbed', name: 'Reeled in', source: c.id, note: String(dc), rope: true,
         condition: { id: 'grabbed', value: 1 }, expires: { when: 'start', who: c.id, turns: 1 } });
-      yield e.log(c.name + ' ropes ' + x.name + '. Escape DC ' + c.classDc + '.', 'turn');
+      yield e.log(c.name + ' ropes ' + x.name + '. Escape DC ' + dc + '.', 'turn');
       yield* e.push(c, x, 15, 'toward');
       if (alive(x)) yield e.float(x, 'Grabbed', 'bad');
       if (has(c, 'trip-line')) yield* e.afflict(x, 'prone', 1, c);

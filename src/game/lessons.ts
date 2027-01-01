@@ -1,5 +1,5 @@
 import { type Action, actionsFor } from '../rules/actions';
-import { type Creature, alive } from '../rules/creature';
+import { type Creature, alive, shieldBroken } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
 export const guardName = (name: string) => name.startsWith('The ') ? 'the ' + name.slice(4) : name.split(' ')[0]!;
@@ -135,7 +135,11 @@ export const LESSONS: Record<string, Lesson> = {
   strike: { title: 'A foe in reach', text: (touch) => `${touch ? 'Tap' : 'Point at'} a foe to see your odds. Beating their Armor Class by 10 is a critical hit, for double damage.`, when: (e, c) => c.turn.attacks === 0 && inReach(e, c).length > 0 },
   flank: { title: 'Get on both sides', text: () => 'Stand directly across a foe from a friend and it’s flanked: 2 off its Armor Class for both of you.', when: (e, c) => c.turn.actions > 1 && c.attacks.some((a) => a.melee && a.hand === 'main') && e.enemies(c).some((x) => e.allies(c).some((y) => y !== c && alive(y) && e.gap(x, y) <= 5)) && !inReach(e, c).some((x) => e.offGuardReason(x, c, { melee: true, reach: 5 }) === 'flanked') },
   again: { title: 'The second swing is worse', text: () => 'Each extra attack in a turn is 5 harder to land, or 4 with an agile weapon. Often it’s better to move, raise a shield, or scare someone.', when: (_, c) => c.turn.attacks === 1 && c.turn.actions > 0 },
-  shield: { title: 'One action left?', text: () => 'Raise a Shield, under Gear, makes you 2 harder to hit until your next turn.', when: (_, c) => c.turn.actions === 1 && !!c.shield && !c.shield.raised && c.shield.hp > 0 },
+  shield: {
+    title: 'One action left?',
+    text: (_, actions) => `Under Gear, Raise Shield gives ${actions.find(a => a.id === 'raise-shield')!.desc}`,
+    when: (_, c) => c.turn.actions === 1 && !!c.shield && !c.shield.raised && !shieldBroken(c.shield),
+  },
   reactive: { title: 'Watch their reach', text: () => 'Striding, shooting or casting here can draw a free hit. Use Step under Move to go 5 feet safely. Look for “Clear of Reactive Strike” before casting.', when: (e, c) => e.threats(c).length > 0 },
   hero: { title: 'You have a Hero Point', text: () => 'It rolls your next check twice and keeps the better one, for free. Kept back, it can stop a hero from dying.', when: (e, c) => c.heroPoints > 0 && e.round >= 2 },
 };

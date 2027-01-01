@@ -1,4 +1,11 @@
 import { momentum, recipients } from '../rules/courier';
+import { isEscape } from '../rules/escape';
+import { stenchAt } from '../rules/sickness';
+import { fireRisk } from '../rules/fire-ray';
+import { breaksCover, takingCover } from '../rules/cover';
+import { seekScan, spottedAlong, visibilityNote } from '../rules/stealth';
+import { dismissing, lightChanges, lightPreview, orbPosition } from '../rules/light';
+import { channelEffect, isChannel } from '../rules/channel';
 import { freeMove } from './auto-end';
 import { stargazers, LAMP_HEAL, gustForecast, gustTargets, lampPatient, marchers, stormPath } from '../rules/masterworks';
 import { starShow } from '../render/star-show';
@@ -11,15 +18,17 @@ import { KAVI } from '../story/market';
 import { footboard } from '../story/mile-zero';
 import { type Arrival, type ObjectiveRoute, findWinch, objectiveRoute } from './objective-route';
 import { usesTimeCard } from '../rules/time-cards';
-import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
+import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, filthTargets, misaimed, quickStrikes, sortie, strikeBlocked } from '../rules/actions';
+import { splashDamage, splashTargets } from '../rules/bombs';
 import { type GuidedMove, lampRescues } from '../rules/rescue';
-import type { DamageType } from '../rules/core';
-import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
+import { type DamageType, SAVE_NAMES } from '../rules/core';
+import { type Creature, alive, canAct, condition, isHero, shieldBroken } from '../rules/creature';
 import { crossfireBonus } from '../rules/crossfire';
 import { SPELLS } from '../rules/data/spells';
-import { type Answer, type GameEvent, LANE, type Spill } from '../rules/encounter';
+import { auraChanges, auraOf, roundsLeft } from '../rules/auras';
+import { type Answer, type GameEvent, LANE, type Reaction, type Spill } from '../rules/encounter';
 import { type Pt, type Walk, key, unkey } from '../rules/grid';
-import { areaCells, areaReach, caughtIn, morningCall } from '../rules/spellcasting';
+import { areaCells, areaReach, caughtIn, channelRoll, morningCall, spellDcText, spellSight } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
 import type { Aimed, Stage, Tint } from '../render/stage';
 import { wardrobeOf } from '../render/actor';
@@ -48,9 +57,18 @@ const DAMAGE_COLOR: Record<DamageType, string> = {
 };
 
 /** Reasons that only mean "that one is on the wrong side". */
-const BESIDE_THE_POINT = new Set(['Friendly', 'Not a foe', 'Not a friend', 'Not prey', 'Already down']);
+const BESIDE_THE_POINT = new Set(['Friendly', 'Not a foe', 'Not a friend', 'Not prey', 'Already down', 'Choose a sleeping friend']);
+
 const SIGNATURE_SOUND = { gate: 'block', cups: 'cups', cornered: 'swing', encore: 'strum', foretold: 'pages' } as const;
 const NOBODY: Record<string, string> = { 'Out of reach': 'Nobody is close enough. Move next to them first.', 'Out of range': 'Nobody is in range. Move closer first.', 'Too far': 'Nobody is in range. Move closer first.', 'No line of sight': 'Nobody is in sight.', Unhurt: 'Nobody close by is hurt.' };
+
+/** Stack on the first foe. Each other pick moves one shard. Picking the first foe undoes a split. */
+function assignShards(ids: string[], count: number, next: string) {
+  const main = ids[0];
+  if (!main) return Array<string>(count).fill(next);
+  if (next === main) return ids.at(-1) === main ? [] : [main, ...ids.slice(0, -1)];
+  return ids[1] === main ? [...ids.slice(1), next] : [...ids.slice(0, -1), next];
+}
 
 /** Runs one encounter: shows what the rules engine reports and brings back what the player decides. */
 export class Battle {
@@ -74,13 +92,16 @@ export class Battle {
   constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void, private readonly seats: Seats | null = null, private readonly ride: Run | null = null) {}
   get e() { return this.line.e; }
 
-  /** Keeps the slippery ground on the map in step with the rules. */
+  /** Oil and Fire Ray can light the same square. */
   private wet() {
-    const { spills } = this.e, now = spills.map((s) => `${[...s.cells][0]} ${s.kind} ${s.until ?? ''}`).join('|');
+    const { spills, rayFires } = this.e;
+    const ground = rayFires.flatMap(f => f.cells);
+    const now = spills.map(s => `${[...s.cells][0]} ${s.kind} ${s.until ?? ''}`).concat(ground).join('|');
     if (now === this.wetted) return;
     this.wetted = now;
-    const lying = (ok: (s: Spill) => boolean) => spills.filter(ok).flatMap((s) => [...s.cells].map(unkey));
-    this.stage.slicken(lying((s) => s.kind === 'water'), lying((s) => s.kind === 'oil' && !s.until)); this.stage.burn(lying((s) => !!s.until));
+    const lying = (ok: (s: Spill) => boolean) => spills.filter(ok).flatMap(s => [...s.cells]);
+    this.stage.slicken(lying(s => s.kind === 'water').map(unkey), lying(s => s.kind === 'oil' && !s.until).map(unkey));
+    this.stage.burn([...new Set([...lying(s => !!s.until), ...ground])].map(unkey));
   }
 
   /** Ends the fight early. `run` then resolves with null. */
@@ -105,13 +126,17 @@ export class Battle {
       if (ask.kind === 'turn') for (const x of this.e.enemies(c)) stage.units.get(x.id)?.range(this.e.gap(c, x));
       if (line.mark !== this.undoMark) this.undoTo = null;
       let answer: Answer | 'undo';
-      const decide = async () => (ask.kind === 'turn' ? this.choose(c) : this.settings.reactions === 'always' || (await Promise.race([this.offerReaction(c, ask.name, ask.prompt), this.left()])) === true);
+      const decide = async () => {
+        if (ask.kind === 'turn') return this.choose(c);
+        if (this.settings.reactions === 'always') return true;
+        return (await Promise.race([this.offerReaction(c, ask), this.left()])) ?? false;
+      };
       if (ask.kind !== 'turn') this.undoTo = null;
       if (this.seats) { const shared = await this.together(c, this.seats, decide); if (shared === null) break; line.answer(shared); this.changed(); continue; }
       answer = await decide();
       if (this.abandoned) break;
       if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
-      const soft = typeof answer === 'object' && ['stride', 'step', 'out-the-back', 'hero-point', 'take-cover'].includes(answer.action);
+      const soft = typeof answer === 'object' && ['stride', 'step', 'crawl', 'drop-prone', 'stand', 'escape-stride', 'out-the-back', 'hero-point', 'take-cover', 'leave-cover'].includes(answer.action);
       if (!soft) this.undoTo = null; else { this.undoTo ??= line.answers.length; this.undoMark = line.mark; }
       line.answer(answer);
       this.changed();
@@ -259,9 +284,9 @@ export class Battle {
     }
   }
 
-  private offerReaction(c: Creature, name: string, prompt: string) {
+  private offerReaction(c: Creature, ask: Reaction) {
     this.sound.play('prompt');
-    const answer = this.hud.askReaction(c, name, prompt);
+    const answer = this.hud.askReaction(c, ask);
     this.stage.showBoth(c.id, this.e.active?.id ?? c.id);
     return answer;
   }
@@ -342,7 +367,8 @@ export class Battle {
           if (!this.walker) { this.walker = ev.id; actor(ev.id)?.walk(); }
           sound.play('step');
         } else if (ev.kind === 'step') actor(ev.id)?.step();
-        await stage.glide(ev.id, ev.to, ev.kind === 'walk' ? 0.17 : 0.28, ev.kind !== 'forced');
+        const seconds = ev.kind === 'crawl' && !stage.reduced ? actor(ev.id)?.crawl() : ev.kind === 'walk' ? 0.17 : 0.28;
+        await stage.glide(ev.id, ev.to, seconds ?? 0.28, ev.kind !== 'forced');
         if (e.get(ev.id).side === 'foe') stage.keepInView(ev.id);
         return;
       }
@@ -366,14 +392,11 @@ export class Battle {
         return;
       }
       case 'maneuver': sound.play('swing'); return stage.maneuver(ev.id, ev.target, ev.move, ev.degree);
-      case 'swing': {
-        await stage.strike(ev.id, ev.target, ev.attack, ev.degree, cue => sound.play(cue));
-        if (ev.degree >= 1 && ev.attack.traits.includes('bomb')) {
-          const target = e.get(ev.target), kind = ev.attack.type === 'acid' ? 'acid' : 'fire';
-          const cells = [target, ...splashTargets(e, target)].flatMap(x => e.cells(x));
-          sound.play('glass');
-          stage.effects.field(cells, stage.middle(ev.target), DAMAGE_COLOR[kind], kind);
-        }
+      case 'swing': return stage.strike(ev.id, ev.target, ev.attack, ev.degree, cue => sound.play(cue), ev.second);
+      case 'splash': {
+        const kind = ev.type === 'acid' ? 'acid' : 'fire';
+        sound.play('glass');
+        stage.effects.field(ev.cells, stage.middle(ev.id), DAMAGE_COLOR[kind], kind);
         return;
       }
       case 'dodge':
@@ -403,6 +426,7 @@ export class Battle {
         this.refresh(ev.id);
         return stage.wait(0.45);
       }
+      case 'move-light': return stage.moveLight(ev.id, ev.slot, ev.to, ev.carrier);
       case 'cast': {
         const a = actor(ev.id), spell = SPELLS[ev.spell]!, from = stage.middle(ev.id), targets = ev.targets.map((t) => stage.middle(t)), point = ev.point && ev.cells.length ? cellCenter(ev.point, 0.4) : undefined;
         const look = point ?? targets.find((t) => t.distanceTo(from) > 0.5);
@@ -711,6 +735,7 @@ export class Battle {
         return stage.wait(0.65);
       }
       case 'pose': {
+        if (ev.pose === 'retch') return stage.reduced ? undefined : stage.wait(actor(ev.id)?.retch() ?? 0);
         if (ev.pose === 'interact' && e.signals.length) stage.showSignals(e.signals, e);
         const a = actor(ev.id), c = e.get(ev.id);
         if (ev.pose === 'block') {
@@ -740,10 +765,11 @@ export class Battle {
   // through the next event or decision, including a restored turn.
   private postures() {
     const { e, stage } = this;
+    stage.showLights(e.orbs);
     const photographs: Pt[] = [];
     for (const c of e.creatures) {
       const live = alive(c), shield = c.shield;
-      const ready = live && shield && shield.hp * 2 > shield.maxHp;
+      const ready = live && shield && !shieldBroken(shield);
       const id = ready && c.effects.find(x => x.id === 'guard-ally')?.note;
       const ally = id && e.get(id);
       const guard = ally && alive(ally) && e.canReact(c) && e.inReach(c, ally, 5) ? stage.units.get(ally.id)?.actor : undefined;
@@ -753,9 +779,10 @@ export class Battle {
       actor?.ropedBy(line ? stage.units.get(line.source)?.actor : undefined);
       const photo = live && c.effects.find(f => f.id === 'snapshot')?.note;
       if (photo) photographs.push(...e.cells(c, unkey(photo)));
-      actor?.mark(c.dead ? [] : c.effects);
+      const seen = e.rules.seek && c.side === 'foe' && e.active?.side === 'party' && !e.hiddenFrom(c, e.active);
+      actor?.mark(c.dead ? [] : seen ? c.effects.filter(f => f.id !== 'hidden') : c.effects);
       actor?.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard,
-        live && c.effects.some(x => x.id === 'cover'));
+        live && !!takingCover(c));
     }
     if (photographs.length || stage.photographs.root.visible) stage.photographs.show(photographs);
   }
@@ -775,7 +802,7 @@ export class Battle {
     }
     const stride = actions.find((a) => a.id === 'stride')!, stand = actions.find((a) => a.id === 'stand' && !a.blocked);
     if (this.march?.id === c.id) {
-      const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
+      const { to, then } = this.march, legs = stride.blocked || key(c.pos) === key(to) ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
       const arrival = this.march.arrival;
       if (arrival && key(c.pos) === key(to) && actions.some(a => a.id === arrival.action && !a.blocked)
@@ -784,17 +811,19 @@ export class Battle {
         return Promise.resolve({ action: arrival.action, ...(arrival.action === 'light-signal' && { target: {} }) });
       }
       const strike = then && actions.find((a) => a.id === then.strike), target = then && { creatures: [then.at] };
-      if (strike && !strike.blocked && key(c.pos) === key(to) && !condition(c, 'prone') && aimed(e, c, strike, target!)) { this.march = null; this.aimedAt = then!.at; return Promise.resolve({ action: strike.id, target: target! }); }
+      if (strike && !strike.blocked && key(c.pos) === key(to) && (strike.attack?.range || !condition(c, 'prone')) && aimed(e, c, strike, target!)) { this.march = null; this.aimedAt = then!.at; return Promise.resolve({ action: strike.id, target: target! }); }
     }
     this.march = null;
-    const strikes = actions.filter((a) => a.id.startsWith('strike:'));
+    const strikes = quickStrikes(actions);
     const walksFor = new Map<string, Map<string, Walk>>();
     const walks = (a: Action) => { let w = walksFor.get(a.id); if (!w) walksFor.set(a.id, (w = a.aim.kind === 'move' ? a.aim.walks() : new Map())); return w; };
     // A one-square map tap should never offer a free hit when a Step can
     // make the same move. An explicit Stride still does exactly what it says.
     const threatened = e.threats(c).length > 0;
-    const step = threatened && actions.find(a => a.id === 'step' && !a.blocked);
-    const quickStep = (to: Pt) => step && key(to) !== key(c.pos) && walks(step).has(key(to)) ? step : null;
+    const step = actions.find(a => a.id === 'step' && !a.blocked && (threatened || !a.cost));
+    const shortMove = step ?? actions.find(a => a.id === 'escape-stride' && !a.blocked);
+    const defaultMove = stride.blocked && shortMove ? shortMove : stride;
+    const quickMove = (to: Pt) => shortMove && key(to) !== key(c.pos) && walks(shortMove).has(key(to)) ? shortMove : null;
 
     const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()]
       .map(w => w.path.at(-1)!).filter(p => !walks(stride).has(key(p)));
@@ -825,6 +854,9 @@ export class Battle {
 
     return new Promise((resolve) => {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
+      const barrage = (a: Action | null) => e.rules.barrage && a?.spell === 'force-barrage' && a.aim.kind === 'creature' && a.aim.count > 1;
+      const pairBlocked = (a: Action, x: Creature) => a.aim.kind === 'creature' && a.aim.pair && chosen[0] && chosen[0] !== x.id
+        ? a.aim.pair(e.get(chosen[0]), x) : null;
       const lesson = this.settings.lessons ? lessonFor(e, c, this.taught) : null;
       if (lesson) {
         const { title, text } = LESSONS[lesson]!;
@@ -850,19 +882,46 @@ export class Battle {
       const strikeAt = (x: Creature) => freeRay?.aim.kind === 'creature' && !freeRay.aim.why(x) ? freeRay
         : strikes.find((a) => !a.blocked && a.aim.kind === 'creature' && a.aim.why(x) === null);
       const sorties = new Map<string, Sortie | null>();
-      /** The walk and Strike a foe out of reach would take, when there's time for both. */
-      const reachFor = (x: Creature) => { if (!sorties.has(x.id)) sorties.set(x.id, x.side === 'foe' && alive(x) && !strikeAt(x) ? sortie(e, c, x) : null); return sorties.get(x.id)!; };
+      /** Prefer closing in to a long throw unless the player is following up a throw. */
+      const reachFor = (x: Creature) => {
+        if (!sorties.has(x.id)) {
+          const direct = strikeAt(x);
+          const longThrow = direct?.id.endsWith(':thrown') && direct.attack?.range && e.gap(c, x) > direct.attack.range * 2;
+          const approach = !direct || (longThrow && this.aimedAt !== x.id);
+          sorties.set(x.id, x.side === 'foe' && alive(x) && approach ? sortie(e, c, x) : null);
+        }
+        return sorties.get(x.id)!;
+      };
       const bestStrike = (x: Creature) => strikeAt(x) ?? strikes[0];
 
+      const activeCover = takingCover(c);
       /** Names whoever would get a free swing, and marks them on the map. */
       const warn = (path?: Pt[], step = false) => {
         const by = step ? [] : e.threats(c, path);
         alarm = by.flatMap(x => e.cells(x));
         const risks = by.map(x => `${x.name} gets a Reactive Strike`);
-        if (!step && path && e.slippery(path)) risks.push('Slick floor. They could slip and fall');
+        if (activeCover && path && path.length > 1) {
+          if (selected?.id === 'crawl') risks.push('Crawling ends Take Cover');
+          else if (e.rules.coverDuration) risks.push('Moving ends Take Cover');
+        }
+        if (!step && path && !condition(c, 'prone') && e.slippery(path)) risks.push('Slick floor. They could slip and fall');
         if (path?.some((p, i) => i > 0 && e.burning(c, p))) risks.push('That’s on fire');
+        const fire = path && fireRisk(e, c, path.at(-1));
+        if (fire) risks.push(`End your turn here · ${fire} fire`);
+        if (path) for (let i = 1; i < path.length; i++) {
+          const aura = stenchAt(e, c, path[i]!, path[i - 1]);
+          if (aura) { risks.push(`Stench · DC ${aura.dc} Fortitude or sickened`); break; }
+        }
         if (path && e.playback.danger(c, path.at(-1))) risks.push('Playback shocks this square at the end of the round');
         if (path && e.inLane(c, path.at(-1))) risks.push('The express is coming through here');
+        return risks;
+      };
+      const actionRisks = (a: Action) => {
+        const risks = hud.actionWarnings(a, c);
+        if (a.provokes || a.bomb) risks.push(...warn());
+        if (activeCover && e.rules.coverDuration && (breaksCover(e, a) || a.id === 'change-places' || a.id === 'make-room' || (a.id === 'stand' && activeCover.note === 'prone'))) {
+          risks.push('Ends Take Cover');
+        }
         return risks;
       };
       const plans = new Map<string, ObjectiveRoute | undefined>();
@@ -890,6 +949,13 @@ export class Battle {
         hud.tip({ x: hover.x, y: hover.y, title, lines, warn: path.length ? warn([c.pos, ...path]) : [] });
         return path;
       };
+      const describeLight = ({ lit, dim }: ReturnType<typeof lightChanges>, lines: string[], risks: string[]) => {
+        const names = (xs: Creature[]) => xs.map(x => x === c ? 'you' : x.name).join(', ');
+        const foes = lit.filter(x => x.side !== c.side), friends = lit.filter(x => x.side === c.side);
+        if (foes.length) lines.push('Lights ' + names(foes));
+        if (friends.length) risks.push('Lights ' + names(friends) + ' for enemies too');
+        if (dim.length) lines.push('Back in dim light · ' + names(dim));
+      };
       let alarm: Pt[] = [];
       const repaint = () => {
         alarm = [];
@@ -897,7 +963,7 @@ export class Battle {
         const a = selected;
         if (at) groups.hover = [at];
         if (!a || a.aim.kind === 'move') {
-          const move = a ?? stride, objective = routeToObjective(at, over);
+          const move = a ?? defaultMove, objective = routeToObjective(at, over);
           if (objective) {
             groups.path = showRoute(objective);
             groups.aid = [objective.to];
@@ -911,16 +977,16 @@ export class Battle {
             if (legs.length) {
               groups.path = legs.flatMap(l => l.path.slice(1));
               const path = [c.pos, ...groups.path];
-              const action = a ?? quickStep(at!) ?? stride;
+              const action = a ?? quickMove(at!) ?? stride;
               const lines = legs.length > 1 ? [`${legs.length} actions`] : [...(tiles.angles.get(key(at!)) ?? [])];
-              const risks = warn(path, action.aim.kind === 'move' && action.aim.safe);
+              const risks = [...hud.actionWarnings(action, c), ...warn(path, action.aim.kind === 'move' && action.aim.safe)];
               if (action.aim.kind === 'move' && action.aim.departureRadius) {
                 const { foes } = splash(action, at!);
                 groups.danger = foes.flatMap(x => e.cells(x));
                 lines.unshift(foes.length ? '4d6 force where you leave · ' + foes.map(x => x.name).join(', ') : 'No foes at departure');
                 if (condition(c, 'grabbed')) lines.push('Escape the grab');
               }
-              if (action.id === 'stride') {
+              if (action.id === 'stride' || action.id === 'escape-stride') {
                 for (const leg of legs) {
                   const patient = lampPatient(e, c, leg.path[0]!, leg.path.at(-1)!);
                   if (!patient) continue;
@@ -928,6 +994,7 @@ export class Battle {
                   break;
                 }
               }
+              if (action.id === 'crawl') lines.unshift('Stay prone and off-guard');
               if (action.id === 'round-trip') lines.unshift('Free return · ' + action.badge + ' Momentum');
               if (action.id === 'cut-through') {
                 const foes = crossedFoes(e, c, path);
@@ -941,55 +1008,80 @@ export class Battle {
               if (e.belt?.records.some(s => e.belt!.inReach(e, at!, s.at))) lines.push('Catch a record when the belt moves');
               const cover = hud.coverOnArrival(c, at!, c.turn.actions - (legs.length > 1 ? legs.length : action.cost));
               if (cover) lines.push(cover);
+              if (e.rules.auras) {
+                const { gained, lost, saves } = auraChanges(e, c, action.aim.kind === 'move' && action.aim.departureRadius ? [at!] : path);
+                const names = (xs: Creature[]) => xs.map(x => x === c ? 'you' : x.name).join(', ');
+                if (gained.length) lines.push('Inside Bless · ' + names(gained));
+                if (lost.length) risks.push('Leaving Bless · ' + names(lost));
+                if (saves.length) lines.push('Bane · Will save for ' + names(saves));
+              }
+              if (e.orbs.length && e.lighting.dim) describeLight(lightChanges(e, { walk: { who: c, to: at! } }), lines, risks);
+              if (e.rules.stealth) {
+                const spotted = spottedAlong(e, c, path);
+                if (spotted.length) lines.push('Spot ' + spotted.map(x => x.name).join(', ') + ' · no longer hidden');
+              }
               const feet = legs.reduce((t, l) => t + l.cost, 0);
-              hud.tip({ x: hover.x, y: hover.y, title: (action !== move ? 'Step · ' : '') + feet + ' feet', lines, warn: risks, movement: true });
+              hud.tip({ x: hover.x, y: hover.y, title: (action.id === 'crawl' ? 'Crawl · ' : action.id === 'escape-stride' ? 'Free Stride · ' : action !== move ? 'Step · ' : '') + feet + ' feet', lines, warn: risks, movement: true });
             }
             else if (!over) hud.tip(null);
-          } else if (!over) hud.tip(at && !a && stand ? { ...hover, title: `${c.name} is on the ground`, lines: ['Standing up takes one action.'], warn: warn() } : null);
+          } else if (!over) hud.tip(at && !a && stand ? { ...hover, title: `${c.name} is on the ground`, lines: [stand.desc], warn: stand.provokes ? warn() : [] } : null);
           if (!a && over && over !== c) {
             const s = over.side === 'foe' && alive(over) ? bestStrike(over) : undefined, walk = reachFor(over);
             const why = s && s.aim.kind === 'creature' ? (s.blocked ?? s.aim.why(over)) : null;
             const route = walk?.legs.flatMap((l, i) => (i ? l.path.slice(1) : l.path));
-            if (walk && route) {
+            if (walk?.reload) {
+              hud.creatureTip(over, hover, { preview: walk.preview, effect: hud.touch ? undefined : 'Reload then shoot · 2 actions', why: null,
+                warn: [...hud.actionWarnings(walk.reload, c), ...actionRisks(walk.strike)] });
+            } else if (walk && route) {
               groups.path = route.slice(1);
               hud.creatureTip(over, hover, { preview: walk.preview, effect: `${walk.legs.reduce((t, l) => t + l.cost, 0)} feet first, ${walk.legs.length + 1} actions in all`, why: null, warn: warn(route) });
             } else if (s && s === freeRay) {
               hud.creatureTip(over, hover, { preview: null, effect: 'Free ray · ' + s.effect!(over), why, warn: [] });
               groups.aid = [...(groups.aid ?? []), ...e.cells(over)];
-            } else hud.creatureTip(over, hover, { preview: s && !why ? s.preview!(over) : null, why, warn: s?.provokes && !why ? warn() : [] });
+            } else hud.creatureTip(over, hover, { preview: s && !why ? s.preview!(over) : null, why, warn: s && !why ? actionRisks(s) : [] });
             groups.danger = walk || (s && s !== freeRay && !why) ? e.cells(over) : [];
           }
         } else if (a.aim.kind === 'creature') {
-          const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
-          if (a.id === 'signature' || a.id === 'take-picture') {
+          const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null && !pairBlocked(a, x));
+          if (a.id === 'signature' || a.id === 'take-picture' || isChannel(a.spell)) {
             // The same action can target either side.
             groups.aid = legal.filter(x => x.side === c.side).flatMap(x => e.cells(x));
             groups.reach = legal.filter(x => x.side !== c.side).flatMap(x => e.cells(x));
           } else {
-            const helps = (a.group === 'item' && legal.every(x => x.side === c.side)) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || (a.destination && !a.attack);
+            const helps = (a.group === 'item' && legal.every(x => x.side === c.side)) || (a.spell && SPELLS[a.spell]!.beneficial) || a.medicine || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || (a.destination && !a.attack);
             groups[helps || a.id === 'free-ray' || a.id === 'return-quarter' ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
           }
           if (over && a.destination && legal.includes(over)) {
             const to = a.destination(over);
             if (to) groups.hover = [to];
           }
-          groups.danger = chosen.flatMap((id) => e.cells(e.get(id)));
+          groups.danger = [...new Set(chosen)].flatMap(id => e.cells(e.get(id)));
           if (over) {
-            const why = aim.why(over), rolled = (over.side !== c.side || a.group === 'skill') && a.preview;
-            const risks = why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes || a.splash ? warn() : [];
+            const why = aim.why(over) ?? pairBlocked(a, over), rolled = (over.side !== c.side || a.group === 'skill') && a.preview;
+            const risks = why ? [] : a.route ? warn(a.route(over) ?? undefined) : actionRisks(a);
+            if (!why && !rolled && a.spell) risks.push(...visibilityNote(e, spellSight(e, c, SPELLS[a.spell]!, aim, over)));
             if (!why && a.id === 'uncork-storm') {
               const { targets, wet } = stormPath(e, c, over);
               groups.danger = [...new Set([...targets, ...wet])].flatMap(x => e.cells(x));
               const friends = wet.filter(x => x.side === c.side);
               if (friends.length) risks.push('Water can shock ' + friends.map(x => x.name).join(', '));
             }
-            if (!why && a.splash) {
-              const nearby = splashTargets(e, over);
+            if (!why && a.bomb) {
+              const nearby = e.rules.splash && e.interception(c, over, false) ? [] : splashTargets(e, over);
               groups.danger = [over, ...nearby].flatMap(x => e.cells(x));
-              const friends = nearby.filter(x => x.side === c.side).map(x => x.name);
-              if (friends.length) risks.push(`Even a miss can splash ${friends.join(', ')}`);
+              const bomb = a.bomb;
+              const friends = nearby.filter(x => x.side === c.side);
+              if (e.rules.splash) {
+                const harm = friends.flatMap(x => {
+                  const amount = splashDamage(e, x, bomb);
+                  return amount ? [`${x === c ? 'you' : x.name} for ${amount}`] : [];
+                });
+                if (harm.length) risks.push('A hit splashes ' + harm.join(', '));
+              } else if (friends.length) risks.push(`Even a miss can splash ${friends.map(x => x.name).join(', ')}`);
             }
-            if (hud.touch && !why && a.id === 'throw-ticket') {
+            if (hud.touch && !why && aim.pair && chosen.length) {
+              hud.tip(null);
+            } else if (hud.touch && !why && a.id === 'throw-ticket') {
               hud.tip({ x: hover.x, y: hover.y, title: over.name + ' · ' + a.effect!(over), lines: [] });
             } else if (hud.touch && !why && a.destination && rolled) {
               // Leave room to see the landing square above the confirmation.
@@ -997,10 +1089,37 @@ export class Battle {
               const hit = p.damage ? ' · ~' + Math.round(p.damage[0]) + ' damage' : '';
               hud.tip({ x: hover.x, y: hover.y, title: over.name + ' · ' + over.hp + ' HP',
                 lines: [odds + ' to hit' + hit, ...(p.also ? [p.also] : [])], warn: risks });
-            } else hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: risks });
+            } else {
+              const shards = barrage(a) && chosen.length ? chosen.filter(id => id === over.id).length || 1 : undefined;
+              hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over, shards) : undefined, why, warn: risks });
+            }
           } else hud.tip(null);
+        } else if (a.aim.kind === 'seek') {
+          groups.reach = a.aim.targets.flatMap(x => e.cells(x));
+          if (!at) hud.tip(null);
+          else {
+            const { cells, checks } = seekScan(e, c, at);
+            groups.move = cells;
+            groups.aid = checks.flatMap(x => e.cells(x.target));
+            hud.tip({ ...hover, area: true, title: 'Seek · 30-foot cone', lines: hud.seekLines(c, checks), warn: actionRisks(a) });
+          }
+        } else if (a.aim.kind === 'light') {
+          const aim = a.aim, old = aim.move ?? aim.replace;
+          if (old) groups.path = [orbPosition(old)];
+          const why = at && misaimed(e, c, aim, at);
+          if (!at) hud.tip(null);
+          else if (why) hud.tip({ ...hover, title: why, lines: [] });
+          else {
+            const { orb, cells, lit, dim } = lightPreview(e, c, aim, at);
+            groups.reach = cells;
+            const lines: string[] = [], risks = actionRisks(a);
+            if (orb) lines.push(orb.carrier ? `Follows ${orb.carrier === c ? 'you' : orb.carrier.name}` : 'Stays here');
+            describeLight({ lit, dim }, lines, risks);
+            if (!lit.length && !dim.length) lines.push('No change in lighting for anyone');
+            hud.tip({ ...hover, area: true, title: orb ? `${a.name} · ${orb.radius}-foot radius` : 'Dismiss Light', lines, warn: risks });
+          }
         } else if (a.aim.kind !== 'none') {
-          const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y, area: a.aim.kind === 'emanation' };
+          const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y, area: a.aim.kind === 'emanation' || !!a.shaped };
           groups.reach = a.aim.kind === 'oil' || a.aim.kind === 'track' ? a.aim.targets : areaReach(e, c, a.aim);
           if (!point) hud.tip(null);
           else if (why) hud.tip({ ...here, title: why, lines: [] });
@@ -1015,18 +1134,76 @@ export class Battle {
           }
           else {
             const { cells, foes, friends, fire } = splash(a, point);
-            const kind = a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature' || a.id === 'chain-letter' || a.id === 'start-parade';
+            const kind = a.aura ? a.aura === 'bless' : a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature' || a.id === 'chain-letter' || a.id === 'start-parade';
             groups[kind ? 'aid' : 'danger'] = fire ? [...cells, ...fire.cells] : cells;
             const said = (x: Creature) => {
-              const p = a.preview?.(x), hurt = p?.damage && Math.round(p.damage[0]);
+              const p = a.preview?.(x, point), hurt = p?.damage && Math.round(p.damage[0]);
               if (!p) return x.name;
               const change = impactOf(x, p);
               if (p.immuneToDamage) return x.name + ' · ' + change;
-              return `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail${hurt ? `, ~${hurt} damage` : ''}` + (change ? ' · ' + change : '');
+              const notes = e.rules.areaCover && p.save === 'ref' ? p.notes : [];
+              const odds = `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail${hurt ? `, ~${hurt} damage` : ''}`;
+              return [odds, ...notes, change].filter(Boolean).join(' · ');
             };
             const names = (xs: Creature[]) => xs.map((x) => (a.effect && x.side === c.side ? `${x.name} (${x.hp} of ${x.maxHp})` : x.name)).join(', ');
             const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends;
-            if (a.id === 'chain-letter') hud.tip({ ...here, title: a.name,
+            if (a.aura && a.aim.kind === 'emanation') {
+              const active = auraOf(c, a.aura), before = !a.spell && active?.aura;
+              const title = a.name + ' · ' + (before ? before.radius + ' → ' : '') + a.aim.radius + ' ft';
+              const lines: string[] = [], risks = actionRisks(a);
+              if (a.aura === 'bless') {
+                lines.push('+1 status to attacks');
+                for (const x of friends) {
+                  const covered = e.mods(x, 'attack').used.some(m => m.type === 'status' && m.value > 0);
+                  const note = e.immuneTo(x, 'mental') ? ' · Immune' : covered ? ' · Already boosted' : before ? ' · New' : '';
+                  lines.push((x === c ? 'You' : x.name) + note);
+                }
+              } else {
+                lines.push('−1 to attacks · Will ' + spellDcText(e.dc(c, 'spell')));
+                for (const x of foes) {
+                  if (e.immuneTo(x, 'mental')) lines.push(x.name + ' · Immune');
+                  else if (before && before.failed.includes(x.id)) lines.push(x.name + ' · Already affected');
+                  else lines.push(said(x));
+                }
+                if (!foes.length) lines.push('No foes inside yet');
+              }
+              if (a.spell && active) risks.push('Replaces your current aura');
+              lines.push(before ? roundsLeft(active!.expires!.turns) + ' · No slot' : '10 rounds · Sustain next turn for +10 ft');
+              hud.tip({ ...here, title, lines, warn: risks });
+            }
+            else if (a.incapacitationRank) {
+              const lines = [`Will · ${spellDcText(e.dc(c, 'spell'))} · Rank ${a.incapacitationRank}`];
+              if (a.spell !== 'sleep') lines.push('Failure blinds and stuns · Success dazzles');
+              else if (!e.rules.sleep) lines.push('Failure puts them to sleep');
+              else lines.push(a.incapacitationRank >= 4 ? 'Failure · prone and asleep through noise for 1 turn, 10 on a critical failure'
+                : 'Failure · asleep until noise, damage, healing or Wake Up', 'Success · −1 Perception for a round');
+              const risks = actionRisks(a);
+              for (const x of [...foes, ...friends]) {
+                const p = a.preview!(x), guard = p.incapacitation!;
+                if (guard.immune) { lines.push(x.name + ' · ' + guard.immune); continue; }
+                const text = `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail` +
+                  (guard.improved ? ` · Level ${x.level} improves the save by one degree` : '') +
+                  (a.spell === 'dizzying-colors' ? ` · ${percent(guard.success)} dazzled only` : '');
+                if (x.side === c.side) risks.push((x === c ? 'Hits you · ' : 'Hits ') + text);
+                else lines.push(text);
+              }
+              if (!foes.length) lines.push('No foes caught');
+              hud.tip({ ...here, title: a.name, lines, warn: risks });
+            }
+            else if (e.rules.channels && isChannel(a.spell)) {
+              const id = a.spell, { dice } = channelRoll(e, c, id);
+              const heals = (x: Creature) => channelEffect(id, x) === 'heal';
+              const patients = friends.filter(heals), harmed = foes.filter(x => !heals(x));
+              const aidedFoes = foes.filter(heals), hurtFriends = friends.filter(x => !heals(x));
+              const risks = [...aidedFoes.map(x => `Also heals ${x.name} for ${dice} HP`),
+                ...hurtFriends.map(x => 'Hits ' + said(x)), ...actionRisks(a)];
+              groups.aid = [...patients, ...aidedFoes].flatMap(x => e.cells(x));
+              groups.danger = [...harmed, ...hurtFriends].flatMap(x => e.cells(x));
+              const lines = patients.length ? [`Restores ${dice} HP · ${names(patients)}`] : [];
+              if (groups.danger.length) lines.push(`Fortitude · ${spellDcText(e.dc(c, 'spell'))}`, ...harmed.map(said));
+              hud.tip({ ...here, title: `${a.name} · 30 feet`, lines, warn: risks });
+            }
+            else if (a.id === 'chain-letter') hud.tip({ ...here, title: a.name,
               lines: friends.map(x => (x === c ? 'You' : x.name) + ' · ' + a.effect!(x)) });
             else if (a.spell === 'dawn-bell') {
               const call = c.feats.has('morning-call');
@@ -1039,12 +1216,15 @@ export class Battle {
                 ...(helped.length ? [names(helped)] : []),
                 ...(foes.length ? ['Burns ' + names(foes)] : []),
                 ...(!helped.length && !foes.length ? ['Nobody needs help here'] : []),
-              ], warn: a.provokes ? warn() : [] });
+              ], warn: actionRisks(a) });
             }
-            else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
+            else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])], warn: actionRisks(a) });
             else {
               let title = a.aim.kind === 'oil' ? a.name : foes.length ? `${foes.length} foe${foes.length > 1 ? 's' : ''} caught` : 'No foes caught';
+              if (a.shaped) title += ' · ' + a.shaped;
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
+              const save = a.spell && SPELLS[a.spell]!.defense;
+              if (save && save !== 'ac') lines.unshift(`${SAVE_NAMES[save]} · ${spellDcText(e.dc(c, 'spell'))}`);
               if (a.id === 'star-show') lines.unshift('Dazzled and off-guard until your next turn');
               if (a.id === 'north-wind') {
                 const moves = gustForecast(e, c, foes);
@@ -1071,7 +1251,7 @@ export class Battle {
                   (high && x.side === c.side ? risks : lines).push(effect);
                 }
               }
-              if (a.provokes) risks.push(...warn());
+              risks.push(...actionRisks(a));
               hud.tip({ ...here, title, lines, warn: risks });
             }
           }
@@ -1089,14 +1269,13 @@ export class Battle {
           const foes = a.id === 'north-wind' ? gustTargets(e, c) : stargazers(e, c);
           return { cells: foes.flatMap(x => e.cells(x)), friends: [], foes, fire: null };
         }
-        // Nonmagical emanations use distance, including around cover, just like their effects.
-        if (!a.spell && a.aim.kind === 'emanation') {
+        if (!a.spell && !a.aura && a.aim.kind === 'emanation') {
           const { radius } = a.aim;
           const protects = a.id === 'signature';
-          const caught = (protects ? [c, ...e.allies(c)] : e.enemies(c)).filter(x => e.gap(c, x) <= radius);
+          const caught = a.id === 'filth-wave' ? filthTargets(e, c) : (protects ? [c, ...e.allies(c)] : e.enemies(c)).filter(x => e.gap(c, x) <= radius);
           return { cells: caught.flatMap(x => e.cells(x)), friends: protects ? caught : [], foes: protects ? [] : caught, fire: null };
         }
-        const spell = SPELLS[a.spell!]!, cells = areaCells(e, c, a.aim, point);
+        const spell = SPELLS[a.aura ?? a.spell!]!, cells = areaCells(e, c, a.aim, point);
         const { foes, friends } = caughtIn(e, c, spell, a.aim, cells);
         const fire = spell.traits.includes('fire') && e.spills.length ? e.flash(cells) : null;
         return { cells, friends, fire, foes };
@@ -1105,7 +1284,7 @@ export class Battle {
         if (!aimed(e, c, a, { point })) return false;
         if (!a.spell || !SPELLS[a.spell]!.damage) return true;
         const { foes, fire } = splash(a, point);
-        return foes.some(x => !a.preview?.(x).immuneToDamage) || !!fire?.cells.length;
+        return foes.some(x => !a.preview?.(x, point).immuneToDamage) || !!fire?.cells.length;
       };
 
       const idles = new Map<string, string | null>();
@@ -1125,11 +1304,15 @@ export class Battle {
         }
         if (a?.aim.kind === 'emanation') return [`Use ${a.name}`, () => commit(a)];
         if (a?.aim.kind !== 'creature' || a.aim.count < 2) return null;
-        return chosen.length ? [`Cast at ${chosen.length} target${chosen.length > 1 ? 's' : ''}`, () => commit(a, { creatures: chosen })] : ['Pick a target', null];
+        const count = new Set(chosen).size;
+        if (a.aim.pair) return count ? [count === 2 ? 'Swipe both' : 'Swipe one', () => commit(a, { creatures: chosen })] : ['Pick a foe', null];
+        return count ? [`Cast at ${count} target${count > 1 ? 's' : ''}`, () => commit(a, { creatures: chosen })] : ['Pick a target', null];
       };
       const controls = () => hud.actions(c, actions, selected, select, {
         guided: !!guided,
+        picks: barrage(selected) || (selected?.aim.kind === 'creature' && selected.aim.pair) ? chosen.map(id => e.get(id)) : [],
         lamps,
+        restoreArea: selected?.aim.kind === 'emanation' ? repaint : null,
         previewMove: move => {
           const { action, who, to } = move;
           select(action, move);
@@ -1142,17 +1325,26 @@ export class Battle {
           stage.look({ x: (focus.x + to.x) / 2, y: (focus.y + to.y) / 2 });
         },
         hint: guided && 'patient' in guided ? `Rescue Lamp · +${guided.heal} HP` + (hud.touch ? '' : ' · 1 action')
-          : guided ? (guided.who === c ? (e.playback.danger(c) ? 'Move off red to the marked square' : 'Move off the tracks to the marked square') : `Pull ${guided.who.name} onto the marked square`) : !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.id === 'round-trip' ? 'Pick your starting square' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+          : guided ? (guided.who === c ? (e.playback.danger(c) ? 'Move off red to the marked square' : 'Move off the tracks to the marked square') : `Pull ${guided.who.name} onto the marked square`) : !selected ? null
+          : selected.aim.kind === 'seek' ? 'Aim at a hidden foe or pick a direction'
+          : selected.aim.kind === 'creature' && selected.aim.pair ? 'One swing · Counts as two attacks'
+          : barrage(selected) ? `Force Barrage · ${selected.variant} · ${chosen.length ? 'Review the split' : 'Pick a main target'}`
+          : selected.aim.kind === 'light' ? (selected.aim.move ? 'Pick a new spot or the orb to dismiss' : 'Pick a square or a friend to follow')
+          : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.id === 'round-trip' ? 'Pick your starting square' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
         end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: e.canDelay(c) ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
       });
 
       const select = (a: Action | null, route: GuidedMove | null = null) => {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') {
-          const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
-          if (!risks.length && !((usesTimeCard(a) || a.id === 'take-cover' || a.id === 'call-ray' || a.id === 'all-clear') && hud.touch && armed !== a.id)) { commit(a); return; }
+          if (!hud.touch || armed === a.id) { commit(a); return; }
+          const risks = actionRisks(a);
+          const review = (e.rules.sureStrike && a.spell === 'sure-strike') || !!a.spellshape || !!a.surge || !!a.reload || (a.id === 'swap' && e.rules.reloads && c.altAttacks?.some(x => x.reload)) ||
+            (e.rules.pointBlank && ['point-blank-stance', 'dismiss-stance'].includes(a.id)) || isEscape(a.id) || usesTimeCard(a) || (e.rules.stealth && a.id === 'hide') ||
+            ['retch', 'drop-prone', 'take-cover', 'leave-cover', 'call-ray', 'all-clear'].includes(a.id);
+          if (!risks.length && !review) { commit(a); return; }
           armed = a.id;
-          hud.tip({ x: 0, y: 0, title: a.name, lines: hud.coverLines(a, c), warn: risks });
+          hud.tip({ x: 0, y: 0, title: a.name, lines: hud.actionLines(a, c), warn: risks });
           hud.offer(a.name, a.id === 'borrow-hour' ? -1 : a.cost, c.turn.actions, () => commit(a), () => select(null));
           return;
         }
@@ -1164,15 +1356,20 @@ export class Battle {
         if (selected && hud.touch && selected.aim.kind !== 'emanation') {
           const lines = selected === stride && lamps.length
             ? ['Tap a portrait to preview a rescue.', ...lamps.map(x => `Rescue Lamp · ${x.patient.name} +${x.heal} HP`)]
-            : [selected.desc];
+            : barrage(selected) ? [`${selected.variant} · 1d4+1 force each. Tap a main target, then other foes to split the shards.`] : [selected.desc];
           const title = selected === stride && lamps.length ? `Stride · up to ${e.speed(c)} feet` : selected.name;
-          hud.tip({ x: 0, y: 0, title, lines, warn: selected.provokes ? warn() : [] });
+          hud.tip({ x: 0, y: 0, title, lines, warn: actionRisks(selected) });
         }
         if (hud.touch && selected?.aim.kind === 'emanation') {
           const { foes, friends } = splash(selected, c.pos);
           clearOf([...foes, ...friends]);
         }
         if (selected?.aim.kind === 'cone' || selected?.aim.kind === 'burst') { const near = new Set(areaReach(e, c, selected.aim).map(key)); clearOf(e.enemies(c).filter((x) => near.has(key(x.pos)))); }
+        if (selected?.aim.kind === 'seek') clearOf(selected.aim.targets);
+        if (selected?.aim.kind === 'light') {
+          const old = selected.aim.move ?? selected.aim.replace;
+          if (old) stage.uncover([orbPosition(old)]);
+        }
       };
       /** The docked panel sits over the map, and whoever is being aimed at has to stay where a finger can get to them. */
       const clearOf = (foes: Creature[]) => { if (hud.touch && foes.length) { hud.measure(); stage.uncover([c.pos, ...foes.map((x) => x.pos)]); } };
@@ -1185,17 +1382,19 @@ export class Battle {
           if (objective) return { name: objective.label, cost: objective.cost };
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over);
+            if (walk?.reload) return { name: 'Reload then shoot', cost: walk.reload.cost + walk.strike.cost };
             if (walk) return { name: `Move, then ${walk.strike.name}`, cost: walk.legs.length + walk.strike.cost };
             return strikeAt(over) ?? null;
           }
           if (cell && !over && stand) return { name: 'Stand up', cost: stand.cost };
-          const safe = cell && !over && quickStep(cell);
-          if (safe) return safe;
+          const quick = cell && !over && quickMove(cell);
+          if (quick) return quick;
           const legs = cell && !over && !stride.blocked && e.journey(c, cell, c.turn.actions);
           return legs ? { name: 'Move here', cost: legs.length } : null;
         }
         if (a.aim.kind === 'creature') return over && a.aim.why(over) === null ? a : null;
         if (a.aim.kind === 'move') return cell && walks(a).has(key(cell)) ? a : null;
+        if (cell && a.aim.kind === 'light' && dismissing(a.aim, cell)) return { name: 'Dismiss Light', cost: a.cost };
         return cell && lands(a, cell) ? a : null;
       };
 
@@ -1219,22 +1418,48 @@ export class Battle {
         stage.paint({ hover: [at], aid: [objective.to], path, danger: alarm });
         hud.offer(objective.label, objective.cost, c.turn.actions, () => takeRoute(objective), () => select(null));
       };
-      hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
-      stage.onHover = (p) => { if (!guided) { hover = p; repaint(); } };
+      const aimsAtSquare = () => selected?.aim.kind === 'light' || selected?.aim.kind === 'seek';
+      hud.onPick = (x, at) => {
+        if (!aimsAtSquare() && selected?.aim.kind !== 'creature') return false;
+        stage.onClick({ ...at, cell: aimsAtSquare() ? x.pos : null, unit: x.id, named: true }, 0);
+        return true;
+      };
+      const aimedSquare = (p: Aimed): Aimed => {
+        if (!aimsAtSquare() || p.named) return p;
+        const move = selected?.aim.kind === 'light' && selected.aim.move;
+        if (move && stage.pointsAtLight(move, p)) return { ...p, cell: orbPosition(move) };
+        if (p.unit && (!p.cell || !stage.behind(p, p.cell, p.unit))) {
+          const unit = e.creatures.find(x => x.id === p.unit);
+          if (unit) return { ...p, cell: unit.pos };
+        }
+        return p;
+      };
+      stage.onHover = (p) => { if (!guided) { hover = aimedSquare(p); repaint(); } };
       stage.onClick = (p, button) => {
         if (guided) { select(null); return; }
+        p = aimedSquare(p);
         hover = p;
         if (button === 2) { select(null); return; }
         const meant: Meant = { over: unitAt(p), cell: p.cell };
         const many = selected?.aim.kind === 'creature' && selected.aim.count > 1;
         if (p.touch && !many && selected?.aim.kind !== 'emanation') {
-          const { over, cell } = meant, spot = cell && (selected?.aim.kind === 'oil' || selected?.aim.kind === 'track') ? key(cell) : over ? over.id : cell ? key(cell) : null, does = proposal(meant);
+          const { over, cell } = meant, spot = cell && (selected?.aim.kind === 'oil' || selected?.aim.kind === 'track' || aimsAtSquare()) ? key(cell) : over ? over.id : cell ? key(cell) : null, does = proposal(meant);
           if (spot === null || spot !== armed || !does) {
             armed = does ? spot : null;
             repaint();
             const fetch = selected?.id === 'throw-ticket';
-            if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), selected && !selected.splash && !fetch ? undefined : () => select(null));
+            const spellAttack = selected?.spell && SPELLS[selected.spell]!.defense === 'ac';
+            const longShot = selected?.attack?.range && over && e.gap(c, over) > selected.attack.range;
+            const dock = !selected || selected.shaped || selected.bomb || selected.assist || selected.medicine || selected.surge || selected.runicHand || selected.huntersAim || fetch || spellAttack || longShot;
+            if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), dock ? () => select(null) : undefined);
+            if (does && over && (spellAttack || longShot || selected?.bomb)) clearOf([over]);
+            if (does && over && p.named && (longShot || selected?.bomb)) stage.keepInView(over.id);
             if (does && over && fetch && p.named) stage.lookAtUnit(over.id);
+            if (does && cell && selected?.aim.kind === 'seek') {
+              hud.measure();
+              const targets = seekScan(e, c, cell).checks.map(x => x.target);
+              stage.uncover(targets.map(x => x.pos));
+            }
             if (does && over && selected?.attack && selected.destination) {
               const to = selected.destination(over);
               hud.measure();
@@ -1254,12 +1479,17 @@ export class Battle {
           if (objective) return takeRoute(objective);
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over), s = bestStrike(over);
-            if (walk) { this.march = { id: c.id, to: walk.legs.at(-1)!.path.at(-1)!, then: { strike: walk.strike.id, at: over.id } }; commit(stride, { point: walk.legs[0]!.path.at(-1)! }); }
-            else if (s && !s.blocked) commit(s, { creatures: [over.id] });
+            if (walk) {
+              const to = walk.reload ? c.pos : walk.legs.at(-1)!.path.at(-1)!;
+              this.march = { id: c.id, to, then: { strike: walk.strike.id, at: over.id } };
+              if (walk.reload) commit(walk.reload);
+              else commit(stride, { point: walk.legs[0]!.path.at(-1)! });
+            } else if (s && !s.blocked) commit(s, { creatures: [over.id] });
           } else if (cell && !over && stand) commit(stand);
-          else if (cell && !over && !stride.blocked) {
-            const safe = quickStep(cell);
-            if (safe) { commit(safe, { point: cell }); return; }
+          else if (cell && !over && !defaultMove.blocked) {
+            const quick = quickMove(cell);
+            if (quick) { commit(quick, { point: cell }); return; }
+            if (stride.blocked) return;
             const legs = e.journey(c, cell, c.turn.actions);
             if (!legs) return;
             if (legs.length > 1) this.march = { id: c.id, to: cell };
@@ -1268,21 +1498,35 @@ export class Battle {
           return;
         }
         if (a.aim.kind === 'creature') {
-          if (!over || a.aim.why(over) !== null) return;
+          if (!over || a.aim.why(over) !== null || pairBlocked(a, over)) {
+            if (a.aim.pair) repaint();
+            return;
+          }
           if (a.aim.count === 1) { commit(a, { creatures: [over.id] }); return; }
-          chosen = chosen.includes(over.id) ? chosen.filter((x) => x !== over.id) : [...chosen, over.id];
-          if (chosen.length === a.aim.count) commit(a, { creatures: chosen }); else { controls(); repaint(); }
+          if (barrage(a)) {
+            chosen = assignShards(chosen, a.aim.count, over.id);
+            controls();
+            repaint();
+            return;
+          }
+          const full = chosen.length === a.aim.count;
+          if (chosen.includes(over.id)) chosen = chosen.filter(x => x !== over.id);
+          else chosen = [...chosen.slice(0, a.aim.count - 1), over.id];
+          // A touch player has no hover preview before picking the last target.
+          const review = a.aim.pair || hud.touch && a.spell && spellSight(e, c, SPELLS[a.spell]!, a.aim, over);
+          if (chosen.length === a.aim.count && !full && !review) commit(a, { creatures: chosen });
+          else { controls(); repaint(); }
         } else if (cell && (a.aim.kind === 'move' || lands(a, cell))) commit(a, { point: cell });
       };
       select(null);
       hud.measure(); stage.keepInView(c.id);
       /** A second swing at the same foe is the usual next move, so it starts lined up. A third rarely lands, so it doesn't. */
-      const again = c.turn.attacks === 1 && !lesson && e.creatures.find((x) => x.id === this.aimedAt);
+      const again = c.turn.attacks === 1 && !(e.rules.spellshape && c.turn.shape) && !lesson && e.creatures.find((x) => x.id === this.aimedAt);
       // A hit can open the coin slot. Leave Skills visible instead of covering
       // the newly available alternative with an automatic second strike.
       const slot = e.sockQuarter && actions.find(a => a.id === 'return-quarter' && !a.blocked)?.aim;
       if (hud.touch && again && alive(again) && slot && slot.kind === 'creature' && !slot.why(again)) return;
-      if (hud.touch && again && alive(again) && strikeAt(again)) stage.onClick({ cell: null, unit: again.id, named: true, touch: true, ...stage.screenOf(again.pos) }, 0);
+      if (hud.touch && again && alive(again) && (strikeAt(again) || reachFor(again)?.reload)) stage.onClick({ cell: null, unit: again.id, named: true, touch: true, ...stage.screenOf(again.pos) }, 0);
     });
   }
 }

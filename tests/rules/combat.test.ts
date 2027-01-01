@@ -3,6 +3,7 @@ import { actionsFor, odds, strikePreview } from '../../src/rules/actions';
 import { decide } from '../../src/rules/ai';
 import { SeededRng } from '../../src/rules/core';
 import { condition } from '../../src/rules/creature';
+import { Encounter } from '../../src/rules/encounter';
 import { MONSTERS } from '../../src/rules/data/monsters';
 import { LoadedDice, act, arena, d20, drive, foe, hero } from './harness';
 
@@ -398,10 +399,11 @@ test('a first-action potion, a lethal blow and a hazard identify their own sourc
 
 describe('flasks', () => {
   for (const [item, type] of [['acid-flask', 'acid'], ['alchemists-fire', 'fire']] as const) {
-    test(`a missed ${item} still splashes the target and adjacent creatures on either side`, () => {
+    test(`older saves keep the friendly splash from a missed ${item}`, () => {
       const p = hero('pip'), m = hero('maren'), orc = foe('orc-scrapper'), other = foe('orc-scrapper', 1);
       const dice = new LoadedDice([d20(4)]);
-      const e = arena([[p, 3, 3], [m, 7, 4], [orc, 6, 3], [other, 6, 2]], dice);
+      const base = arena([[p, 3, 3], [m, 7, 4], [orc, 6, 3], [other, 6, 2]], dice);
+      const e = new Encounter(base.grid, base.creatures, dice, base.lighting, { rules: {} });
       p.items[item] = 1;
       const { events } = act(e, p, 'item:' + item, { creatures: [orc.id] });
       expect(events.find(ev => ev.t === 'swing')).toMatchObject({ degree: 1, attack: { type } });

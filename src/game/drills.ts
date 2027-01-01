@@ -4,6 +4,7 @@ import type { Build } from '../rules/character';
 import type { Encounter, GameEvent, Goal } from '../rules/encounter';
 import { type Cast, type Challenge, CHALLENGES, fit } from '../rules/monster';
 import type { Twist } from '../rules/twists';
+import { FIGHT_RULES } from './fight-rules';
 import type { FightPlan, Timeline } from './timeline';
 
 type Spot = [number, number];
@@ -106,7 +107,7 @@ export const DRILLS: Drill[] = [
     extra: 'Land a +3 Crossfire hit. Solo, finish at full health.',
     note: '“Did you hear it?” Lou asks. “You both came in on exactly the same beat.”',
     earns: (e, ev) => {
-      if (ev.t === 'swing') return ev.crossfire === 3 && ev.degree >= 2;
+      if (ev.t === 'swing') return (ev.crossfire === 3 && ev.degree >= 2) || (ev.second?.crossfire === 3 && ev.second.degree >= 2);
       if (ev.t !== 'over') return false;
       const heroes = e.creatures.filter(isHero);
       return heroes.length === 1 && heroes[0]!.hp === heroes[0]!.maxHp;
@@ -124,7 +125,7 @@ export function drillPlan(d: Drill, party: Build[], challenge: Challenge): Fight
   // The courier needs an escort for all three rounds even when just one hero signs up.
   const cast = fit(d.cast, d.id === 'parcel' ? Math.max(3, party.length) : party.length);
   return {
-    greaterCover: true, drill: d.id, scene: d.scene, time: 'night', seed: party.length === 1 ? d.soloSeed ?? d.seed : d.seed, challenge, goal: d.goal,
+    ...FIGHT_RULES, drill: d.id, scene: d.scene, time: 'night', seed: party.length === 1 ? d.soloSeed ?? d.seed : d.seed, challenge, goal: d.goal,
     ...(d.twist && { twist: d.twist }),
     ...(d.oilTrail && { oilTrail: d.oilTrail.map(([x, y]) => ({ x, y })) }),
     party: party.map((build, i) => {

@@ -1,6 +1,6 @@
 import { type Build, featSet, toCreature, trainedSkills } from './character';
-import type { Creature } from './creature';
-import { CLASSES, GENERAL_FEATS } from './data/options';
+import { type Creature, rangedWeapon } from './creature';
+import { BACKGROUNDS, CLASSES, GENERAL_FEATS } from './data/options';
 import { FIELD_LESSONS } from './field-lessons';
 import { SPECIALTIES } from './data/training';
 import { idleFeats } from './premades';
@@ -13,14 +13,14 @@ interface Learnable extends Talent { level: number; classes: string[]; fits?: (c
 
 /** Everybody gets at least this many to pick from. */
 const CHOICES = 3;
-const BATTLE_MEDICINE: Talent = { id: 'battle-medicine', name: 'Battle Medicine', text: 'One action: patch up somebody next to you, once each per fight.' };
+const BATTLE_MEDICINE: Talent = { id: 'battle-medicine', name: 'Battle Medicine', text: BACKGROUNDS['field-medic']!.feat.desc };
 const RESERVE: Talent[] = [
   { id: 'first-watch', name: 'First Watch', text: '+1 circumstance bonus to AC until the end of your first turn in round one.' },
   { id: 'second-helping', name: 'Second Helping', text: 'Regain 4 extra HP the first time you recover health in a fight.' },
 ];
 const CASTERS = ['cleric', 'wizard', 'bard'];
 const melee = (c: Creature) => c.attacks.some((a) => a.melee && a.hand === 'main');
-const bow = (c: Creature) => c.attacks.some((a) => a.range && a.hand === 'main' && !a.traits.some((t) => t.startsWith('thrown')));
+const ranged = (c: Creature) => c.attacks.some(rangedWeapon) || !!c.altAttacks?.some(rangedWeapon);
 
 const EVERYONE = Object.keys(CLASSES);
 const LEARNABLE: Learnable[] = [
@@ -42,13 +42,13 @@ const LEARNABLE: Learnable[] = [
   { id: 'iron-rail', name: 'Iron Rail', text: 'Resist 6 bludgeoning, piercing and slashing damage.', level: 10, classes: EVERYONE },
   { id: 'intimidating-strike', name: 'Intimidating Strike', text: 'Two actions: a melee Strike that frightens whoever it hits.', level: 2, classes: ['fighter'], fits: melee },
   { id: 'lunge', name: 'Lunge', text: 'One action: a melee Strike that reaches 5 feet further.', level: 2, classes: ['fighter'], fits: melee },
-  { id: 'swipe', name: 'Swipe', text: 'Two actions: one swing at two foes within reach, both at your best.', level: 4, classes: ['fighter'], fits: melee },
+  { id: 'swipe', name: 'Swipe', text: 'Spend two actions to swing once at up to two adjacent foes in reach. Share one roll at your current penalty. Counts as two attacks.', level: 4, classes: ['fighter'], fits: melee },
   { id: 'brutal-beating', name: 'Brutal Beating', text: 'Your critical melee hits frighten the target.', level: 2, classes: ['rogue'], fits: melee },
   { id: 'mobility', name: 'Mobility', text: 'Moving up to half your Speed never draws a Reactive Strike.', level: 2, classes: ['rogue', 'courier'] },
   { id: 'long-throw', name: 'Long Throw', text: 'You can Relay to a friend you see within 20 feet.', level: 2, classes: ['courier'] },
   { id: 'second-wind', name: 'Second Wind', text: 'When you Relay, heal yourself for 1d6. Once per fight.', level: 4, classes: ['courier'] },
   { id: 'dread-striker', name: 'Dread Striker', text: 'Frightened foes are off-guard to you.', level: 4, classes: ['rogue'] },
-  { id: 'hunters-aim', name: 'Hunter’s Aim', text: 'Two actions: a shot at your prey with +2 to hit.', level: 2, classes: ['ranger'], fits: bow },
+  { id: 'hunters-aim', name: 'Hunter’s Aim', text: 'Spend two actions to shoot or throw at your prey with +2 to hit. Ignore concealment and lesser cover.', level: 2, classes: ['ranger'], fits: ranged },
   { id: 'disrupt-prey', name: 'Disrupt Prey', text: 'Reactive Strike, but only against your prey.', level: 4, classes: ['ranger'], fits: melee },
   { id: 'shared-light', name: 'Shared Light', text: 'When you Heal one friend, you get half of it back yourself.', level: 2, classes: ['cleric'], fits: (c) => [c.caster?.font?.spell, ...c.caster!.spells].includes('heal') },
   { id: 'rallying-anthem', name: 'Rallying Anthem', text: 'Your Courageous Anthem also gives +1 AC.', level: 2, classes: ['bard'] },
@@ -70,6 +70,8 @@ export function talentsFor(b: Build, boons: string[] = []): Talent[] {
   const other = (id: string) => idleFeats({ ...b, altHands: undefined, classFeats: [id] })[0]?.needs;
   const first = cls.feats.filter((f) => !has(f.id) && (!f.needs || f.needs === `font-${b.font}`) && !idleFeats({ ...b, classFeats: [f.id] }).length).sort((x, y) => Number(!!other(x.id)) - Number(!!other(y.id)));
   const offers = [...own.map(({ id, name, text, use }) => ({ id, name, text, ...(use && { use }) })), ...first.map((f) => ({ id: f.id, name: f.name, text: other(f.id) ? `${f.desc} Needs ${other(f.id)}, so swap weapons first.` : f.desc }))];
+  // Keep Monster Hunter as the default for melee rangers who can also throw or swap.
+  if (melee(c) && offers[0]?.id === 'hunters-aim' && offers[1]?.id === 'monster-hunter') [offers[0], offers[1]] = [offers[1], offers[0]];
   // Keep a few earlier lessons in reach without burying this level’s new choices.
   if (level >= 5) return offers.slice(0, 6);
   return [...offers, ...general.slice(0, Math.max(0, CHOICES - offers.length))];

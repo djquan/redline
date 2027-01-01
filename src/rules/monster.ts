@@ -14,7 +14,7 @@ export function spawnMonster(id: string, instance: number, label = ''): Creature
   const attacks = m.attacks.map((a, i): Attack => ({
     id: `m${i}`, name: a.name, bonus: a.bonus, dice: a.dice, type: a.type, traits: a.traits, melee: !a.range, reach: a.traits.includes('reach') ? 10 : 5,
     ability: a.traits.includes('finesse') || a.range ? 'dex' : 'str', hand: 'main', ...(a.range ? { range: a.range } : {}), ...(a.reload ? { reload: a.reload } : {}), ...(a.extra ? { extra: a.extra } : {}),
-    ...(a.onHit ? { onHit: a.onHit } : {}), ...(a.model ? { model: a.model } : {}), ...(a.traits.includes('volley-30') ? { volley: 30 } : {}),
+    ...(a.requiresHold ? { requiresHold: true } : {}), ...(a.onHit ? { onHit: a.onHit } : {}), ...(a.model ? { model: a.model } : {}), ...(a.traits.includes('volley-30') ? { volley: 30 } : {}),
   }));
   return {
     id: `foe-${instance}`, name: label ? `${m.name} ${label}` : m.name, side: 'foe', level: m.level, size: m.size, traits: m.traits, look: MONSTER_LOOKS[m.body]!, portraitKey: m.body, about: m.desc, pos: { x: 0, y: 0 },

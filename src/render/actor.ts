@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Maneuver } from '../rules/encounter';
 import { Lasso } from './lasso';
 import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
-import { brace, duck, hurdle, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
+import { brace, crawl, duck, hurdle, leftThrow, maneuvers, retch, shieldDrive, toast } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, driveInto, stepInto, weaponStroke } from './melee';
 import { shackles, warCrown } from './giants';
@@ -10,7 +10,7 @@ import { burialCloth, lurk, stalker } from './undead';
 import { naturalStrike } from './unarmed';
 import type { Stamps } from '../rules/stamps';
 import { lastingMoves, type LastingMove, pin } from './signatures';
-import type { Attack, Creature, Effect } from '../rules/creature';
+import { type Attack, type Creature, type Effect, shieldBroken } from '../rules/creature';
 import { usesRig, type Look } from '../rules/look';
 import type { Bystander } from '../story/director';
 import { sneaker } from './last-car';
@@ -35,7 +35,7 @@ export const wardrobeOf = (c: Pick<Creature, 'attacks' | 'shield'> & Partial<Pic
   const off = c.attacks.find(a => a.hand === 'off' && a.model)?.model;
   const unloaded = weapon?.model === 'crossbow' && c.loaded?.[weapon.id] === false;
   const s = c.shield;
-  const wear: Wear | undefined = !s || s.hp === s.maxHp ? undefined : s.hp === 0 ? 'shattered' : s.hp * 2 <= s.maxHp ? 'broken' : 'dented';
+  const wear: Wear | undefined = !s || s.hp === s.maxHp ? undefined : s.hp === 0 ? 'shattered' : shieldBroken(s) ? 'broken' : 'dented';
   return { ...(unloaded && { unloaded: true }), ...(wear && { wear }), ...(main ? { main } : {}), ...(off ? { off } : {}), ...(c.shield ? { shield: c.shield.id } : {}) };
 };
 
@@ -627,6 +627,14 @@ export class Actor {
   }
   walk() { this.setMood('walk'); this.start('Running_A', false, 0.12, 1.15); }
   stroll() { this.setMood('walk'); this.start('Walking_A', false, 0.1); }
+  retch() { return this.standing && this.clips ? this.start(retch, true, 0.05) : 0; }
+  crawl() {
+    const rise = this.clips?.get('Lie_StandUp');
+    if (!rise || !this.clips) return 0.28;
+    if (!this.clips.has('Crawl')) this.clips.set('Crawl', crawl(rise));
+    this.setMood('idle');
+    return this.start('Crawl', true, 0.05);
+  }
   vault() {
     this.setMood('walk');
     this.start(hurdle, true, 0.05, hurdle.duration / 0.56);

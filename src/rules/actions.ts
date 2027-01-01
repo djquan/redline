@@ -1,26 +1,44 @@
-import { averageOf, type DamageType, DEGREE_NAMES, type Degree, type Mod, type Save, SAVE_NAMES, type Skill, rollDice, signed } from './core';
-import { type Attack, type Creature, alive, attackLimit, condition, fortune, has, isHero, recoveryDC } from './creature';
-import { CONSUMABLES } from './data/gear';
-import type { Adjustment, Encounter, Flow, StrikeOptions } from './encounter';
+import { type Medicine, battleMedicine, medicalPreview, treatments } from './medicine';
+import { averageOf, degreeOf, type DamageType, DEGREE_NAMES, type Degree, flatChance, type Mod, type Save, type Skill, rollDice, signed } from './core';
+import { type Attack, type Creature, GRAB_DC, alive, attackLimit, condition, fortune, has, holdsTarget, isHero, needsReload, rangedWeapon, recoveryDC, shieldBroken } from './creature';
+import { type Bomb, CONSUMABLES } from './data/gear';
+import { bombAttack, bombPreview, throwBomb } from './bombs';
+import { SPELLS } from './data/spells';
+import type { Adjustment, Encounter, Flow, Incapacitation, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
+import { breaksCover, coverAction, takingCover } from './cover';
 import { MASTERWORKS, bloom, BLOOM, WATERING, starShow, LAMP_HEAL, lampPatient, northWind, narrowMiss, pencilReady, takePicture, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
-import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
+import { cutThrough, roundTrip } from './field-lessons';
+import { pointBlankAction, swapEndsStance } from './point-blank';
+import { huntPrey, hunterShot } from './hunt';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
 import { changePlaces, makeRoom, speakName } from './reflection';
 import { crossfire } from './crossfire';
 import { watch } from './watch';
 import { pullClear } from './rescue';
+import { escapeActions, isEscape } from './escape';
 import { SIGNATURES } from './signatures';
+import type { AuraId } from './auras';
 import { spellActions } from './spellcasting';
+import { type Shape, shapes } from './spellshape';
+import { type LightAim, lightBlocked } from './light';
+import { cannotSwallow, retch } from './sickness';
+import { sleeping, wake } from './sleep';
+import { castingLevel } from './progression';
+import { type WeaponHand, chargedWeapon, runeOn, runicDice, surgeDice, usesWeapon, weaponName } from './weapon-spells';
+import { recoveryActions } from './persistent';
+import { hide, hideBlocked, seek, seekScan, seekTargets, updateHiding, visibilityNote } from './stealth';
 
 export interface ActionTarget { creatures?: string[]; point?: Pt }
 export interface Command { action: string; target?: ActionTarget }
 
 export type Aim =
+  | LightAim
+  | { kind: 'seek'; targets: Creature[] }
   | { kind: 'none' }
   | { kind: 'move'; safe?: boolean; departureRadius?: number; walks: () => Map<string, Walk> }
-  | { kind: 'creature'; count: number; why: (c: Creature) => string | null }
+  | { kind: 'creature'; count: number; why: (c: Creature) => string | null; pair?: (first: Creature, next: Creature) => string | null }
   | { kind: 'track'; targets: Pt[] }
   | { kind: 'oil'; targets: Pt[] }
   | { kind: 'burst'; range: number; radius: number }
@@ -30,23 +48,45 @@ export type Aim =
 export type ActionGroup = 'strike' | 'move' | 'class' | 'cantrip' | 'spell' | 'focus' | 'skill' | 'item' | 'defend' | 'hero';
 export interface Action {
   id: string; name: string; cost: 0 | 1 | 2 | 3; group: ActionGroup; aim: Aim; desc: string; blocked: string | null;
-  run: (t: ActionTarget) => Flow; preview?: (target: Creature) => Preview; badge?: string; spell?: string; variant?: string; attack?: Attack;
+  run: (t: ActionTarget) => Flow; preview?: (target: Creature, point?: Pt) => Preview; badge?: string; spell?: string; variant?: string; attack?: Attack;
+  /** Weapon selected for Weapon Surge, or a Strike carrying it. */
+  surge?: Attack;
+  reload?: Attack;
+  runicHand?: WeaponHand;
+  rune?: number;
+  huntersAim?: boolean;
+  aura?: AuraId;
+  spellshape?: Shape;
+  shaped?: string;
+  incapacitationRank?: number;
   /** What it does to somebody when there is nothing to roll against them. */
-  effect?: (target: Creature) => string;
+  effect?: (target: Creature, shards?: number) => string;
   /** The ground it covers on the way to somebody. */
   route?: (target: Creature) => Pt[] | null;
   /** Where a friend would be moved by this action. */
   destination?: (target: Creature) => Pt | undefined;
-  /** Damage that can reach neighbours even on an ordinary miss. */
-  splash?: number;
+  bomb?: Bomb;
+  assist?: 'acid' | 'fire';
+  medicine?: Medicine;
   /** Drops the user's guard, so foes with Reactive Strike get a swing. */
   provokes?: boolean;
+  /** Describes the hand movement to a foe who can interrupt it. */
+  manipulate?: string;
+  grabCheck?: boolean;
+  /** Costs paid even when the action is disrupted. */
+  spend?: () => void;
 }
 /** `damage` is the average from a hit and from a critical, or from a failed save and a critical failure. */
 export interface Preview {
   title: string; bonus: number; dc: number; notes: string[];
-  kind: 'attack' | 'save'; save?: Save;
+  kind: 'attack' | 'skill' | 'save'; save?: Save; dcNotes?: string[];
+  incapacitation?: Incapacitation & { success: number };
   odds: [crit: number, hit: number, miss: number];
+  /** Part of the last bucket where the spell never reached the saving throw. */
+  missed?: number;
+  sureOdds?: Preview['odds'];
+  criticalFailure?: number;
+  risk?: string;
   damage?: [number, number]; onSave?: number; adjustments?: Adjustment[];
   /** All damage types of the spell are ineffective, regardless of the roll. */
   immuneToDamage?: boolean;
@@ -56,21 +96,26 @@ export interface Preview {
 
 /** Chance of each outcome on a d20, as fractions: critical success, success, anything worse. `luck` keeps the better of two rolls, or the worse if it's below 0. */
 export function odds(bonus: number, dc: number, luck = 0, pencil = false): [number, number, number] {
-  let crit = 0, hit = 0;
+  return checkOdds(bonus, dc, luck, pencil).odds;
+}
+
+function checkOdds(bonus: number, dc: number, luck: number, pencil = false) {
+  let crit = 0, hit = 0, failure = 0;
   const of = luck ? 400 : 20;
   for (let die = 1; die <= 20; die++) {
     const total = die + bonus;
-    let d = total >= dc + 10 ? 3 : total >= dc ? 2 : total <= dc - 10 ? 0 : 1;
-    if (die === 20) d++; if (die === 1) d--;
+    const d = degreeOf(die, total, dc);
     const ways = luck ? 2 * (luck > 0 ? die : 21 - die) - 1 : 1;
     if (d >= 3) crit += ways; else if (d === 2 || (pencil && narrowMiss(d, total, dc))) hit += ways;
+    else if (d === 0) failure += ways;
   }
-  return [crit / of, hit / of, (of - crit - hit) / of];
+  const odds: Preview['odds'] = [crit / of, hit / of, (of - crit - hit) / of];
+  return { odds, criticalFailure: failure / of };
 }
 
 export function attackOdds(target: Creature, bonus: number, dc: number, luck: number, flat: number, pencil = false): Preview['odds'] {
   const [crit, hit] = odds(bonus, dc, luck, pencil);
-  const seen = flat ? (21 - flat) / 20 : 1;
+  const seen = flatChance(flat);
   const good = (crit + hit) * seen;
   return target.immune.includes('critical-hits') ? [0, good, 1 - good] : [crit * seen, hit * seen, 1 - good];
 }
@@ -87,26 +132,44 @@ export function aftermath(e: Encounter, target: Creature, types: DamageType[]): 
   return also ? { also } : {};
 }
 
-export function strikePreview(e: Encounter, c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}): Preview {
+export function attackPreview(e: Encounter, c: Creature, target: Creature, roll: ReturnType<Encounter['prepareAttackRoll']>,
+  bonus: number, ac: { total: number; notes: string[] }, notes: string[], pencil = false) {
+  const { luck, check, bypass, spell } = roll;
+  const chance = attackOdds(target, bonus, ac.total, luck, check?.dc ?? 0, pencil);
+  const compare = e.rules.sureStrike && !roll.sure && !c.used.has('sure-strike') && (c.caster?.spells.includes('sure-strike') || c.caster?.classSpells?.includes('sure-strike'));
+  const fortuneNotes = spell ? [luck ? 'Sure Strike · roll twice' : 'Sure Strike cancels misfortune'] : luckNote(luck);
+  return {
+    kind: 'attack' as const, bonus, dc: ac.total, odds: chance,
+    ...(compare && { sureOdds: attackOdds(target, bonus - roll.penalty, ac.total, fortune(c, true), 0, pencil) }),
+    notes: [...notes, ...(pencil ? ['Red Pencil corrects a miss by 1 or 2'] : []), ...ac.notes.map(n => 'AC ' + n),
+      ...fortuneNotes, ...visibilityNote(e, check), ...(bypass ? [bypass] : [])],
+  };
+}
+
+export function strikePreview(e: Encounter, c: Creature, attack: Attack, target: Creature, o: StrikeOptions & { path?: Pt[] } = {}): Preview {
   const b = e.attackBonus(c, attack, target, o);
-  const ac = e.ac(target, c, attack, o.offGuard);
-  const sure = c.effects.some((x) => x.id === 'sure-strike'), luck = fortune(c, sure), flat = sure ? 0 : e.flatDc(c, target);
-  const pencil = pencilReady(c);
-  return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...(pencil ? ['Red Pencil corrects a miss by 1 or 2'] : []), ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], ...e.strikeForecast(c, attack, target, o), odds: attackOdds(target, b.total, ac.total, luck, flat, pencil) };
+  const ac = e.ac(target, c, attack, o);
+  return { title: attack.name, ...attackPreview(e, c, target, b.roll, b.total, ac, b.notes, pencilReady(c)),
+    ...e.strikeForecast(c, attack, target, o) };
+}
+
+export function strikeDistance(e: Encounter, attack: Attack) {
+  if (attack.range) return `, ${attack.range} ft increments up to ${attackLimit(attack, !!e.rules.rangeIncrements)} ft`;
+  return attack.reach > 5 ? `, ${attack.reach}-foot reach` : '';
 }
 
 export function strikeBlocked(e: Encounter, c: Creature, attack: Attack, target: Creature, at = c.pos): string | null {
   if (target.side === c.side) return 'Friendly';
   if (!alive(target)) return 'Already down';
-  if (c.effects.some((x) => x.id === 'pacified' && x.source === target.id)) return 'You can’t bring yourself to attack them';
+  const legacyBomb = !e.rules.rangeIncrements && attack.traits.includes('bomb');
+  if (!legacyBomb && c.effects.some((x) => x.id === 'pacified' && x.source === target.id)) return 'You can’t bring yourself to attack them';
+  if (attack.requiresHold && !holdsTarget(c, target)) return 'Must grab this target first';
   if (attack.melee) return e.inReach(c, target, attack.reach, at) ? null : 'Out of reach';
   if (!e.sees(c, target, at)) return 'No line of sight';
-  return e.gap(c, target, at) > attackLimit(attack) ? 'Out of range' : null;
+  return e.gap(c, target, at) > attackLimit(attack, !!e.rules.rangeIncrements) ? 'Out of range' : null;
 }
 
 export const restores = (formula: string) => `Restores ${formula}, about ${Math.round(averageOf(formula))}`;
-
-const RELOADED = (c: Creature, a: Attack) => !a.reload || c.loaded[a.id] !== false;
 
 function weaponSet(attacks: Attack[], shield?: Creature['shield']) {
   const names = attacks.filter(a => a.hand !== 'body' && !a.id.endsWith(':thrown')).map(a => a.name);
@@ -115,16 +178,25 @@ function weaponSet(attacks: Attack[], shield?: Creature['shield']) {
   return names.join(' and ') || 'bare hands';
 }
 
+export function filthTargets(e: Encounter, c: Creature) {
+  return e.enemies(c).filter(x => e.gap(c, x) <= 20 && (!e.rules.areaCover || e.sees(c, x)));
+}
+
 export function actionsFor(e: Encounter, c: Creature): Action[] {
   const out: Action[] = [];
   const t = c.turn;
-  const stuck = condition(c, 'grabbed') > 0 || condition(c, 'restrained') > 0;
+  const grabbed = condition(c, 'grabbed') > 0, restrained = condition(c, 'restrained') > 0;
+  const stuck = grabbed || restrained;
   const prone = condition(c, 'prone') > 0;
   const add = (a: Omit<Action, 'blocked'> & { blocked?: string | null | false }) => {
     let blocked = a.blocked || null;
     if (!blocked && a.cost > t.actions) blocked = `Needs ${a.cost} action${a.cost > 1 ? 's' : ''}`;
-    if (!blocked && condition(c, 'restrained') && a.id !== 'escape' && a.group !== 'defend') blocked = 'Restrained';
-    out.push({ ...a, blocked });
+    const handsFree = e.rules.gripChecks && !a.manipulate && (a.aura || a.spellshape === 'reach' || a.aim.kind === 'light' || a.spell && !SPELLS[a.spell]!.traits.includes('attack'));
+    if (!blocked && restrained && !handsFree && !isEscape(a.id) && a.group !== 'defend' && a.group !== 'hero'
+      && !(e.rules.pointBlank && ['point-blank-stance', 'dismiss-stance'].includes(a.id))
+      && !['demoralize', 'feint', 'hunt-prey', 'seek'].includes(a.id)) blocked = 'Restrained';
+    const grabCheck = !!a.manipulate && grabbed && !restrained && (e.rules.gripChecks || !!a.spell);
+    out.push({ ...a, blocked, provokes: !!a.manipulate || !!a.provokes, grabCheck });
   };
   const pick = (creatures: string[] | undefined) => (creatures ?? []).map((id) => e.get(id));
   const one = (x: ActionTarget) => e.get(x.creatures![0]!);
@@ -141,14 +213,41 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       run: () => (grab ? grapple(e, c, target) : trip(e, c, target)) });
   }
 
+  const charged = chargedWeapon(c);
+  const runes = c.effects.some(f => f.rune && f.weapon && c.attacks.includes(f.weapon));
+  const flurryPrey = t.attacks && has(c, 'flurry') && e.enemies(c).find(isPrey);
   for (const a of c.attacks) {
-    const map = e.mapPenalty(c, a);
+    const map = e.mapPenalty(c, a), empty = needsReload(a, c.loaded);
+    const surge = charged && usesWeapon(charged, a);
+    const rune = runes ? runeOn(c, a)?.rune : undefined;
+    const name = charged || runes ? weaponName(c, a) : a.name;
+    const bonus = surge ? '+' + surgeDice(castingLevel(c)) : '';
+    const penalty = flurryPrey ? signed(e.mapPenalty(c, a, flurryPrey)) + ' prey · ' + signed(map) : map ? signed(map) : '';
+    const state = a.reload && e.rules.reloads ? (empty ? 'Empty' : 'Loaded') : '';
+    const badge = empty && state ? state : [penalty, bonus].filter(Boolean).join(' · ') || state;
     add({
-      id: `strike:${a.id}`, name: a.id.endsWith(':thrown') ? `Throw ${a.name.replace(' (thrown)', '').toLowerCase()}` : a.name, cost: 1, group: 'strike', attack: a, badge: map ? signed(map) : '', aim: { kind: 'creature', count: 1, why: (x) => strikeBlocked(e, c, a, x) },
-      desc: `${signed(a.bonus)} to hit, ${a.dice} ${a.type}${a.range ? `, range ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}`,
-      blocked: !RELOADED(c, a) && 'Not loaded', preview: (x) => strikePreview(e, c, a, x), provokes: !!a.range, run: function* (x) { yield* e.strike(c, a, one(x)); },
+      id: `strike:${a.id}`, name: (a.id.endsWith(':thrown') ? `Throw ${name.replace(' (thrown)', '').toLowerCase()}` : name) + (rune ? ' +' + rune : ''),
+      cost: 1, group: 'strike', attack: a, ...(rune && { rune }),
+      ...(surge && { surge: a }), badge, aim: { kind: 'creature', count: 1, why: (x) => strikeBlocked(e, c, a, x) },
+      desc: `${signed(a.bonus + (rune ?? 0))} to hit, ${runicDice(a, rune ?? 0)} ${a.type}${strikeDistance(e, a)}` +
+        (a.reload && e.rules.reloads ? '. Spend 1 action to reload after firing.' : '') + (surge ? `. Weapon Surge adds ${bonus} spirit and +1 status to hit.` : ''),
+      blocked: empty && 'Not loaded', preview: (x) => strikePreview(e, c, a, x), provokes: !!a.range, run: function* (x) { yield* e.strike(c, a, one(x)); },
     });
-    if (!RELOADED(c, a)) add({ id: `reload:${a.id}`, name: `Reload ${a.name}`, cost: 1, group: 'strike', aim: { kind: 'none' }, desc: 'Ready another shot.', provokes: true, run: function* () { if (yield* e.provoke(c, 'reloads', true)) return; c.loaded[a.id] = true; yield { event: { t: 'pose', id: c.id, pose: 'interact' } }; } });
+    if (empty) {
+      const desc = t.actions === 1 ? 'Ready for next turn. The attack penalty resets then.'
+        : flurryPrey ? `This turn, the next shot takes ${signed(e.mapPenalty(c, a, flurryPrey))} against prey or ${signed(map)} otherwise.`
+        : penalty ? `Your next shot this turn still takes ${penalty} for multiple attacks.`
+        : 'Ready another shot. Reloading doesn’t count as an attack.';
+      add({
+        id: `reload:${a.id}`, name: `Reload ${a.name}`, cost: 1, group: 'strike', aim: { kind: 'none' },
+        desc, manipulate: 'reloads', ...(e.rules.reloads && { reload: a }),
+        *run() {
+          c.loaded[a.id] = true;
+          yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+          if (e.rules.reloads) yield e.log(`${c.name} reloads ${a.name}`, 'turn', isHero(c) ? desc : undefined);
+        },
+      });
+    }
   }
 
   const weapon = isHero(c) && c.attacks.find(a => a.hand === 'main');
@@ -167,36 +266,12 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   }
 
   // ---- class actions ----
-  const wire = has(c, BELLWIRE.id) && !c.used.has(BELLWIRE.id);
-  if (has(c, 'hunt-prey')) add({
-    id: 'hunt-prey', name: 'Hunt Prey', cost: 1, group: 'class',
-    desc: 'Name one foe as your prey. Your edge applies to it until you name another.' + (wire ? ' ' + BELLWIRE.text : ''),
-    ...(wire && { effect: () => 'Bellwire · −4 to next Strike. On a miss, prey takes 3d6 sonic.' }),
-    aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not prey' : isPrey(x) ? 'Already your prey' : e.sees(c, x) ? null : 'No line of sight') },
-    run: function* (x) {
-      const target = one(x);
-      for (const y of e.creatures) e.drop(y, 'prey', c.id);
-      e.apply(target, { id: 'prey', name: `${c.name}’s prey`, source: c.id });
-      yield { event: { t: 'pose', id: c.id, pose: 'taunt' } };
-      yield e.log(`${c.name} marks ${target.name} as prey`, 'turn');
-      if (wire) {
-        c.used.add(BELLWIRE.id);
-        e.apply(target, { id: BELLWIRE.id, name: BELLWIRE.name, source: c.id, about: '−4 to next Strike. Takes 3d6 sonic damage on a miss.' });
-        yield e.float(target, 'Bellwire −4', 'bad');
-      }
-      if (has(c, 'monster-hunter')) {
-        const skill: Skill = target.traits.includes('undead') ? 'religion' : target.traits.some((q) => ['humanoid'].includes(q)) ? 'society' : target.traits.includes('animal') ? 'nature' : 'occultism';
-        const r = yield* e.skillCheck(c, skill, 14 + Math.max(0, target.level), [], true), weakest = (['fort', 'ref', 'will'] as const).reduce((a, b) => (target.saves[b] < target.saves[a] ? b : a));
-        yield e.log(r.degree >= 2 ? `${c.name} knows ${target.name}: ${SAVE_NAMES[weakest]} is its worst save` : `${c.name} can’t place ${target.name}`, r.degree >= 2 ? 'good' : 'info', r.detail);
-        if (r.degree >= 2) yield e.float(target, r.degree === 3 ? 'Weakness spotted' : `Weak ${SAVE_NAMES[weakest]}`, 'good');
-        if (r.degree === 3) for (const ally of [c, ...e.allies(c)]) e.apply(ally, { id: 'guidance', name: 'Weakness spotted', source: c.id, good: true, mods: [{ stat: 'attack', type: 'circumstance', value: 1, label: 'monster hunter' }] });
-      }
-    } });
+  if (has(c, 'hunt-prey')) add(huntPrey(e, c, isPrey));
   if (has(c, 'reel-in')) add(reelIn(e, c, isPrey));
   if (has(c, 'running-start')) for (const action of courierActions(e, c)) add(action);
   if (has(c, 'sudden-charge')) add({ id: 'sudden-charge', name: 'Sudden Charge', cost: 2, group: 'class', desc: 'Stride up to twice your Speed to a foe and Strike it.', blocked: flourish || (stuck && 'You can’t move') || (prone && 'Stand up first') || (!main && 'Needs a melee weapon'),
     aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : approach(e, c, x, main?.reach ?? 5, e.speed(c) * 2) ? null : 'Too far') }, route: (x) => approach(e, c, x, main?.reach ?? 5, e.speed(c) * 2)?.path ?? null,
-    ...(main ? { preview: (x: Creature) => { const w = approach(e, c, x, main.reach, e.speed(c) * 2)!, was = c.pos; c.pos = w.path.at(-1)!; const p = strikePreview(e, c, main, x, { runUp: w.path.length - 1 }); c.pos = was; return p; } } : {}),
+    ...(main ? { preview: (x: Creature) => { const w = approach(e, c, x, main.reach, e.speed(c) * 2)!, was = c.pos; c.pos = w.path.at(-1)!; const p = strikePreview(e, c, main, x, { runUp: w.path.length - 1, path: w.path }); c.pos = was; return p; } } : {}),
     run: function* (x) { t.flourish = true; const target = one(x); const w = approach(e, c, target, main!.reach, e.speed(c) * 2); if (w) yield* e.walk(c, w.path); if (e.inReach(c, target, main!.reach)) yield* e.strike(c, main!, target); } });
   if (has(c, 'vicious-swing') && main) add({ id: 'vicious-swing', name: 'Vicious Swing', cost: 2, group: 'class', attack: main, desc: 'A melee Strike with an extra weapon die. Counts as two attacks.', blocked: flourish, aim: { kind: 'creature', count: 1, why: foeInReach(main.reach) }, preview: (x) => strikePreview(e, c, main, x, { extraDie: true }),
     run: function* (x) { t.flourish = true; yield* e.strike(c, main, one(x), { extraDie: true, countAs: 2, label: 'a vicious swing' }); } });
@@ -209,12 +284,46 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     run: function* (x) { const target = one(x), r = yield* e.strike(c, main, target); if (r.degree >= 2 && alive(target)) yield* e.afflict(target, 'frightened', r.degree - 1, c); } });
   if (has(c, 'lunge') && main) { const long = { ...main, reach: main.reach + 5 }; add({ id: 'lunge', name: 'Lunge', cost: 1, group: 'class', attack: long, badge: e.mapPenalty(c, long) ? signed(e.mapPenalty(c, long)) : '', desc: `Strike a foe up to ${long.reach} feet away.`, aim: { kind: 'creature', count: 1, why: foeInReach(long.reach) }, preview: (x) => strikePreview(e, c, long, x),
     run: function* (x) { yield* e.strike(c, long, one(x)); } }); }
-  if (has(c, 'swipe') && main) add({ id: 'swipe', name: 'Swipe', cost: 2, group: 'class', attack: main, desc: 'One swing at up to two foes within reach, both at your current penalty.', blocked: flourish, aim: { kind: 'creature', count: 2, why: foeInReach(main.reach) }, preview: (x) => strikePreview(e, c, main, x),
-    run: function* (x) { t.flourish = true; const map = e.mapPenalty(c, main); for (const target of pick(x.creatures)) if (alive(target)) yield* e.strike(c, main, target, { map, label: 'a sweeping swing' }); } });
-  if (has(c, 'hunters-aim') && bow) { const aimed: StrikeOptions = { bonus: [{ stat: 'attack', type: 'circumstance', value: 2, label: 'hunter’s aim' }] }; add({ id: 'hunters-aim', name: 'Hunter’s Aim', cost: 2, group: 'class', attack: bow, desc: 'A careful shot at your prey, with +2 to hit.', aim: { kind: 'creature', count: 1, why: (x) => (!isPrey(x) ? 'Hunt it first' : strikeBlocked(e, c, bow, x)) },
-    blocked: !RELOADED(c, bow) && 'Not loaded', provokes: true, preview: (x) => strikePreview(e, c, bow, x, aimed), run: function* (x) { yield* e.strike(c, bow, one(x), aimed); } }); }
-  if (has(c, 'point-blank-stance') && !c.effects.some((x) => x.id === 'point-blank')) add({ id: 'point-blank-stance', name: 'Point Blank Stance', cost: 1, group: 'class', desc: '+2 damage within your bow’s first range increment. Longbows ignore volley.', blocked: !c.attacks.some((a) => a.range && a.hand !== 'body') && 'Needs a ranged weapon', aim: { kind: 'none' },
-    run: function* () { e.apply(c, { id: 'point-blank', name: 'Point Blank Stance', source: c.id, good: true }); yield e.log(`${c.name} settles into a stance`, 'turn'); } });
+  if (has(c, 'swipe') && main) {
+    const swipe = !!e.rules.swipe;
+    const aim: Aim = {
+      kind: 'creature', count: 2, why: swipe ? x => strikeBlocked(e, c, main, x) : foeInReach(main.reach),
+      ...(swipe && { pair: (first: Creature, next: Creature) => e.gap(first, next) === 5 ? null : 'Pick a foe beside ' + first.name }),
+    };
+    const pairs = swipe && !flourish && t.actions >= 2 && adjacentPairs(aim, e.enemies(c)).length > 0;
+    add({ id: 'swipe', name: 'Swipe', cost: 2, group: 'class', attack: main, blocked: flourish, aim,
+      ...(pairs && { badge: '2 foes' }),
+      desc: swipe ? 'Pick one foe or two beside each other within reach. Share one attack and damage roll. Counts as two attacks.' +
+        (main.traits.includes('sweep') ? ' Sweep gives +1 to hit.' : '') : 'One swing at up to two foes within reach, both at your current penalty.',
+      preview: x => strikePreview(e, c, main, x, { swipe }),
+      *run(x) {
+        t.flourish = true;
+        const foes = pick(x.creatures);
+        if (swipe) {
+          yield* e.strike(c, main, foes[0]!, { swipe, ...(foes[1] && { second: foes[1] }), countAs: 2, label: 'Swipe' });
+        } else {
+          const map = e.mapPenalty(c, main);
+          for (const target of foes) if (alive(target)) yield* e.strike(c, main, target, { map, label: 'a sweeping swing' });
+        }
+      },
+    });
+  }
+  if (has(c, 'hunters-aim')) {
+    const weapons = e.rules.huntersAim ? c.attacks.filter(rangedWeapon) : bow ? [bow] : [];
+    const distinct = weapons.length > 1 && (charged || runes || weapons[0]!.name !== weapons[1]!.name);
+    for (const [i, weapon] of weapons.entries()) {
+      const shot = hunterShot(e, c, isPrey, weapon);
+      if (i) shot.id += ':' + weapon.hand;
+      if (needsReload(weapon, c.loaded)) shot.blocked = 'Not loaded';
+      if (distinct) {
+        const rune = runeOn(c, weapon)?.rune;
+        shot.name = 'Aim · ' + weaponName(c, weapon).replace(' (thrown)', '') + (rune ? ' +' + rune : '');
+      }
+      add(shot);
+    }
+  }
+  const stance = pointBlankAction(e, c);
+  if (stance) add(stance);
 
   const pair = (id: string, name: string, cost: 1 | 2, desc: string, o: { prey?: boolean; flourish?: boolean; opts: (n: number, a: Attack) => StrikeOptions; ranged?: boolean }) => {
     const weapons = o.ranged ? (bow && !bow.reload ? [bow, bow] : null) : main && off ? [main, off] : null;
@@ -245,11 +354,14 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
 
   // ---- movement ----
   const immobile = stuck && 'You’re held in place';
-  add({ id: 'stride', name: 'Stride', cost: 1, group: 'move', desc: `Move up to ${e.speed(c)} feet.` +
+  if (stuck) for (const action of escapeActions(e, c)) add(action);
+  const stride = (speed: number, free = false) => add({
+    id: free ? 'escape-stride' : 'stride', name: free ? 'Stride 5 ft' : 'Stride', cost: free ? 0 : 1, group: 'move',
+    desc: (free ? 'Stride 5 feet now for free after Escape. This can trigger reactions.' : `Move up to ${speed} feet.`) +
       (has(c, 'rescue-lamp') && !c.used.has('rescue-lamp') ? ' ' + MASTERWORKS['rescue-lamp']!.text : ''),
-    blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', walks: () => e.walks(c, e.speed(c)) },
+    blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', walks: () => e.walks(c, speed) },
     *run(x) {
-      const w = e.walks(c, e.speed(c)).get(key(x.point!));
+      const w = e.walks(c, speed).get(key(x.point!));
       if (!w) return;
       const start = c.pos;
       yield* e.walk(c, w.path);
@@ -260,14 +372,17 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       }
     },
   });
-  const freeStep = has(c, 'green-laces') && t.actions > 0 && !t.free.has('green-laces');
-  add({ id: 'step', name: 'Step', cost: freeStep ? 0 : 1, group: 'move',
-    desc: (freeStep ? 'Signal Green Laces · Free this turn. ' : '') + 'Move 5 feet without provoking reactions.',
+  if (t.immediateMove === 'escape-stride') stride(5, true);
+  stride(e.speed(c));
+  const scoundrelStep = t.immediateMove === 'step';
+  const laces = !scoundrelStep && has(c, 'green-laces') && t.actions > 0 && !t.free.has('green-laces');
+  add({ id: 'step', name: 'Step', cost: scoundrelStep || laces ? 0 : 1, group: 'move',
+    desc: (scoundrelStep ? 'Scoundrel · Free immediately after Feint. ' : laces ? 'Signal Green Laces · Free this turn. ' : '') + 'Move 5 feet without provoking reactions.',
     blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', safe: true, walks: () => e.walks(c, 5) },
     run: function* (x) {
       const w = e.walks(c, 5).get(key(x.point!));
       if (!w) return;
-      if (freeStep) t.free.add('green-laces');
+      if (laces) t.free.add('green-laces');
       yield* e.walk(c, w.path, { step: true });
     },
   });
@@ -290,60 +405,141 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   if (prone) {
     const hop = has(c, 'skipper') && t.actions > 0 && !t.free.has('skipper');
     add({ id: 'stand', name: 'Stand', cost: hop ? 0 : 1, group: 'move', provokes: !hop, blocked: immobile, aim: { kind: 'none' },
-      desc: hop ? 'Hopscotch Pin · Stand for free without provoking reactions.' : 'Get up. This provokes reactions.',
+      desc: hop ? 'Hopscotch Pin · Stand for free without provoking reactions.' : e.rules.proneMovement ? 'Get up. Foes can react once you’re standing, without the prone AC penalty.' : 'Get up. This provokes reactions.',
       run: function* () {
         if (hop) t.free.add('skipper');
-        else yield* e.provoke(c, 'stands up');
-        if (alive(c)) { e.drop(c, 'prone'); yield { event: { t: 'revived', id: c.id } }; }
+        yield* e.stand(c, hop);
+      },
+    });
+    if (e.rules.proneMovement) add({
+      id: 'crawl', name: 'Crawl', cost: 1, group: 'move', blocked: immobile || (e.speed(c) < 10 && 'Needs 10 feet of Speed'),
+      desc: 'Move 5 feet and stay prone. This can trigger reactions.',
+      aim: { kind: 'move', walks: () => e.walks(c, 5) },
+      *run({ point }) {
+        const walk = e.walks(c, 5).get(key(point!))!;
+        yield* e.walk(c, walk.path, { crawl: true });
+      },
+    });
+  } else if (e.rules.proneMovement && isHero(c)) {
+    add({
+      id: 'drop-prone', name: 'Drop Prone', cost: 1, group: 'move', provokes: true, aim: { kind: 'none' },
+      blocked: immobile || (e.immuneTo(c, 'prone') && 'Can’t go prone'),
+      desc: 'Go off-guard and take −2 to attack rolls. ' + (e.rules.coverDuration && takingCover(c)
+        ? 'Keep your cover and get +4 AC against ranged attacks.'
+        : 'Then use Gear → Take Cover for +4 AC against ranged attacks.'),
+      *run() {
+        yield* e.afflict(c, 'prone', 1, c);
+        yield* e.provoke(c, 'drops prone');
       },
     });
   }
-  if (stuck) add({ id: 'escape', name: 'Escape', cost: 1, group: 'move', desc: 'Break free with Athletics or Acrobatics. Counts as an attack.', aim: { kind: 'none' }, run: () => escape(e, c) });
-  add({ id: 'tumble', name: 'Tumble Through', cost: 1, group: 'move', desc: 'Acrobatics against Reflex to slip through a foe’s space and out the far side.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : tumblePath(e, c, x) ? null : 'No room behind it') }, route: (x) => tumblePath(e, c, x), effect: (x) => `${Math.round((([crit, hit]) => crit + hit)(odds(c.skills.acrobatics + e.mods(c, 'skill', { skill: 'acrobatics' }).total, 10 + x.saves.ref + e.mods(x, 'ref').total, fortune(c))) * 100)}% to get past${has(c, 'tumble-behind') ? ', and then it’s off-guard to your next attack' : ''}`, run: (x) => tumble(e, c, one(x)) });
+  add({ id: 'tumble', name: 'Tumble Through', cost: 1, group: 'move', desc: 'Acrobatics against Reflex to slip through a foe’s space and out the far side.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : tumblePath(e, c, x) ? null : 'No room behind it') }, route: (x) => tumblePath(e, c, x), effect: (x) => `${Math.round((([crit, hit]) => crit + hit)(odds(c.skills.acrobatics + e.mods(c, 'skill', { skill: 'acrobatics', roll: true }).total, 10 + x.saves.ref + e.mods(x, 'ref').total, fortune(c))) * 100)}% to get past${has(c, 'tumble-behind') ? ', and then it’s off-guard to your next attack' : ''}`, run: (x) => tumble(e, c, one(x)) });
 
   const rescue = pullClear(e, c);
   if (rescue) add(rescue);
 
-  if (c.heroPoints > 0 && !c.effects.some((x) => x.id === 'inspired')) add({ id: 'hero-point', name: 'Hero Point', cost: 0, group: 'hero', desc: 'Your next attack, skill check, or save rolls twice and keeps the better one.', aim: { kind: 'none' },
+  if (c.heroPoints > 0 && !c.effects.some((x) => x.id === 'inspired')) add({ id: 'hero-point', name: 'Hero Point', cost: 0, group: 'hero', desc: 'Your next attack, save, Seek, or skill check rolls twice and keeps the better one.', aim: { kind: 'none' },
     run: function* () { c.heroPoints--; e.apply(c, { id: 'inspired', name: 'Hero Point', about: 'The next roll is made twice, and the better one counts.', source: c.id, good: true }); yield e.float(c, 'Hero Point', 'crit'); yield e.log(`${c.name} spends a Hero Point on the next roll`, 'turn'); } });
 
   // ---- skills ----
-  const dcOf = (x: Creature, s: 'fort' | 'ref' | 'will') => 10 + x.saves[s] + e.mods(x, s).total;
-  const skillPreview = (skill: Skill, dc: (x: Creature) => number, isAttack = false, also: (x: Creature) => string[] = () => []) => (x: Creature): Preview => {
-    const map = isAttack ? e.mapPenalty(c, { traits: [] }, x) : 0;
-    const m = e.mods(c, 'skill', { skill, extra: map ? [{ stat: 'skill', type: 'untyped', value: map, label: 'multiple attacks' }] : [] });
+  const dcOf = (x: Creature, s: 'fort' | 'ref') => 10 + x.saves[s] + e.mods(x, s).total;
+  const skillPreview = (skill: Skill, dc: number, extra: Mod[] = [], notes: string[] = []): Preview => {
+    const m = e.mods(c, 'skill', { skill, extra, roll: true });
     const bonus = c.skills[skill] + m.total;
-    return { title: skill, kind: 'attack', bonus, dc: dc(x), notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...also(x), ...luckNote(fortune(c))], odds: odds(bonus, dc(x), fortune(c)) };
+    return { title: skill, kind: 'skill', bonus, dc, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...notes, ...luckNote(fortune(c))], ...checkOdds(bonus, dc, fortune(c)) };
+  };
+  const maneuverPreview = (x: Creature, dc: number, notes?: string[]) => skillPreview('athletics', dc, attackPenalty(e, c, x), notes);
+  const socialPreview = (skill: 'deception' | 'intimidation', also: string) => (x: Creature): Preview => {
+    const { dc, extra } = e.socialCheck(c, x, skill);
+    return { ...skillPreview(skill, dc, extra), also };
   };
   const tooBig = (x: Creature) => x.size === 'large' && c.size === 'small' && 'Too big';
   const hold = (trait: string) => c.freeHand || c.attacks.some((a) => a.traits.includes(trait) && a.hand !== 'body') || has(c, 'iron-fists');
-  add({ id: 'demoralize', name: 'Demoralize', cost: 1, group: 'skill', desc: 'Intimidation against Will to frighten a foe within 30 feet. Once per foe.', aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : x.used.has(`demoralized:${c.id}`) ? 'Already tried' : e.immuneTo(x, 'frightened') ? 'Can’t be frightened' : e.gap(c, x) > 30 ? 'Out of range' : e.sees(c, x) ? null : 'No line of sight') },
-    preview: skillPreview('intimidation', (x) => dcOf(x, 'will')), run: function* (x) { yield* e.demoralize(c, one(x)); } });
-  add({ id: 'feint', name: 'Feint', cost: 1, group: 'skill', desc: 'Deception against Perception. The foe is off-guard to your next melee attack this turn.', blocked: !c.trained.includes('deception') && 'Needs Deception', aim: { kind: 'creature', count: 1, why: (x) => foeInReach(Math.max(5, ...melee.map((a) => a.reach)))(x) ?? (e.immuneTo(x, 'mental') ? 'Mindless' : null) }, preview: skillPreview('deception', (x) => 10 + x.perception), run: (x) => feint(e, c, one(x)) });
+  add({ id: 'demoralize', name: 'Demoralize', cost: 1, group: 'skill', desc: 'Intimidation against Will to frighten a foe within 30 feet. Once per foe.',
+    aim: { kind: 'creature', count: 1, why: x => e.demoralizeBlocked(c, x) },
+    preview: socialPreview('intimidation', 'Frightened 1, or 2 on a critical success.'), run: (x) => e.demoralize(c, one(x)) });
+  const feintStep = e.rules.socialChecks && has(c, 'scoundrel') && !stopped && melee.some(a => a.hand !== 'body' && (a.traits.includes('agile') || a.traits.includes('finesse'))) && e.walks(c, 5).size > 1;
+  const feintEffect = has(c, 'scoundrel') ? 'Off-guard to your melee attacks through your next turn.' : 'Off-guard to your next melee attack this turn.';
+  add({ id: 'feint', name: 'Feint', cost: 1, group: 'skill', desc: 'Deception against Perception. ' + feintEffect + (e.rules.socialChecks ? ' A critical failure leaves you off-guard to their melee attacks.' : ''),
+    blocked: !c.trained.includes('deception') && 'Needs Deception',
+    aim: { kind: 'creature', count: 1, why: (x) => foeInReach(Math.max(5, ...melee.map((a) => a.reach)))(x) ?? (e.immuneTo(x, 'mental') ? 'Mindless' : null) },
+    preview: socialPreview('deception', feintEffect + (feintStep ? ' Free Step afterward.' : '')),
+    run: function* (x) {
+      yield* feint(e, c, one(x));
+      if (feintStep) t.immediateMove = 'step';
+    } });
   add({ id: 'trip', name: 'Trip', cost: 1, group: 'skill', desc: 'Athletics against Reflex to knock a foe prone. Counts as an attack.', blocked: !hold('trip') && 'Needs a free hand or a trip weapon', aim: { kind: 'creature', count: 1, why: (x) => foeInReach(c.attacks.some((a) => a.traits.includes('trip')) ? Math.max(...c.attacks.filter((a) => a.traits.includes('trip')).map((a) => a.reach)) : 5)(x) ?? (tooBig(x) || (condition(x, 'prone') ? 'Already prone' : null)) },
-    preview: skillPreview('athletics', (x) => dcOf(x, 'ref') + (has(x, 'rock-dwarf') ? 2 : 0), true), run: (x) => trip(e, c, one(x), true) });
-  add({ id: 'grapple', name: 'Grapple', cost: 1, group: 'skill', desc: 'Athletics against Fortitude to hold a foe in place until the end of your next turn. Counts as an attack.', blocked: !c.freeHand && 'Needs a free hand', aim: { kind: 'creature', count: 1, why: (x) => foeInReach(5)(x) ?? (tooBig(x) || null) }, preview: skillPreview('athletics', (x) => dcOf(x, 'fort'), true), run: (x) => grapple(e, c, one(x), true) });
-  add({ id: 'shove', name: 'Shove', cost: 1, group: 'skill', desc: 'Athletics against Fortitude to push a foe 5 feet, or 10 on a critical success. Push it over an edge, into a fire, or onto a live wire if you can. Counts as an attack.', blocked: !hold('shove') && !c.shield && 'Needs a free hand, a shield, or a shove weapon', aim: { kind: 'creature', count: 1, why: (x) => foeInReach(5)(x) ?? (tooBig(x) || null) }, preview: skillPreview('athletics', (x) => dcOf(x, 'fort') + (has(x, 'rock-dwarf') ? 2 : 0), true, (x) => { const { hazard } = e.shoved(c, x, 5); return hazard ? [`Into ${hazard.name}: ${hazard.dice} ${hazard.type}${hazard.flat ? '' : `, unless they make a DC ${hazard.dc} Reflex save`}`] : []; }), run: (x) => shove(e, c, one(x)) });
-  add({ id: 'hide', name: 'Hide', cost: 1, group: 'skill', desc: 'Stealth against each foe’s Perception. You need cover or dim light.', blocked: !canHide(e, c) && 'Nothing to hide behind', aim: { kind: 'none' }, run: () => hide(e, c) });
-  if (has(c, 'battle-medicine')) add({ id: 'battle-medicine', name: 'Battle Medicine', cost: 1, group: 'skill', desc: 'DC 15 Medicine check to restore 2d8 HP to someone adjacent. Once each per encounter.', provokes: true, blocked: !c.freeHand && 'Needs a free hand',
-    aim: { kind: 'creature', count: 1, why: (x) => (x.side !== c.side ? 'Not a friend' : x.dead ? 'Dead' : x.used.has('battle-medicine') ? 'Already treated' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach') }, effect: () => { const [crit, hit] = odds(c.skills.medicine + e.mods(c, 'skill', { skill: 'medicine' }).total, 15, fortune(c)); return `${Math.round((crit + hit) * 100)}% to help. ${restores('2d8')}`; }, run: (x) => battleMedicine(e, c, one(x)) });
+    preview: (x) => maneuverPreview(x, dcOf(x, 'ref') + (has(x, 'rock-dwarf') ? 2 : 0)), run: (x) => trip(e, c, one(x), true) });
+  const holding = (x: Creature) => x.effects.some(f => f.id === 'grabbed' && f.source === c.id && !f.rope);
+  add({ id: 'grapple', name: 'Grapple', cost: 1, group: 'skill', desc: 'Athletics against Fortitude. Hold a foe until the end of your next turn or until you move. Counts as an attack.',
+    blocked: !c.freeHand && !e.enemies(c).some(holding) && 'Needs a free hand',
+    aim: { kind: 'creature', count: 1, why: x => foeInReach(5)(x) ?? (tooBig(x) || (e.immuneTo(x, 'grabbed') && 'Can’t be grabbed') || (!c.freeHand && !holding(x) && 'Needs a free hand') || null) },
+    preview: x => ({ ...maneuverPreview(x, dcOf(x, 'fort')), also: (holding(x) ? 'Failure releases your hold.' : 'A critical success restrains them.') + ' A critical failure knocks you prone.' }),
+    run: x => grapple(e, c, one(x), true) });
+  add({ id: 'shove', name: 'Shove', cost: 1, group: 'skill', desc: 'Athletics against Fortitude to push a foe 5 feet, or 10 on a critical success. Push it over an edge, into a fire, or onto a live wire if you can. Counts as an attack.', blocked: !hold('shove') && !c.shield && 'Needs a free hand, a shield, or a shove weapon', aim: { kind: 'creature', count: 1, why: (x) => foeInReach(5)(x) ?? (tooBig(x) || null) }, preview: (x) => { const { hazard } = e.shoved(c, x, 5); return maneuverPreview(x, dcOf(x, 'fort') + (has(x, 'rock-dwarf') ? 2 : 0), hazard ? [`Into ${hazard.name}: ${hazard.dice} ${hazard.type}${hazard.flat ? '' : `, unless they make a DC ${hazard.dc} Reflex save`}`] : []); }, run: (x) => shove(e, c, one(x)) });
+  if (e.rules.seek && e.enemies(c).some(x => e.hiddenFrom(x, c))) {
+    const targets = seekTargets(e, c);
+    add({ id: 'seek', name: 'Seek', cost: 1, group: 'skill', aim: { kind: 'seek', targets },
+      desc: 'Search a 30-foot cone. Roll Perception once against each hidden foe’s Stealth DC. Only you spot them.',
+      blocked: condition(c, 'blinded') ? 'Blinded · unable to see hidden foes' : !targets.length && 'Get within 30 feet with line of sight',
+      run: t => seek(e, c, t.point!) });
+  }
+  add({ id: 'hide', name: 'Hide', cost: 1, group: 'skill', aim: { kind: 'none' },
+    desc: e.rules.stealth ? 'Roll Stealth once. Hide from foes you have cover or concealment against. They’re off-guard to your next Strike.'
+      : 'Stealth against each foe’s Perception. You need cover or dim light.',
+    blocked: e.rules.stealth ? hideBlocked(e, c)
+      : !canHide(e, c) && 'Nothing to hide behind',
+    run: () => e.rules.stealth ? hide(e, c) : legacyHide(e, c) });
+  if (has(c, 'battle-medicine')) for (const tier of ['trained', 'expert'] as const) {
+    const expert = tier === 'expert';
+    if (expert && (!e.rules.medicine || c.expert !== 'medicine')) continue;
+    const { dc, hit, crit } = treatments[tier];
+    add({
+      id: expert ? 'battle-medicine:expert' : 'battle-medicine', name: expert ? 'Expert Medicine' : 'Battle Medicine', cost: 1, group: 'skill',
+      desc: `DC ${dc} Medicine. Heal yourself or an adjacent friend for ${hit} HP, ${crit} on a critical. Critical failure deals 1d8 damage. One attempt per patient per fight.`,
+      manipulate: 'tends a wound', blocked: !c.freeHand && 'Needs a free hand',
+      aim: { kind: 'creature', count: 1, why: x => x.side !== c.side ? 'Not a friend' : x.dead ? 'Dead' : x.used.has('battle-medicine') ? 'Already treated'
+        : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach' },
+      ...(e.rules.medicine ? {
+        medicine: tier, badge: `DC ${dc}`, preview: (x: Creature) => medicalPreview(e, x, tier, skillPreview('medicine', dc)),
+      } : { effect: () => {
+        const [crit, hit] = skillPreview('medicine', dc).odds;
+        return `${Math.round((crit + hit) * 100)}% to help. ${restores('2d8')}`;
+      } }),
+      run: x => battleMedicine(e, c, one(x), tier),
+    });
+  }
 
   if (isHero(c) && e.allies(c).some(x => x.dying > 0)) add({
-    id: 'first-aid', name: 'First Aid', cost: 2, group: 'skill', provokes: true,
+    id: 'first-aid', name: 'First Aid', cost: 2, group: 'skill', manipulate: 'tends a wound',
     desc: 'Use Medicine to stabilize a dying friend beside you. They stay unconscious. A critical failure raises dying by 1.',
     blocked: !c.freeHand && 'Needs a free hand',
     aim: { kind: 'creature', count: 1, why: x => c === x || x.side !== c.side || x.dead || !x.dying ? 'Choose a dying friend' : e.inReach(c, x, 5) ? null : 'Stand beside them' },
-    preview: skillPreview('medicine', x => 5 + recoveryDC(x), false, () => ['Success stabilizes. Critical failure increases dying.']),
+    ...(e.rules.medicine && { medicine: 'stabilize' as const }),
+    preview: x => e.rules.medicine ? medicalPreview(e, x, 'stabilize', skillPreview('medicine', 5 + recoveryDC(x)))
+      : skillPreview('medicine', 5 + recoveryDC(x), [], ['Success stabilizes. Critical failure increases dying.']),
     run: target => e.firstAid(c, one(target)),
   });
 
   // ---- defending and recovering ----
-  if (c.shield) add({ id: 'raise-shield', name: 'Raise Shield', cost: 1, group: 'defend', desc: `+${c.shield.ac} AC until your next turn.`, blocked: (c.shield.raised && 'Already raised') || (c.shield.hp * 2 <= c.shield.maxHp && 'Broken'), aim: { kind: 'none' }, run: function* () { c.shield!.raised = true; yield { event: { t: 'pose', id: c.id, pose: 'block' } }; yield e.log(`${c.name} raises a shield`, 'info'); } });
+  for (const action of recoveryActions(e, c)) add(action);
+  if (e.rules.sleep && !c.traits.includes('mindless') && e.allies(c).some(sleeping)) add({
+    id: 'wake', name: 'Wake Up', cost: 1, group: 'item', manipulate: 'shakes a friend awake',
+    desc: 'Shake a sleeping friend beside you awake, even from deep sleep. They stay prone if they fell.',
+    blocked: !c.freeHand && 'Needs a free hand',
+    aim: { kind: 'creature', count: 1, why: x => x === c || x.side !== c.side || !sleeping(x) ? 'Choose a sleeping friend' : e.inReach(c, x, 5) ? null : 'Stand beside them' },
+    effect: x => condition(x, 'prone') ? 'Wakes up prone. Stand costs one action.' : 'Wakes up immediately.',
+    run: function* (target) {
+      yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+      yield* wake(e, one(target), c);
+    },
+  });
+  if (c.shield) add({ id: 'raise-shield', name: 'Raise Shield', cost: 1, group: 'defend', desc: `+${c.shield.ac} AC until your next turn. If you have cover, only the higher bonus counts.`, blocked: (c.shield.raised && 'Already raised') || (shieldBroken(c.shield) && 'Broken'), aim: { kind: 'none' }, run: function* () { c.shield!.raised = true; yield { event: { t: 'pose', id: c.id, pose: 'block' } }; yield e.log(`${c.name} raises a shield`, 'info'); } });
   if (isHero(c) && c.shield && has(c, 'shield-block') && e.allies(c).length) {
     add({
       id: 'guard-ally', name: 'Guard Ally', group: 'defend', cost: 1,
       desc: `Use your reaction to block up to ${c.shield.hardness} physical strike damage for a friend beside you until your next turn. Your shield takes the rest too.`,
-      blocked: (c.shield.hp * 2 <= c.shield.maxHp && 'Broken shield') || (!e.canReact(c) && 'No reaction') || (c.effects.some(x => x.id === 'guard-ally') && 'Already guarding'),
+      blocked: (shieldBroken(c.shield) && 'Broken shield') || (!e.canReact(c) && 'No reaction') || (c.effects.some(x => x.id === 'guard-ally') && 'Already guarding'),
       aim: { kind: 'creature', count: 1, why: x => x === c || c.side !== x.side || !alive(x) ? 'Choose a standing friend' : !e.inReach(c, x, 5) ? 'Stand beside them' : null },
       run: function* (target) {
         const ally = one(target);
@@ -354,19 +550,8 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       },
     });
   }
-  const cover = e.greaterCover ? '+2 AC and Reflex, or +4 across a low obstacle.' : '+2 AC and Reflex.';
-  const shelter = cover + ' Lasts until you move or take a non-defensive action.';
-  add({
-    id: 'take-cover', name: 'Take Cover', cost: 1, group: 'defend', desc: shelter,
-    blocked: c.effects.some(x => x.id === 'cover') ? 'Already in cover' : !nearCover(e, c.pos) && 'Nothing to crouch behind',
-    aim: { kind: 'none' },
-    run: function* () {
-      e.apply(c, { id: 'cover', name: 'Taking cover', about: shelter, source: c.id, good: true,
-        mods: [{ stat: ['ac', 'ref'], type: 'circumstance', value: 2, label: 'taking cover' }] });
-      yield e.log(c.name + ' takes cover. ' + cover, 'info');
-    },
-  });
-  if (condition(c, 'sickened')) add({ id: 'retch', name: 'Retch', cost: 1, group: 'defend', desc: 'Fortitude save to reduce sickened by 1, or 2 on a critical success.', aim: { kind: 'none' }, run: function* () { const d = yield* e.save(c, 'fort', 15, ['sickened']); if (d >= 2) c.effects = c.effects.flatMap((x) => (x.condition?.id !== 'sickened' ? [x] : x.condition.value > d - 1 ? [{ ...x, condition: { ...x.condition, value: x.condition.value - (d - 1) } }] : [])); } });
+  add(coverAction(e, c));
+  if (condition(c, 'sickened')) add(retch(e, c));
   if (isHero(c) && e.goal.kind === 'hold' && e.goal.stairs && e.late.length && !e.enemies(c).length) {
     add({
       id: 'all-clear', name: 'All clear', group: 'item', cost: 2, aim: { kind: 'none' },
@@ -496,9 +681,8 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     add({
       id: 'match', group: 'item', cost: 1, name: 'Toss a match',
       desc: 'Light oil within 15 feet. Connected spills burn for two rounds. Everyone on them takes 1d6 fire damage.',
-      blocked: !targets.length && 'Get within 15 feet of unlit oil', aim: { kind: 'oil', targets }, provokes: true,
+      blocked: !targets.length && 'Get within 15 feet of unlit oil', aim: { kind: 'oil', targets }, manipulate: 'strikes a match',
       run: function* ({ point }) {
-        if (yield* e.provoke(c, 'strikes a match', true)) return;
         yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
         yield e.log(`${c.name} tosses a match`, 'info');
         yield* e.ignite([point!]);
@@ -580,17 +764,25 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
-  if (c.altAttacks) add({ id: 'swap', name: 'Swap Weapons', cost: 1, group: 'item', desc: `Switch to ${weaponSet(c.altAttacks, c.altShield)}.`, provokes: true, aim: { kind: 'none' }, run: function* () {
-    if (yield* e.provoke(c, 'swaps weapons', true)) return;
+  const spare = e.rules.reloads && c.altAttacks?.find(a => a.reload);
+  const load = spare && (needsReload(spare, c.altLoaded) ? 'Empty' : 'Loaded');
+  if (c.altAttacks) add({ id: 'swap', name: 'Swap Weapons', cost: 1, group: 'item',
+    desc: `Switch to ${weaponSet(c.altAttacks, c.altShield)}.` + (load ? ' ' + load + '.' : ''), badge: load,
+    manipulate: 'swaps weapons', aim: { kind: 'none' }, run: function* () {
     e.drop(c, 'guard-ally');
     e.drop(c, 'watch');
+    if (swapEndsStance(e, c)) {
+      e.drop(c, 'point-blank');
+      yield e.log(`${c.name} ends Point Blank Stance`, 'info');
+    }
     [c.attacks, c.altAttacks] = [c.altAttacks!, c.attacks];
+    if (e.rules.reloads) [c.loaded, c.altLoaded] = [c.altLoaded ?? {}, c.loaded];
     const [shield, alt] = [c.shield, c.altShield];
     if (alt) c.shield = alt; else delete c.shield;
     if (shield) { c.altShield = shield; shield.raised = false; } else delete c.altShield;
     [c.freeHand, c.altFreeHand] = [c.altFreeHand!, c.freeHand];
     yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
-    yield e.log(`${c.name} switches weapons`, 'info');
+    yield e.log(`${c.name} switches weapons`, 'info', spare ? `${spare.name} · ${load}` : undefined);
   } });
   if (has(c, 'open-house')) add({
     id: 'open-house', name: 'Open House', cost: 1, group: 'item', desc: 'Once a fight, shelter yourself or an ally within 30 feet. +2 status to AC and saves until your next turn.',
@@ -619,10 +811,11 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       yield* e.heal(one(x), 6, 'Blue Mail Tube', c, 'mail-tube');
     },
   });
+  const cannotEat = (x: Creature) => cannotSwallow(e, x) ? (x === c ? 'Sickened. Retch before eating or drinking.' : x.name + ' is sickened and can’t swallow.') : null;
   if (has(c, 'share-supper')) add({
     id: 'share-supper', name: 'Share Supper', cost: 1, group: 'item', desc: 'Once a fight, heal yourself or a friend beside you for 1d8+5 HP. Does not draw reactions.',
     blocked: c.used.has('share-supper') && 'Already served this fight',
-    aim: { kind: 'creature', count: 1, why: x => x.side !== c.side || x.dead ? 'Choose a living ally' : x.hp === x.maxHp ? 'At full health' : e.inReach(c, x, 5) ? null : 'Out of reach' },
+    aim: { kind: 'creature', count: 1, why: x => x.side !== c.side || x.dead ? 'Choose a living ally' : x.hp === x.maxHp ? 'At full health' : e.inReach(c, x, 5) ? cannotEat(x) : 'Out of reach' },
     effect: () => restores('1d8+5'),
     run: function* (x) {
       c.used.add('share-supper');
@@ -632,29 +825,45 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   });
   for (const [id, n] of Object.entries(c.items)) if (n > 0) {
     const item = CONSUMABLES[id]!, bomb = item.bomb;
+    const attack = bomb && bombAttack(e, c, item.name, bomb);
     const water = item.heal && has(c, 'glasshouse') && !c.used.has('glasshouse');
-    add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: water ? item.desc + ' ' + WATERING : item.desc, provokes: !bomb,
-      aim: bomb ? { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : e.gap(c, x) > 40 ? 'Out of range' : e.sees(c, x) ? null : 'No line of sight') } : { kind: 'creature', count: 1, why: (x) => (x.side !== c.side || x.dead ? 'Not a friend' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach') },
-      ...(bomb ? { splash: bomb.splash, preview: (x: Creature) => ({
-        ...strikePreview(e, c, bombAttack(c, item.name, bomb.type), x),
-        ...bombDamage(e, c, x, bomb), ...aftermath(e, x, [bomb.type]),
-      }) } : {}),
+    const consume = () => { c.items[id]!--; };
+    add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: water ? item.desc + ' ' + WATERING : item.desc,
+      ...(!bomb && { manipulate: 'reaches for a potion' }),
+      ...(!e.rules.gripChecks && { spend: consume }),
+      aim: attack ? { kind: 'creature', count: 1, why: (x) => strikeBlocked(e, c, attack, x) }
+        : { kind: 'creature', count: 1, why: x => x.side !== c.side || x.dead ? 'Not a friend' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? cannotEat(x) : 'Out of reach' },
+      ...(bomb && attack ? { bomb, preview: (x: Creature) => bombPreview(e, c, attack, x, bomb) } : {}),
       ...(item.heal ? { effect: () => restores(item.heal!) + (water ? ` · +${BLOOM} HP in 10 feet` : '') } : {}),
       run: function* (x) {
-        c.items[id]!--;
-        if (bomb) return yield* throwBomb(e, c, one(x), item.name, bomb);
-        if (yield* e.provoke(c, 'reaches for a potion', true)) return;
+        if (e.rules.gripChecks) consume();
+        if (bomb && attack) return yield* throwBomb(e, c, one(x), attack, bomb);
         yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
         yield* e.heal(one(x), rollDice(e.rng, item.heal!), item.name, c);
         if (water) yield* bloom(e, c, one(x));
       } });
+    if (attack?.bomb && e.rules.huntersAim && has(c, 'hunters-aim')) {
+      add({ ...hunterShot(e, c, isPrey, attack), id: 'hunters-aim:' + id, group: 'item',
+        name: 'Aim · ' + item.name, badge: '×' + n, spend: consume });
+    }
   }
 
-  if (c.caster) for (const a of spellActions(e, c, pick)) add(a);
-  if (has(c, 'filth-wave') && !c.used.has('filth-wave')) add({ id: 'filth-wave', name: 'Filth Wave', cost: 2, group: 'class', desc: 'A 20-foot wave of filth. 1d4 bludgeoning, half on a DC 17 Reflex save, and slowed footing.', aim: { kind: 'emanation', radius: 20 }, run: function* () {
-    c.used.add('filth-wave');
-    for (const x of e.enemies(c).filter((q) => e.gap(c, q) <= 20)) { const d = yield* e.save(x, 'ref', 17, []); if (d < 3) yield* e.harm(x, [{ amount: Math.floor(rollDice(e.rng, '1d4') * [2, 1, 0.5][d]!), type: 'bludgeoning' }], c); if (d < 2) e.apply(x, { id: 'filthy', name: 'Filthy', source: c.id, mods: [{ stat: 'speed', type: 'circumstance', value: -5, label: 'filth' }], expires: { when: 'end', who: x.id, turns: 2 } }); }
-  } });
+  if (c.caster) for (const a of spellActions(e, c)) add(a);
+  if (has(c, 'filth-wave') && !c.used.has('filth-wave')) {
+    const dc = e.dc(c, 'filth-wave').total;
+    add({
+      id: 'filth-wave', name: 'Filth Wave', cost: 2, group: 'class', aim: { kind: 'emanation', radius: 20 },
+      desc: `A 20-foot wave of filth. 1d4 bludgeoning, half on a DC ${dc} Reflex save, and slowed footing.`,
+      *run() {
+        c.used.add('filth-wave');
+        for (const x of filthTargets(e, c)) {
+          const d = yield* e.save(x, 'ref', dc, [], undefined, e.center(c));
+          if (d < 3) yield* e.harm(x, [{ amount: Math.floor(rollDice(e.rng, '1d4') * [2, 1, 0.5][d]!), type: 'bludgeoning' }], c);
+          if (d < 2) e.apply(x, { id: 'filthy', name: 'Filthy', source: c.id, mods: [{ stat: 'speed', type: 'circumstance', value: -5, label: 'filth' }], expires: { when: 'end', who: x.id, turns: 2 } });
+        }
+      },
+    });
+  }
   if (has(c, 'fanatical-frenzy') && c.hp < c.maxHp && !c.effects.some((x) => x.id === 'frenzy')) add({ id: 'frenzy', name: 'Fanatical Frenzy', cost: 1, group: 'class', desc: '+1 to hit and +2 damage.', aim: { kind: 'none' }, run: function* () { e.apply(c, { id: 'frenzy', name: 'Frenzy', source: c.id, good: true, mods: [{ stat: 'attack', type: 'status', value: 1, label: 'frenzy' }, { stat: 'damage', type: 'status', value: 2, label: 'frenzy' }] }); yield e.float(c, 'Frenzy!', 'crit'); yield e.log(`${c.name} flies into a frenzy`, 'bad'); } });
   if (has(c, 'fiendish-healing') && c.hp < c.maxHp && !t.free.has('fiendish-healing')) add({ id: 'fiendish-healing', name: 'Fiendish Healing', cost: 1, group: 'class', desc: 'Regain 1d6 HP.', aim: { kind: 'none' }, run: function* () { t.free.add('fiendish-healing'); yield* e.heal(c, rollDice(e.rng, '1d6'), 'Fiendish Healing', c); } });
   if (isHero(c) && e.allies(c).some(isHero)) add(crossfire(e, c));
@@ -664,39 +873,73 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
 export function* runCommand(e: Encounter, c: Creature, command: Command): Flow {
   const action = actionsFor(e, c).find((a) => a.id === command.action);
   if (!action || action.blocked || !aimed(e, c, action, command.target ?? {})) return;
+  if (e.rules.spellshape && c.turn.shape && !action.shaped) {
+    const name = shapes[c.turn.shape].name;
+    delete c.turn.shape;
+    yield e.log(`${c.name} loses ${name}`, 'info', `${action.name} doesn’t use it.`);
+  }
+  delete c.turn.immediateMove;
   c.turn.actions -= action.cost;
   const followUp = c.turn.followUp;
-  if (action.group !== 'defend') e.drop(c, 'cover');
-  if (!['strike', 'defend', 'hero'].includes(action.group) && !['hide', 'step'].includes(action.id) && !action.spell) e.reveal(c);
-  yield* action.run(command.target ?? {});
+  if (takingCover(c) && breaksCover(e, action)) e.drop(c, 'cover');
+  if (e.rules.stealth) {
+    if (!action.attack && !action.bomb && action.group !== 'hero' && action.id !== 'hide' && action.id !== 'step') e.reveal(c);
+  } else if (!['strike', 'defend', 'hero'].includes(action.group) && !['hide', 'step'].includes(action.id) && !action.spell) e.reveal(c);
+  action.spend?.();
+  if (!(yield* interrupted(e, c, action))) yield* action.run(command.target ?? {});
+  yield* updateHiding(e);
   if (c.turn.followUp === followUp) delete c.turn.followUp;
+}
+
+function* interrupted(e: Encounter, c: Creature, action: Action): Flow<boolean> {
+  if (!action.manipulate) return false;
+  if (yield* e.provoke(c, action.manipulate, true)) return true;
+  if (!action.grabCheck) return false;
+  const { die } = e.check(0, GRAB_DC);
+  const lost = die < GRAB_DC;
+  yield e.log(`${c.name} ${lost ? 'can’t use' : 'can use'} ${action.name} while grabbed`, lost ? 'bad' : 'info', `flat check ${die} vs ${GRAB_DC}`);
+  if (lost) yield e.float(c, 'Grabbed · action lost', 'bad');
+  return lost;
 }
 
 /** Why an area can't be put there, or null when it can. */
 export function misaimed(e: Encounter, c: Creature, aim: Aim, p: Pt): string | null {
+  if (aim.kind === 'light') return lightBlocked(e, c, aim, p);
   if (aim.kind === 'track') return aim.targets.some(t => t.x === p.x && t.y === p.y) ? null : 'Pick a highlighted square away from the lit lane';
   if (aim.kind === 'oil') return aim.targets.some(t => key(p) === key(t)) ? null : 'Pick unlit oil within 15 feet';
   if (aim.kind === 'cone') return key(p) === key(c.pos) ? 'Pick a direction' : null;
   if (aim.kind !== 'burst') return null;
   if (!e.grid.inside(p) || Math.max(Math.abs(p.x - c.pos.x), Math.abs(p.y - c.pos.y)) * 5 > aim.range) return 'Out of range';
+  if (e.rules.areaCover && e.grid.at(p)?.sight) return 'Can’t center a burst inside solid terrain';
   return e.grid.sees(c.pos, p) ? null : 'Something’s in the way';
+}
+
+export function adjacentPairs(aim: Extract<Aim, { kind: 'creature' }>, foes: Creature[]) {
+  const legal = foes.filter(x => !aim.why(x));
+  const pairs: [Creature, Creature][] = [];
+  for (const [i, first] of legal.entries()) for (const next of legal.slice(i + 1))
+    if (!aim.pair?.(first, next)) pairs.push([first, next]);
+  return pairs;
 }
 
 /** Whether a target is legal. The UI and the AI both go through this. */
 export function aimed(e: Encounter, c: Creature, a: Action, t: ActionTarget): boolean {
   switch (a.aim.kind) {
+    case 'seek': return !!t.point && seekScan(e, c, t.point).checks.length > 0;
     case 'none': case 'emanation': return true;
     case 'move': return !!t.point && a.aim.walks().has(key(t.point)) && key(t.point) !== key(c.pos);
     case 'creature': {
       const aim = a.aim, ids = t.creatures;
       if (!Array.isArray(ids) || !ids.length || ids.length > aim.count) return false;
       if (ids.length > 1 && a.spell !== 'force-barrage' && new Set(ids).size !== ids.length) return false;
-      return ids.every(id => {
+      const first = e.creatures.find(x => x.id === ids[0]);
+      if (!first || aim.why(first)) return false;
+      return ids.slice(1).every(id => {
         const target = e.creatures.find(x => x.id === id);
-        return target && aim.why(target) === null;
+        return target && !aim.why(target) && !aim.pair?.(first, target);
       });
     }
-    case 'track': case 'oil': case 'burst': case 'cone': return !!t.point && misaimed(e, c, a.aim, t.point) === null;
+    case 'light': case 'track': case 'oil': case 'burst': case 'cone': return !!t.point && misaimed(e, c, a.aim, t.point) === null;
   }
 }
 
@@ -717,37 +960,60 @@ export function approach(e: Encounter, c: Creature, target: Creature, reach: num
   return best;
 }
 
-/** A Strike that takes a walk first: the Strides to get there, and the odds from where they end. */
-export interface Sortie { strike: Action; legs: Walk[]; preview: Preview }
+/** A map tap favors the weapon the player just charged. Keep the original attack buttons in hotkey order. */
+export function quickStrikes(actions: Action[]) {
+  return actions.filter(a => a.id.startsWith('strike:')).sort((a, b) =>
+    Number(!!b.surge) - Number(!!a.surge) || (b.rune ?? 0) - (a.rune ?? 0));
+}
+
+/** A Strike after Striding or safely reloading. Each action is still resolved separately. */
+export interface Sortie { strike: Action; legs: Walk[]; reload?: Action; preview: Preview }
 export function sortie(e: Encounter, c: Creature, target: Creature): Sortie | null {
   const actions = actionsFor(e, c), strides = c.turn.actions - 1;
-  if (strides < 1 || actions.find((a) => a.id === 'stride')?.blocked !== null) return null;
-  for (const strike of actions) {
-    if (!strike.id.startsWith('strike:') || strike.blocked || !strike.attack?.melee) continue;
+  if (strides < 1) return null;
+  const reload = actions.find(a => a.reload && !a.blocked), weapon = reload?.reload;
+  if (reload && weapon && !strikeBlocked(e, c, weapon, target)) {
+    if (reload.grabCheck || e.threats(c).length) return null;
+    const strike = actions.find(a => a.attack === weapon && a.id.startsWith('strike:'))!;
+    return { strike, legs: [], reload, preview: strikePreview(e, c, weapon, target, { afterReload: true }) };
+  }
+  if (actions.find(a => a.id === 'stride')?.blocked !== null) return null;
+  for (const strike of quickStrikes(actions)) {
+    if (strike.blocked || !strike.attack?.melee) continue;
     const to = approach(e, c, target, strike.attack.reach, e.speed(c) * strides)?.path.at(-1), legs = to && e.journey(c, to, strides);
     if (!legs) continue;
     const was = c.pos;
     c.pos = to;
-    const legal = strike.aim.kind === 'creature' && strike.aim.why(target) === null, preview = legal ? strikePreview(e, c, strike.attack, target, { runUp: Math.max(...legs.map(l => l.path.length - 1)) }) : null;
+    const legal = strike.aim.kind === 'creature' && strike.aim.why(target) === null, preview = legal ? strikePreview(e, c, strike.attack, target, { runUp: Math.max(...legs.map(l => l.path.length - 1)), path: legs.flatMap(l => l.path) }) : null;
     c.pos = was;
     if (preview) return { strike, legs, preview };
   }
   return null;
 }
 
-const attackMap = (e: Encounter, c: Creature, target: Creature | undefined): Mod[] => {
+const attackPenalty = (e: Encounter, c: Creature, target: Creature): Mod[] => {
   const map = e.mapPenalty(c, { traits: [] }, target);
-  c.turn.attacks++;
   return map ? [{ stat: 'skill', type: 'untyped', value: map, label: 'multiple attacks' }] : [];
+};
+const attackMap = (e: Encounter, c: Creature, target: Creature): Mod[] => {
+  const penalty = attackPenalty(e, c, target);
+  c.turn.attacks++;
+  return penalty;
 };
 
 function* grapple(e: Encounter, c: Creature, target: Creature, counts = false): Flow {
   const r = yield* e.skillCheck(c, 'athletics', 10 + target.saves.fort + e.mods(target, 'fort').total, counts ? attackMap(e, c, target) : []);
+  if (e.rules.escape && r.degree === 1 && has(target, 'unfettered-halfling')) r.degree = 0;
   yield { event: { t: 'maneuver', move: 'grapple', id: c.id, target: target.id, degree: r.degree } };
   yield e.log(`${c.name} grapples ${target.name}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'info', r.detail);
   if (r.degree >= 2) {
-    e.apply(target, { id: 'grabbed', name: r.degree === 3 ? 'Restrained' : 'Grabbed', source: c.id, note: String(10 + c.skills.athletics), condition: { id: r.degree === 3 ? 'restrained' : 'grabbed', value: 1 }, expires: { when: 'end', who: c.id, turns: 2 } });
-    yield e.float(target, r.degree === 3 ? 'restrained' : 'grabbed', 'bad');
+    const held = r.degree === 3 && (!e.rules.escape || !e.immuneTo(target, 'restrained')) ? 'restrained' : 'grabbed';
+    if (e.apply(target, { id: 'grabbed', name: held === 'restrained' ? 'Restrained' : 'Grabbed', source: c.id,
+      ...(!e.rules.escape && { note: String(10 + c.skills.athletics) }),
+      condition: { id: held, value: 1 }, expires: { when: 'end', who: c.id, turns: 2 } })) yield e.float(target, held, 'bad');
+  } else if (e.rules.escape) {
+    target.effects = target.effects.filter(f => f.id !== 'grabbed' || f.source !== c.id || f.rope);
+    if (r.degree === 0) yield* e.afflict(c, 'prone', 1, target);
   }
 }
 function* trip(e: Encounter, c: Creature, target: Creature, counts = false): Flow {
@@ -765,24 +1031,34 @@ function* shove(e: Encounter, c: Creature, target: Creature): Flow {
   if (r.degree >= 2) yield* e.push(c, target, r.degree === 3 ? 10 : 5);
   if (r.degree === 0) yield* e.afflict(c, 'prone', 1, c);
 }
-function* escape(e: Encounter, c: Creature): Flow {
-  const hold = c.effects.find((x) => x.id === 'grabbed')!;
-  const skill: Skill = c.skills.athletics >= c.skills.acrobatics ? 'athletics' : 'acrobatics';
-  const r = yield* e.skillCheck(c, skill, +(hold.note ?? 15), attackMap(e, c, undefined));
-  if (r.degree === 2 && has(c, 'unfettered-halfling')) r.degree = 3;
-  yield e.log(`${c.name} tries to break free: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'bad', r.detail);
-  if (r.degree < 2) return;
-  e.drop(c, 'grabbed');
-  if (r.degree === 3) { const from = e.get(hold.source); const w = [...e.walks(c, 5).values()].sort((p, q) => e.gap(c, from, q.path.at(-1)!) - e.gap(c, from, p.path.at(-1)!))[0]; if (w) yield* e.walk(c, w.path, { step: true }); }
-}
 function* feint(e: Encounter, c: Creature, target: Creature): Flow {
-  const outwit: Mod[] = has(c, 'outwit') && target.effects.some((x) => x.id === 'prey' && x.source === c.id) ? [{ stat: 'skill', type: 'circumstance', value: 2, label: 'outwit' }] : [];
-  const r = yield* e.skillCheck(c, 'deception', 10 + target.perception + e.mods(target, 'perception').total, outwit);
+  const { dc, extra } = e.socialCheck(c, target, 'deception');
+  const r = yield* e.skillCheck(c, 'deception', dc, extra);
   yield { event: { t: 'pose', id: c.id, pose: 'taunt' } };
   yield e.log(`${c.name} feints at ${target.name}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'info', r.detail);
+  if (!e.rules.socialChecks) {
+    if (r.degree < 2) return;
+    const rank = r.degree + Number(has(c, 'scoundrel'));
+    e.apply(target, { id: 'feinted', name: 'Feinted', source: c.id, note: rank === 2 ? 'next' : rank === 3 ? 'you' : 'everyone',
+      expires: { when: 'end', who: c.id, turns: rank === 2 ? 1 : 2 } });
+    yield e.float(target, 'off-guard', 'bad');
+    return;
+  }
+  if (r.degree === 0) {
+    e.apply(c, { id: 'failed-feint', name: 'Failed Feint', source: target.id, expires: { when: 'end', who: c.id, turns: 2 },
+      about: `Off-guard to ${target.name}’s melee attacks through your next turn.` });
+    yield e.float(c, 'off-guard', 'bad');
+  }
   if (r.degree < 2) return;
-  const rank = r.degree + (has(c, 'scoundrel') ? 1 : 0);
-  e.apply(target, { id: 'feinted', name: 'Feinted', source: c.id, note: rank === 2 ? 'next' : rank === 3 ? 'you' : 'everyone', expires: { when: 'end', who: c.id, turns: rank === 2 ? 1 : 2 } });
+  const scoundrel = has(c, 'scoundrel'), shared = scoundrel && r.degree === 3;
+  const once = !scoundrel && r.degree === 2;
+  if (shared) e.drop(target, 'feinted', c.id);
+  if (!once || !target.effects.some(x => x.id === 'feinted' && x.source === c.id)) {
+    const about = once ? `Off-guard to ${c.name}’s next melee attack this turn.`
+      : `Off-guard to ${shared ? 'all' : c.name + '’s'} melee attacks through ${c.name}’s next turn.`;
+    e.apply(target, { id: shared ? 'feinted-all' : 'feinted', name: shared ? 'Feinted (all melee)' : 'Feinted', about, source: c.id,
+      ...(once && { note: 'next' }), expires: { when: 'end', who: c.id, turns: once ? 1 : 2 } });
+  }
   yield e.float(target, 'off-guard', 'bad');
 }
 
@@ -811,12 +1087,10 @@ function* tumble(e: Encounter, c: Creature, target: Creature): Flow {
   if (has(c, 'tumble-behind')) e.apply(target, { id: 'tumbled', name: 'Off balance', source: c.id, note: 'next', expires: { when: 'end', who: c.id, turns: 1 } });
 }
 
-const neighbors = (p: Pt) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => ({ x: p.x + x, y: p.y + y }))).filter((q) => q.x !== p.x || q.y !== p.y);
-export const nearCover = (e: Encounter, at: Pt) => neighbors(at).some((p) => { const cell = e.grid.at(p); return !!cell && (cell.cover || cell.sight); });
 function canHide(e: Encounter, c: Creature): boolean {
-  return e.enemies(c).every((x) => !e.sees(x, c) || e.cover(x, c) >= 2 || (x.vision === 'normal' && !e.isLit(c.pos))) || c.effects.some((x) => x.id === 'cover');
+  return e.enemies(c).every((x) => !e.sees(x, c) || e.cover(x, c) >= 2 || (x.vision === 'normal' && !e.isLit(c.pos))) || c.effects.some((x) => x.id === 'cover' && x.note !== 'prone');
 }
-function* hide(e: Encounter, c: Creature): Flow {
+function* legacyHide(e: Encounter, c: Creature): Flow {
   const fooled: string[] = [];
   const m = e.mods(c, 'skill', { skill: 'stealth' });
   const roll = e.check(c.skills.stealth + m.total, 0);
@@ -825,36 +1099,3 @@ function* hide(e: Encounter, c: Creature): Flow {
   yield e.log(`${c.name} hides from ${fooled.length} of ${e.enemies(c).length} foes`, fooled.length ? 'good' : 'info', roll.detail.replace(/ vs 0$/, ''));
   if (fooled.length) { e.apply(c, { id: 'hidden', name: 'Hidden', source: c.id, note: fooled.join(' '), condition: { id: 'hidden', value: 1 }, good: true }); yield e.float(c, 'hidden', 'good'); }
 }
-function* battleMedicine(e: Encounter, c: Creature, target: Creature): Flow {
-  if (yield* e.provoke(c, 'tends a wound', true)) return;
-  yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
-  const r = yield* e.skillCheck(c, 'medicine', 15);
-  target.used.add('battle-medicine');
-  yield e.log(`${c.name} ${target === c ? 'tends to their own wounds' : `patches up ${target.name}`}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'bad', r.detail);
-  if (r.degree >= 2) yield* e.heal(target, rollDice(e.rng, r.degree === 3 ? '4d8' : '2d8'), 'Battle Medicine', c);
-  else if (r.degree === 0) yield* e.harm(target, [{ amount: rollDice(e.rng, '1d8'), type: 'slashing' }], c);
-}
-type Bomb = NonNullable<(typeof CONSUMABLES)[string]['bomb']>;
-const zeal = (c: Creature, b: Bomb) => has(c, 'burn-it') && b.type === 'fire' ? 1 : 0;
-function bombDamage(e: Encounter, c: Creature, target: Creature, b: Bomb): Pick<Preview, 'damage' | 'adjustments'> {
-  const of = (n: number) => e.soak(target, [{ amount: (averageOf(b.dice) + zeal(c, b)) * n + b.splash, type: b.type }]);
-  const hit = of(1);
-  return { damage: [hit.total, target.immune.includes('critical-hits') ? hit.total : of(2).total], adjustments: hit.adjustments };
-}
-const bombAttack = (c: Creature, name: string, type: DamageType): Attack => ({ id: 'bomb', name, bonus: c.bombBonus, dice: '1', type, traits: ['bomb'], melee: false, reach: 5, range: 20, ability: 'dex', hand: 'main', model: 'bomb' });
-export function splashTargets(e: Encounter, target: Creature) {
-  return e.creatures.filter((q) => q !== target && alive(q) && e.gap(q, target) <= 5);
-}
-function* throwBomb(e: Encounter, c: Creature, target: Creature, name: string, bomb: Bomb): Flow {
-  const attack = bombAttack(c, name, bomb.type);
-  const r = yield* e.strike(c, attack, target, { hold: true });
-  const bonus = zeal(c, bomb);
-  if (r.degree >= 2) {
-    if (yield* e.intercept(c, attack, target)) return;
-    const crit = r.degree === 3;
-    if (!target.immune.includes(bomb.type)) target.persistent[bomb.type] = bonus ? String(+bomb.persistent + bonus) : bomb.persistent;
-    yield* e.harm(target, [{ amount: (rollDice(e.rng, bomb.dice) + bonus) * (crit ? 2 : 1) + bomb.splash, type: bomb.type }], c, { crit });
-  } else if (r.degree === 1) yield* e.harm(target, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
-  if (r.degree >= 1) for (const x of splashTargets(e, target)) yield* e.harm(x, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
-}
-
