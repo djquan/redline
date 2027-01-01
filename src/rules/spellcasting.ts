@@ -16,7 +16,7 @@ import { type Creature, type Expiry, alive, condition, fortune, has, isHero, isU
 import { RETURN_HP, SPELLS, WARD, spellText, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
 import { type Pt, type Walk, burst, cone, distance, key } from './grid';
-import { shapeAction, shapedSize, shapedTarget, shapedText } from './spellshape';
+import { shapeAction, shapedSize, shapedTarget, shapedText, shapes } from './spellshape';
 
 const RESIST_DEGREE = [2, 1, 0.5, 0] as const;
 const free = (c: Creature) => c.traits.length > 0 && c.side === 'foe';
@@ -104,7 +104,7 @@ export function spellActions(e: Encounter, c: Creature, shape = c.turn.shape): A
   const s = c.caster!;
   const ids = [...new Set([...(s.classSpells ?? []), ...s.cantrips, ...(s.font ? [s.font.spell] : []), ...s.spells, ...s.focusSpells])];
   const out: Action[] = [];
-  const shaping = (['reach', 'widen'] as const).filter(kind => has(c, kind + '-spell'));
+  const shaping = (['reach', 'widen'] as const).filter(kind => has(c, shapes[kind].feat));
   const ready = { reach: new Set<string>(), widen: new Set<string>() };
   for (const id of ids) {
     const spell = SPELLS[id]!;

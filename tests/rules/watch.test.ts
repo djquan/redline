@@ -34,11 +34,12 @@ test('declining once lets the next target through the same watched approach trig
 test('Steps, forced movement, leaving a square and an approach beyond the weapon are safe', () => {
   for (const mode of ['step', 'forced', 'leaving', 'far', 'restrained']) {
     const m = hero('maren'), w = foe('wolf'), pip = hero('pip');
-    const e = arena([[m, mode === 'far' ? 4 : 5, 4], [pip, 5, 5], [w, 7, 5]]);
+    const holder = foe('wolf', 1);
+    const e = arena([[m, mode === 'far' ? 4 : 5, 4], [pip, 5, 5], [w, 7, 5], [holder, 5, 3]]);
     m.feats.delete('reactive-strike');
     act(e, m, 'watch', { creatures: [pip.id] });
     expect(watching(m)).toBe(true);
-    if (mode === 'restrained') e.apply(m, { id: 'bound', name: 'Bound', source: w.id, condition: { id: 'restrained', value: 1 } });
+    if (mode === 'restrained') e.apply(m, { id: 'bound', name: 'Bound', source: holder.id, condition: { id: 'restrained', value: 1 } });
     const route = left(7, 6);
     if (mode === 'leaving') { route.reverse(); w.pos = route[0]!; }
     expect(drive(e.walk(w, route, { step: mode === 'step', forced: mode === 'forced' })).asks, mode).toEqual([]);

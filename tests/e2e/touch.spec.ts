@@ -3065,7 +3065,10 @@ test.describe('keeping edits and context on the cover', () => {
       await expect(page.locator('.threat b')).toHaveText('Extreme');
       const ids = await page.locator('.foes [data-remove]').evaluateAll(els => els.map(el => el.getAttribute('data-remove')!));
       const roles = ids.map(id => MONSTERS[id]!.role);
-      expect(roles).toContain('brute');
+      expect(ids.some(id => {
+        const m = MONSTERS[id]!;
+        return m.role === 'brute' && m.level >= 1 && m.speed >= 25 && !m.feats.includes('zombie-slow');
+      })).toBe(true);
       expect(roles.some(role => role === 'archer' || role === 'caster')).toBe(true);
     }
   });

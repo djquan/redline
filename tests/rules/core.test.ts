@@ -107,9 +107,15 @@ test('an extreme practice roll fields a ranged threat with a front line when bot
       const ids = rollEncounter(pool, 'extreme', 4, 1, () => rng.next());
       const roles = ids.map(id => MONSTERS[id]!.role);
       expect(roles.some(role => role === 'archer' || role === 'caster'), ids.join(', ')).toBe(true);
-      expect(roles).toContain('brute');
+      const front = MONSTERS[ids[1]!]!;
+      expect(front.role).toBe('brute');
+      expect(front.level).toBeGreaterThanOrEqual(1);
+      expect(front.speed).toBeGreaterThanOrEqual(25);
+      expect(front.feats).not.toContain('zombie-slow');
     }
   }
+  const slow = [MONSTERS['archer-sentry']!, MONSTERS['zombie-shambler']!];
+  expect(rollEncounter(slow, 'extreme', 4, 1, () => 0).slice(0, 2)).toEqual(['archer-sentry', 'zombie-shambler']);
   // Small pools still work even if they cannot fill both roles.
   expect(rollEncounter([MONSTERS.wolf!], 'extreme', 4, 1, () => rng.next())).toEqual(Array(4).fill('wolf'));
 });

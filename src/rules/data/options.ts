@@ -98,8 +98,8 @@ const f = (id: string, name: string, desc: string, extra: Partial<ClassFeat> = {
 const SUDDEN_CHARGE = f('sudden-charge', 'Sudden Charge', '2 actions: Stride twice, then make a melee Strike.');
 const NIMBLE_DODGE = f('nimble-dodge', 'Nimble Dodge', 'Reaction: +2 circumstance bonus to AC against one attack from someone you can see, including a spell attack.');
 const TUMBLE_BEHIND = f('tumble-behind', 'Tumble Behind', 'After you Tumble Through a foe’s space, it’s off-guard to your next attack.');
-const REACH_SPELL = f('reach-spell', 'Reach Spell', 'Spend 1 action. ' + shapes.reach.desc);
-const WIDEN_SPELL = f('widen-spell', 'Widen Spell', 'Spend 1 action. ' + shapes.widen.desc);
+const REACH_SPELL = f(shapes.reach.feat, shapes.reach.name, 'Spend 1 action. ' + shapes.reach.desc);
+const WIDEN_SPELL = f(shapes.widen.feat, shapes.widen.name, 'Spend 1 action. ' + shapes.widen.desc);
 
 export const CLASSES: Record<string, ClassDef> = {
   fighter: {

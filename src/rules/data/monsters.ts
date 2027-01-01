@@ -203,8 +203,11 @@ export function encounterRoll(pool: MonsterDef[], threat: Threat, partySize: num
     let xp = 0, fits = first;
     while (fits.length) {
       if (formation && picks.length < 2) {
-        const specialists = fits.filter(m => picks.length ? m.role === 'brute' : m.role === 'archer' || m.role === 'caster');
-        if (specialists.length) fits = specialists;
+        const front = picks.length === 1;
+        const specialists = fits.filter(m => front ? m.role === 'brute' : m.role === 'archer' || m.role === 'caster');
+        const mobile = front ? specialists.filter(m => m.level >= partyLevel && m.speed >= 25 && !m.feats.includes('zombie-slow')) : [];
+        if (mobile.length) fits = mobile;
+        else if (specialists.length) fits = specialists;
       }
       const pick = fits[Math.floor(random() * fits.length)]!;
       picks.push(pick.id);

@@ -6,8 +6,8 @@ import type { Encounter } from './encounter';
 export type Shape = NonNullable<Creature['turn']['shape']>;
 
 export const shapes = {
-  reach: { name: 'Reach Spell', desc: 'Cast next to add 30 feet of range. Touch becomes 30 feet.' },
-  widen: { name: 'Widen Spell', desc: 'Cast next. Add 5 feet to a cone or a 10-foot or larger burst. Cones over 15 feet gain 10. No spells with a duration.' },
+  reach: { feat: 'reach-spell', name: 'Reach Spell', desc: 'Cast next to add 30 feet of range. Touch becomes 30 feet.' },
+  widen: { feat: 'widen-spell', name: 'Widen Spell', desc: 'Cast next. Add 5 feet to a cone or a 10-foot or larger burst. Cones over 15 feet gain 10. No spells with a duration.' },
 };
 
 export function shapedTarget(spell: Spell, target: Target, shape: Shape, modern = true): Target {

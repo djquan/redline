@@ -101,15 +101,16 @@ describe('whole fights', () => {
   });
 
   test('difficulty means something: the default party beats low fights and struggles with extreme ones', () => {
+    const trials = 120;
     const rate = (threat: 'low' | 'extreme') => {
       let wins = 0;
-      for (let seed = 1; seed <= 60; seed++) {
+      for (let seed = 1; seed <= trials; seed++) {
         const rng = new SeededRng(seed * 7);
         const party = PREMADES.slice(0, 4).map(toCreature), foes = spawnGroup(rollEncounter(Object.values(MONSTERS), threat, 4, 1, () => rng.next()));
         place(party, 0); place(foes, 16);
         if (fight(new Encounter(new Grid(20, 16), [...party, ...foes], rng), () => {}) === 'party') wins++;
       }
-      return wins / 60;
+      return wins / trials;
     };
     const low = rate('low'), extreme = rate('extreme');
     console.log(`Autoplay win rate: low ${low.toFixed(2)}, extreme ${extreme.toFixed(2)}`);
